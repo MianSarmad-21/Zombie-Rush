@@ -27,12 +27,12 @@ Material:
     m_Floats:
     - _Fade: 1
     - _Flash: 0
-    - _Intensity: 1.8
+    - _Intensity: 1.1
     - _IsGround: 0
     - _Proximity: 0
     - _ScrollSpeed: 0.35
     - _StripeHeight: 1.1
-    - _WallHeight: 6
+    - _WallHeight: 4
     m_Colors:
     - _Color: {r: 0.2, g: 1, b: 0.35, a: 1}
     - _DangerColor: {r: 1, g: 0.08, b: 0.04, a: 1}

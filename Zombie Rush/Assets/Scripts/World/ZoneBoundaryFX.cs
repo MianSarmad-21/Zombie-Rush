@@ -6,7 +6,7 @@ namespace ZombieRush.World
 {
     /// The safe-zone edge: a glowing energy wall with a bright line where it meets the
     /// ground, hugging the terrain all the way round. It warms to red as the player
-    /// gets close, flashes gold and grows smoothly when the zone expands.
+    /// gets close, flashes gold and follows the zone as it opens up.
     /// Optional fog curtain (fogMaterial): a tall, thick wall of mist just outside the
     /// edge so players can't see past the zone.
     /// Full circle or half circle (SetShape). ZoneManager drives it through SetZone;
@@ -68,6 +68,9 @@ namespace ZombieRush.World
             this.straightEdge = straightEdge;
         }
 
+        /// The gold flash of an expansion starting.
+        public void Flash() => flash = 1f;
+
         public void SetZone(Vector3 zoneCenter, float radius, bool animate)
         {
             center = zoneCenter;
@@ -108,7 +111,7 @@ namespace ZombieRush.World
             {
                 center = zone.ArcCenter;
                 SetShape(zone.Forward, true);
-                targetRadius = shownRadius = zone.startRadius;
+                targetRadius = shownRadius = zone.minRadius;   // a match starts at the smallest size
             }
             else
             {
@@ -146,7 +149,8 @@ namespace ZombieRush.World
         {
             float proximity = 0f;
             var player = PlayerHealth.Instance;
-            if (player != null && warnNearEdge)
+            // not during the helicopter intro: the player rides in over the wall, and the warning filled the landing shot
+            if (player != null && warnNearEdge && !ZombieRush.Effects.IntroCutscene.Playing)
             {
                 float inside = new ZoneShape(center, shownRadius, forward).DistanceInside(player.transform.position);
                 proximity = 1f - Mathf.Clamp01(inside / Mathf.Max(0.1f, warnDistance));
@@ -334,7 +338,7 @@ namespace ZombieRush.World
         {
             float h = terrain != null ? terrain.SampleHeight(p) + terrain.transform.position.y : center.y;
             var origin = new Vector3(p.x, h + 1.5f, p.z);
-            if (Physics.Raycast(origin, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)
+            if (Physics.Raycast(origin, Vector3.down, out var hit, 3f, ZombieRush.Core.GameLayers.WorldMask, QueryTriggerInteraction.Ignore)
                 && hit.normal.y > 0.7f && !hit.collider.transform.IsChildOf(transform) && !(hit.collider is CharacterController))
                 h = hit.point.y;
             return h;

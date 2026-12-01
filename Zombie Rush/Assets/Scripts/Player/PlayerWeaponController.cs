@@ -49,8 +49,22 @@ namespace ZombieRush.Player
             UpdateWeaponVisibility();
         }
 
-        void OnEnable() => GameEvents.OnZombieKilled += HandleZombieKilled;
-        void OnDisable() => GameEvents.OnZombieKilled -= HandleZombieKilled;
+        void OnEnable()
+        {
+            GameEvents.OnZombieKilled += HandleZombieKilled;
+            var upgrades = GetComponent<WeaponUpgrades>();
+            if (upgrades != null) upgrades.Changed += HandleUpgraded;
+        }
+
+        void OnDisable()
+        {
+            GameEvents.OnZombieKilled -= HandleZombieKilled;
+            var upgrades = GetComponent<WeaponUpgrades>();
+            if (upgrades != null) upgrades.Changed -= HandleUpgraded;
+        }
+
+        // A bigger magazine shows on the ammo panel at once (the extra rounds load on the next reload).
+        void HandleUpgraded() => RaiseAmmoStatus(force: true);
 
         void Start() { if (!remote) RaiseAmmoStatus(force: true); }
 
@@ -185,10 +199,10 @@ namespace ZombieRush.Player
                 WeaponName = weapon.data.weaponName,
                 Icon = weapon.data.icon,
                 Magazine = mag,
-                MagazineSize = weapon.data.magazineSize,
+                MagazineSize = weapon.MagazineSize,
                 Reserve = reserve,
                 IsReloading = reloading,
-                ReloadDuration = weapon.data.reloadTime,
+                ReloadDuration = weapon.ReloadTime,
                 Unlimited = weapon.data.unlimitedUses,
             });
         }

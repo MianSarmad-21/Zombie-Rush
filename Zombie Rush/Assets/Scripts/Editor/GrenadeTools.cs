@@ -198,7 +198,7 @@ namespace ZombieRush.EditorTools
                           $"bounce {cfg.bounce.Length}, explode {cfg.explode.Length}. Prefabs: projectile, held (layer {fpLayer}), pickup.");
 
             // the player, its teammate copy and the net player
-            var player = Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var player = Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include)
                 .FirstOrDefault(p => p.gameObject.scene.IsValid() && (p.GetComponentInChildren<PlayerWeaponController>() == null || !p.GetComponentInChildren<PlayerWeaponController>().remote));
             if (player == null) return "FAILED: no Player in the open scene.\n" + sb;
             if (!player.TryGetComponent<GrenadeThrower>(out _)) Undo.AddComponent<GrenadeThrower>(player.gameObject);
@@ -386,7 +386,7 @@ namespace ZombieRush.EditorTools
         /// A copy of the touch Reload button, set to the grenade action, in a free spot beside it.
         static string BuildTouchButton()
         {
-            var buttons = Object.FindObjectsByType<TouchButton>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var buttons = Object.FindObjectsByType<TouchButton>(FindObjectsInactive.Include);
             var reload = buttons.FirstOrDefault(b => b.action == TouchAction.Reload);
             if (reload == null) return "Touch: no Reload button to copy; grenade button skipped.\n";
             foreach (var b in buttons.Where(b => b.action == TouchAction.Grenade).ToList()) Undo.DestroyObjectImmediate(b.gameObject);
@@ -543,7 +543,7 @@ namespace ZombieRush.EditorTools
                 {
                     // the nearest zombie within 30 m (wait for the wave if none yet)
                     Vector3 me = V.transform.position;
-                    target = Object.FindObjectsByType<ZombieHealth>(FindObjectsSortMode.None)
+                    target = Object.FindObjectsByType<ZombieHealth>()
                         .Where(z => !z.IsDead && Vector3.Distance(z.transform.position, me) < 30f && Vector3.Distance(z.transform.position, me) > 6f)
                         .OrderBy(z => Vector3.Distance(z.transform.position, me)).FirstOrDefault();
                     if (target == null) return EditorApplication.timeSinceStartup - started > 90;   // give up on zombies after 90 s
@@ -556,7 +556,7 @@ namespace ZombieRush.EditorTools
                     float lead = 1.0f;
                     if (target != null && target.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var ag)) aimAt += ag.velocity * (lead + 0.4f);
                     before.Clear();
-                    foreach (var z in Object.FindObjectsByType<ZombieHealth>(FindObjectsSortMode.None)) if (!z.IsDead) before[z] = z.CurrentHealth;
+                    foreach (var z in Object.FindObjectsByType<ZombieHealth>()) if (!z.IsDead) before[z] = z.CurrentHealth;
                     Vector3 aim = Aim(me + Vector3.up * 1.5f, aimAt, GrenadeConfig.Get());
                     // face the throw so the pictures show it
                     V.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(aimAt - me, Vector3.up), Vector3.up);

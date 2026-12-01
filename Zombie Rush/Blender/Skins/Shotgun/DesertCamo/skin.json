@@ -1,0 +1,20 @@
+{
+ "name": "Desert Camo",
+ "rarity": "Rare",
+ "coins": 2500,
+ "gems": 0,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "shotgun",
+ "skin": "DesertCamo",
+ "parts": [
+  {
+   "name": "Remington",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Shotgun_Own/FP3_Remington.mat"
+  },
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Shotgun/Materials/Shotgun.mat"
+  }
+ ]
+}

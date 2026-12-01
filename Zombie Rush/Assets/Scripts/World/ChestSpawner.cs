@@ -5,26 +5,25 @@ using ZombieRush.Core;
 
 namespace ZombieRush.World
 {
-    /// Puts locked loot chests down in the fight zone at the start of every wave: `perWave` new ones (+1 for each
-    /// extra squad member), no more standing than `lifeWaves` waves' worth (at least `maxClosed`). Spots are random but seeded by the wave
-    /// number, so every machine in a squad gets the same chests in the same places (each player opens their own:
-    /// personal loot). To stay the same everywhere, nothing that differs between machines may change the result:
+    /// Puts locked loot chests down in the fight zone during every wave (ChestConfig): each one turns up at a random
+    /// moment of the wave, `chestsPerWave` of them solo plus `extraPerPlayer` per extra squad member, never more
+    /// standing than the cap. Times and spots are random but seeded by the wave number, so every machine in a squad
+    /// gets the same chests in the same places at the same moment of the wave (each player opens their own: personal loot). To stay the same everywhere, nothing that differs between machines may change the result:
     /// the spawner keeps its own record of the chests it placed (opened or not), unopened chests sink after
     /// `lifeWaves` waves on every machine alike, and players, zombies and turrets don't block a spot.
     /// Never inside the safe base, on walkable ground (the zombies' nav mesh), apart from each other, facing the base.
     public class ChestSpawner : MonoBehaviour
     {
         public GameObject chestPrefab;
-        public int perWave = 3;
-        public int maxClosed = 6;
-        [Tooltip("Waves a chest stays; an unopened one sinks away after that (the same on every machine).")]
-        public int lifeWaves = 2;
         [Tooltip("Metres kept clear of the safe base edge and of the zone wall.")]
         public float baseMargin = 6f, wallMargin = 4f;
         public float minSpacing = 12f;
 
         struct Placed { public int wave; public Vector3 position; public LootChest chest; }
         readonly List<Placed> placed = new List<Placed>();
+        struct Pending { public int wave, index; public float at; }
+        readonly List<Pending> pending = new List<Pending>();
+        float waveClock;   // seconds of world time since the wave started (stops while the world is paused)
 
         void OnEnable() => GameEvents.OnWaveStarted += HandleWave;
         void OnDisable() => GameEvents.OnWaveStarted -= HandleWave;
@@ -32,13 +31,36 @@ namespace ZombieRush.World
         void HandleWave(int wave)
         {
             if (chestPrefab == null) return;
+            var cfg = Data.ChestConfig.Current;
             ExpireOld(wave);
-            int players = SquadSize();
-            int perThisWave = perWave + players - 1;
-            // room for every wave a chest lives (so a squad gets its chests every wave too), never below maxClosed
-            int cap = Mathf.Max(maxClosed, perThisWave * Mathf.Max(1, lifeWaves));
-            int want = Mathf.Min(perThisWave, cap - placed.Count);
-            if (want > 0) Spawn(wave, want);
+            pending.Clear();
+            waveClock = 0f;
+            int count = cfg.chestsPerWave + cfg.extraPerPlayer * (SquadSize() - 1);
+            // each chest gets its own moment in the wave, seeded so every machine agrees
+            var rng = new System.Random(wave * 104729 + 31);
+            for (int i = 0; i < count; i++)
+                pending.Add(new Pending { wave = wave, index = i, at = Mathf.Lerp(cfg.spawnWindow.x, cfg.spawnWindow.y, (float)rng.NextDouble()) });
+        }
+
+        void Update()
+        {
+            if (pending.Count == 0 || !GameManager.IsWorldRunning) return;
+            waveClock += Time.deltaTime;
+            var cfg = Data.ChestConfig.Current;
+            int cap = cfg.maxClosed + cfg.extraPerPlayer * (SquadSize() - 1);
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                if (waveClock < pending[i].at) continue;
+                var p = pending[i]; pending.RemoveAt(i);
+                if (ClosedCount() < cap) Spawn(p.wave * 997 + p.index, 1);
+            }
+        }
+
+        int ClosedCount()
+        {
+            int n = 0;
+            foreach (var q in placed) if (q.chest != null && !q.chest.Opened) n++;
+            return n;
         }
 
         /// Players in the match, counted the same way on every machine.
@@ -52,23 +74,24 @@ namespace ZombieRush.World
         {
             for (int i = placed.Count - 1; i >= 0; i--)
             {
-                if (wave - placed[i].wave < Mathf.Max(1, lifeWaves)) continue;
+                if (wave - placed[i].wave < Mathf.Max(1, Data.ChestConfig.Current.lifeWaves)) continue;
                 if (placed[i].chest != null && !placed[i].chest.Opened) placed[i].chest.Expire();
                 placed.RemoveAt(i);
             }
         }
 
-        /// Places `count` chests for this wave; returns how many found a spot.
-        public int Spawn(int wave, int count)
+        /// Places `count` chests, seeded by `seed` (the wave, or the wave and the chest number); returns how many found a spot.
+        public int Spawn(int seed, int count)
         {
+            int wave = GameManager.Instance != null ? Mathf.Max(1, GameManager.Instance.ReachedWave) : 1;
             var zone = ZoneManager.Instance;
             var safe = SafeBase.Instance;
             if (zone == null) return 0;
-            var rng = new System.Random(wave * 7919 + 17);
+            var rng = new System.Random(seed * 7919 + 17);
             var shape = zone.Shape;
             Vector3 c = zone.center;
             float inner = (safe != null ? safe.radius : 0f) + baseMargin;
-            float outer = Mathf.Max(inner + 2f, zone.CurrentRadius - wallMargin);
+            float outer = Mathf.Max(inner + 2f, zone.TargetRadius - wallMargin);
             int made = 0;
             for (int tries = 0; tries < count * 60 && made < count; tries++)
             {

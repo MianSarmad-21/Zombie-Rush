@@ -4,52 +4,31 @@ using ZombieRush.Core;
 
 namespace ZombieRush.Net
 {
-    /// The first screen: SOLO, HOST SQUAD (shows a code to share) or JOIN (type a friend's code).
-    /// Built from code at runtime on its own canvas, scaled for phones and PCs. Once a match runs it
-    /// shrinks to a small corner label with the squad code and how many players are in.
+    /// The main menu: a profile banner top left (opens the profile window), side tiles SKINS, SETTINGS, CUSTOMIZE HUD (touch
+    /// controls only) and CREDITS, a big START GAME bottom right, QUIT top right and a small ad slot. START GAME asks SOLO or SQUAD;
+    /// SQUAD offers QUICK MATCH (any open squad), CREATE SQUAD (get a code) and JOIN with a friend's code.
+    /// Sits on the LobbyCanvas in the level, built by hand (its parts are on the LobbyView); this only wires
+    /// the buttons, switches screens and shows the status. Once a match runs only the squad tag stays.
+    /// The level is reloaded on every retry / quit, so a fresh lobby comes with it each time.
     /// Test switches on the command line: -zrhost, -zrjoin <ip>, -zrsolo.
     public class NetLobbyUI : MonoBehaviour
     {
-        static NetLobbyUI instance;
+        [Tooltip("The lobby screen's parts, on this canvas.")]
+        public LobbyView view;
 
         GameObject panel, corner;
         Text status, cornerText;
         InputField codeField;
-        Button soloButton, hostButton, joinButton;
-        Font font;
         bool busy;
 
-        static bool hooked, argsUsed;
+        static bool argsUsed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { instance = null; hooked = false; argsUsed = false; }
-
-        // AfterSceneLoad methods run ONCE per app launch, but the lobby lives in the level and dies with it:
-        // a RETRY / quit-to-menu / host reload loads the level again, so it must be made again on every load
-        // (without it no solo match starts after a retry -> no host -> no waves, no zombies).
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Boot()
-        {
-            if (!hooked)
-            {
-                hooked = true;
-                UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) => Make();
-            }
-            Make();
-        }
-
-        static void Make()
-        {
-            if (instance != null || GameManager.Instance == null) return;
-            var go = new GameObject("NetLobbyUI");
-            instance = go.AddComponent<NetLobbyUI>();
-        }
+        static void ResetStatics() { argsUsed = false; }
 
         System.Collections.IEnumerator Start()
         {
-            var any = FindAnyObjectByType<Text>();
-            font = any != null ? any.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Build();
+            Wire();
             NetSession.Status += OnStatus;
 
             // a solo retry shuts the old local match down just before the reload: let it finish first,
@@ -60,6 +39,9 @@ namespace ZombieRush.Net
             // already running (the level was restarted inside a match): straight into play
             if (NetSession.IsRunning) { EnterMatch(); yield break; }
             if (!GameManager.StartInLobby) { Solo(); yield break; }
+
+            // a new player names their survivor and picks a portrait before the main menu
+            if (!PlayerProfile.HasName && view.profileEditor != null) view.profileEditor.Open(null, true);
 
             if (argsUsed) yield break;   // the test switches act on the first launch only, not on every reload
             argsUsed = true;
@@ -120,7 +102,7 @@ namespace ZombieRush.Net
         void OnDestroy()
         {
             NetSession.Status -= OnStatus;
-            if (instance == this) instance = null;
+            GameSettings.Changed -= RefreshHudButton;
         }
 
         void OnStatus(string s) { if (status != null) status.text = s.ToUpperInvariant(); }
@@ -130,27 +112,51 @@ namespace ZombieRush.Net
         void Solo()
         {
             if (busy) return;
-            if (NetSession.StartSolo()) EnterMatch();
-        }
-
-        async void Host()
-        {
-            if (busy) return;
             busy = true; SetButtons(false);
-            string code = await NetSession.HostSquadAsync();
-            busy = false;
-            if (code != null) EnterMatch(); else SetButtons(true);
+            StartCoroutine(Loading(null, () => NetSession.StartSolo()));
         }
 
-        async void Join()
+        void QuickMatch() { if (!busy) StartOnline(NetSession.QuickMatchAsync()); }
+        void Host() { if (!busy) StartOnline(HostOk()); }
+
+        static async System.Threading.Tasks.Task<bool> HostOk() => await NetSession.HostSquadAsync() != null;
+
+        void Join()
         {
             if (busy) return;
             string code = codeField != null ? codeField.text.Trim() : "";
             if (code.Length < 4) { OnStatus("Type the squad code first."); return; }
+            StartOnline(NetSession.JoinSquadAsync(code));
+        }
+
+        void StartOnline(System.Threading.Tasks.Task<bool> task)
+        {
             busy = true; SetButtons(false);
-            bool ok = await NetSession.JoinSquadAsync(code);
+            StartCoroutine(Loading(task, null));
+        }
+
+        /// The loading screen before a match: covers the connection (online) or a short beat (solo), then the
+        /// match starts under it and it fades out as the intro begins.
+        System.Collections.IEnumerator Loading(System.Threading.Tasks.Task<bool> online, System.Func<bool> solo)
+        {
+            var screen = view.loading;
+            var cfg = ZombieRush.Data.BootConfig.Current;
+            if (screen != null) screen.Show();
+            bool ok;
+            if (online != null)
+            {
+                if (screen != null) yield return screen.Run(cfg.minMatchLoading, () => online.IsCompleted ? 1f : -1f);
+                else while (!online.IsCompleted) yield return null;
+                ok = !online.IsFaulted && online.Result;
+            }
+            else
+            {
+                if (screen != null) yield return screen.Run(cfg.minMatchLoading, () => 1f);
+                ok = solo == null || solo();
+            }
             busy = false;
             if (ok) EnterMatch(); else SetButtons(true);
+            if (screen != null) screen.Hide();
         }
 
         void EnterMatch()
@@ -164,101 +170,124 @@ namespace ZombieRush.Net
         {
             if (corner != null && corner.activeSelf)
                 cornerText.text = $"SQUAD {NetSession.JoinCode}   {NetSession.PlayerCount}/{(NetConfig.Current != null ? NetConfig.Current.maxPlayers : 4)}";
+            if (panel != null && panel.activeInHierarchy && Input.GetKeyDown(KeyCode.Escape)) Back();
         }
 
         void SetButtons(bool on)
         {
-            soloButton.interactable = on; hostButton.interactable = on; joinButton.interactable = on;
+            foreach (var b in new[] { view.quickButton, view.hostButton, view.joinButton, view.squadBackButton })
+                if (b != null) b.interactable = on;
         }
 
-        // ---------------------------------------------------------------- layout (anchors only: scales on any screen)
+        // ---------------------------------------------------------------- screens
 
-        /// The lobby prefab (Resources/ZombieRush/UI/Lobby, built by the UI kit tool and editable); without it
-        /// a plain screen is built from code.
-        const string PrefabPath = "ZombieRush/UI/Lobby";
-
-        void Build()
+        void Show(GameObject screen)
         {
-            var prefab = Resources.Load<LobbyView>(PrefabPath);
-            if (prefab != null)
+            foreach (var g in new[] { view.mainPanel, view.modePanel, view.squadPanel })
+                if (g != null) g.SetActive(g == screen);
+        }
+
+        void Back()
+        {
+            if (busy) return;
+            if (view.profileEditor != null && view.profileEditor.IsOpen) { view.profileEditor.Close(); return; }
+            if (view.skins != null && view.skins.IsOpen) { view.skins.Close(); return; }
+            if (view.profileWindow != null && view.profileWindow.IsOpen) { view.profileWindow.Close(); return; }
+            if (view.credits != null && view.credits.IsOpen) { view.credits.Close(); return; }
+            if (view.options != null && view.options.IsOpen) { view.options.Close(); return; }
+            if (view.squadPanel != null && view.squadPanel.activeSelf) { Show(view.modePanel); return; }
+            if (view.modePanel != null && view.modePanel.activeSelf) Show(view.mainPanel);
+        }
+
+        void OpenSettings()
+        {
+            if (view.options == null) return;
+            Show(null);
+            view.options.Open(() => Show(view.mainPanel));
+        }
+
+        void OpenSkins()
+        {
+            if (view.skins == null) return;
+            Show(null);
+            view.skins.Open(() => Show(view.mainPanel));
+        }
+
+        void OpenProfileWindow()
+        {
+            if (view.profileWindow == null) return;
+            if (view.profile != null) view.profile.Refresh();
+            view.profileWindow.Open();
+        }
+
+        void OpenCredits()
+        {
+            if (view.credits == null) return;
+            Show(null);
+            view.credits.Open(() => Show(view.mainPanel));
+        }
+
+        /// CUSTOMIZE HUD: the menu steps aside and the touch controls show over the level to be moved and sized.
+        void OpenHudEditor()
+        {
+            if (busy || panel == null) return;
+            panel.SetActive(false);
+            ZombieRush.UI.HudEditor.Open(() => { panel.SetActive(true); Show(view.mainPanel); });
+        }
+
+        void RefreshHudButton()
+        {
+            if (view.customizeHudButton != null) view.customizeHudButton.gameObject.SetActive(GameSettings.UseTouchControls);
+        }
+
+        void OpenProfileEditor()
+        {
+            if (view.profileEditor == null) return;
+            view.profileEditor.Open(() =>
             {
-                var v = Instantiate(prefab, transform);
-                panel = v.panel; corner = v.squadTag; status = v.status; cornerText = v.squadText; codeField = v.codeField;
-                soloButton = v.soloButton; hostButton = v.hostButton; joinButton = v.joinButton;
-                soloButton.onClick.AddListener(Solo); hostButton.onClick.AddListener(Host); joinButton.onClick.AddListener(Join);
-                if (codeField != null) codeField.onValueChanged.AddListener(t => { string u = t.ToUpperInvariant(); if (u != t) codeField.text = u; });
-                if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
-                    new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
-                corner.SetActive(false);
-                return;
-            }
-            var canvasGo = new GameObject("LobbyCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-            var canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 500;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 1f;
-            if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
-                new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
+                if (view.profile != null) view.profile.Refresh();
+                if (view.profileBanner != null) view.profileBanner.Refresh();
+            });
+        }
 
-            panel = Box(canvasGo.transform, "Lobby", new Vector2(0f, 0f), new Vector2(1f, 1f), new Color(0.02f, 0.02f, 0.03f, 0.82f));
-            var card = Box(panel.transform, "Card", new Vector2(0.3f, 0.16f), new Vector2(0.7f, 0.84f), new Color(0.07f, 0.07f, 0.08f, 0.96f));
-            Label(card.transform, "ZOMBIE RUSH", new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.97f), 74, new Color(0.95f, 0.75f, 0.25f));
-            Label(card.transform, "PLAY ALONE OR WITH UP TO 3 FRIENDS", new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.82f), 26, new Color(0.8f, 0.8f, 0.8f));
-            soloButton = MakeButton(card.transform, "SOLO", new Vector2(0.1f, 0.58f), new Vector2(0.9f, 0.71f), new Color(0.55f, 0.08f, 0.07f), Solo);
-            hostButton = MakeButton(card.transform, "HOST SQUAD", new Vector2(0.1f, 0.42f), new Vector2(0.9f, 0.55f), new Color(0.12f, 0.35f, 0.15f), Host);
-            codeField = MakeInput(card.transform, new Vector2(0.1f, 0.26f), new Vector2(0.55f, 0.39f));
-            joinButton = MakeButton(card.transform, "JOIN", new Vector2(0.58f, 0.26f), new Vector2(0.9f, 0.39f), new Color(0.12f, 0.25f, 0.45f), Join);
-            status = Label(card.transform, "", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.22f), 26, new Color(0.85f, 0.85f, 0.85f));
+        static void Quit()
+        {
+            GameSettings.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
 
-            corner = Box(canvasGo.transform, "SquadCode", new Vector2(0.38f, 0.955f), new Vector2(0.62f, 0.995f), new Color(0f, 0f, 0f, 0.55f));
-            cornerText = Label(corner.transform, "", Vector2.zero, Vector2.one, 24, Color.white);
+        // ---------------------------------------------------------------- the hand-built screen
+
+        void Wire()
+        {
+            panel = view.panel; corner = view.squadTag; status = view.status; cornerText = view.squadText; codeField = view.codeField;
+            void On(Button b, UnityEngine.Events.UnityAction a) { if (b != null) b.onClick.AddListener(a); }
+            On(view.startButton, () => Show(view.modePanel));
+            On(view.settingsButton, OpenSettings);
+            On(view.creditsButton, OpenCredits);
+            On(view.quitButton, Quit);
+            On(view.soloButton, Solo);
+            On(view.squadButton, () => { OnStatus(""); Show(view.squadPanel); });
+            On(view.modeBackButton, () => Show(view.mainPanel));
+            On(view.quickButton, QuickMatch);
+            On(view.hostButton, Host);
+            On(view.joinButton, Join);
+            On(view.squadBackButton, () => Show(view.modePanel));
+            On(view.editProfileButton, OpenProfileEditor);
+            On(view.skinsButton, OpenSkins);
+            On(view.profileBannerButton, OpenProfileWindow);
+            On(view.customizeHudButton, OpenHudEditor);
+            RefreshHudButton();
+            GameSettings.Changed += RefreshHudButton;   // the control scheme can change in SETTINGS
+            // there is no "quit" on iOS
+            if (view.quitButton != null && Application.platform == RuntimePlatform.IPhonePlayer) view.quitButton.gameObject.SetActive(false);
+            if (codeField != null) codeField.onValueChanged.AddListener(t => { string u = t.ToUpperInvariant(); if (u != t) codeField.text = u; });
             corner.SetActive(false);
-        }
-
-        GameObject Box(Transform parent, string name, Vector2 min, Vector2 max, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform; rt.anchorMin = min; rt.anchorMax = max; rt.offsetMin = rt.offsetMax = Vector2.zero;
-            go.GetComponent<Image>().color = color;
-            return go;
-        }
-
-        Text Label(Transform parent, string text, Vector2 min, Vector2 max, int size, Color color)
-        {
-            var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform; rt.anchorMin = min; rt.anchorMax = max; rt.offsetMin = rt.offsetMax = Vector2.zero;
-            var t = go.GetComponent<Text>();
-            t.font = font; t.text = text; t.fontSize = size; t.color = color; t.alignment = TextAnchor.MiddleCenter;
-            t.resizeTextForBestFit = true; t.resizeTextMaxSize = size; t.resizeTextMinSize = 10;
-            t.raycastTarget = false;
-            return t;
-        }
-
-        Button MakeButton(Transform parent, string text, Vector2 min, Vector2 max, Color color, UnityEngine.Events.UnityAction onClick)
-        {
-            var go = Box(parent, text, min, max, color);
-            var b = go.AddComponent<Button>();
-            b.onClick.AddListener(onClick);
-            Label(go.transform, text, Vector2.zero, Vector2.one, 40, Color.white);
-            return b;
-        }
-
-        InputField MakeInput(Transform parent, Vector2 min, Vector2 max)
-        {
-            var go = Box(parent, "Code", min, max, new Color(0.9f, 0.9f, 0.9f, 1f));
-            var input = go.AddComponent<InputField>();
-            var txt = Label(go.transform, "", new Vector2(0.05f, 0f), new Vector2(0.95f, 1f), 40, Color.black);
-            txt.supportRichText = false; txt.raycastTarget = false;
-            var hint = Label(go.transform, "SQUAD CODE", new Vector2(0.05f, 0f), new Vector2(0.95f, 1f), 30, new Color(0f, 0f, 0f, 0.4f));
-            input.textComponent = txt; input.placeholder = hint;
-            input.characterLimit = 12;
-            input.characterValidation = InputField.CharacterValidation.Alphanumeric;
-            input.onValueChanged.AddListener(v => { string u = v.ToUpperInvariant(); if (u != v) input.text = u; });
-            return input;
+            Show(view.mainPanel);
         }
     }
 }

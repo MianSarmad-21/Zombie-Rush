@@ -1,0 +1,35 @@
+{
+ "fov": 0.0,
+ "fovHorizontal": 0.0,
+ "fireLength": 0.855,
+ "drawLength": 0.45,
+ "weapon": {
+  "name": "Pump Shotgun",
+  "magazineSize": 4,
+  "maxReserveAmmo": 24,
+  "fireRate": 1.169,
+  "reloadTime": 4.48
+ },
+ "materials": [
+  {
+   "name": "FP3_Arms",
+   "albedo": "FP3_Arms_Albedo.png",
+   "normal": "FP3_Arms_Normal.png",
+   "smoothFromAlbedo": true,
+   "twoSided": true,
+   "smoothness": 1.0
+  },
+  {
+   "name": "FP3_Remington",
+   "albedo": "FP3_Remington_Albedo.png",
+   "normal": "FP3_Remington_Normal.png",
+   "metalSmooth": "FP3_Remington_MetalSmooth.png"
+  },
+  {
+   "name": "FP3_Shell",
+   "albedo": "FP3_Shell_Albedo.png",
+   "normal": "FP3_Shell_Normal.png",
+   "metalSmooth": "FP3_Shell_MetalSmooth.png"
+  }
+ ]
+}

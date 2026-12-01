@@ -3,23 +3,25 @@ using UnityEngine.UI;
 
 namespace ZombieRush.UI
 {
-    /// The game's colour language (see GDD "Art and Video"):
-    /// cyan = safety, red = danger, gold = reward, on a desaturated dark base.
+    /// The game's colour language: white text, gold = reward, red = danger, cyan = safety, on dark see-through
+    /// backings. The colours themselves live in the KitStyle asset.
     public static class UITheme
     {
-        public static readonly Color Ink = Hex(0x07080A);
-        public static readonly Color Panel = Hex(0x0C0E12, 0.88f);
-        public static readonly Color PanelSoft = Hex(0x0C0E12, 0.62f);
-        public static readonly Color Line = new Color(1f, 1f, 1f, 0.08f);
+        // Every colour comes from the style asset (KitStyle), so the whole UI is restyled in one place.
+        static Kit.KitStyle S => Kit.KitStyle.Current;
+        public static Color Ink => S.charcoal;
+        public static Color Panel => S.panel;
+        public static Color PanelSoft => S.panelSoft;
+        public static Color Line => S.line;
 
-        public static readonly Color Bone = Hex(0xEDE6D8);
-        public static readonly Color Muted = Hex(0x8D9099);
-        public static readonly Color Dim = Hex(0x4A4E57);
+        public static Color Bone => S.bone;
+        public static Color Muted => S.muted;
+        public static Color Dim => S.dim;
 
-        public static readonly Color Blood = Hex(0xD0201E);
-        public static readonly Color BloodDark = Hex(0x4A0707);
-        public static readonly Color Cyan = Hex(0x3FD6E8);
-        public static readonly Color Gold = Hex(0xF5B83D);
+        public static Color Blood => S.blood;
+        public static Color BloodDark => S.bloodDark;
+        public static Color Cyan => S.safe;
+        public static Color Gold => S.gold;
 
         public static Color Hex(int rgb, float alpha = 1f) =>
             new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);

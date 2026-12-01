@@ -8,7 +8,8 @@ namespace ZombieRush.UI.Kit
     /// husks. A big magazine packs its cartridges tighter so the row keeps its width. The newest shot pops.
     public class MagazineView : MonoBehaviour
     {
-        public Sprite bullet;
+        [Tooltip("One round (an Image), kept off inside this row and cloned per round.")]
+        public Image template;
         [Tooltip("Width the whole row may take, canvas units.")]
         public float rowWidth = 300f;
         public float bulletHeight = 34f;
@@ -21,8 +22,11 @@ namespace ZombieRush.UI.Kit
         float popAt = -1f;
         int popIndex = -1;
 
+        void Awake() { if (template != null) template.gameObject.SetActive(false); }
+
         public void Set(int rounds, int magazineSize)
         {
+            if (template == null) return;
             magazineSize = Mathf.Clamp(magazineSize, 0, 60);
             if (magazineSize != size) Build(magazineSize);
             if (shown >= 0 && rounds < shown) { popIndex = rounds; popAt = Time.unscaledTime; }
@@ -42,10 +46,9 @@ namespace ZombieRush.UI.Kit
             float w = Mathf.Min(spacing * 0.78f, bulletHeight * 0.4f);
             while (pool.Count < count)
             {
-                var go = new GameObject("Round", typeof(RectTransform), typeof(Image));
-                go.transform.SetParent(transform, false);
-                var img = go.GetComponent<Image>();
-                img.sprite = bullet; img.raycastTarget = false; img.preserveAspect = false;
+                var img = Instantiate(template, transform);
+                img.name = "Round";
+                img.gameObject.SetActive(true);
                 pool.Add(img);
             }
             for (int i = 0; i < pool.Count; i++)

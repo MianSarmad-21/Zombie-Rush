@@ -107,7 +107,7 @@ namespace ZombieRush.World
             if (!near) { if (ChestPrompt.Target == this) ChestPrompt.Hide(this); Progress = Mathf.MoveTowards(Progress, 0f, dt * 3f); }
             else if (ChestPrompt.Target == this)
             {
-                if (GameInput.InteractHeld)
+                if (GameInput.InteractHeld && CanAfford)
                 {
                     float before = Progress;
                     Progress = Mathf.MoveTowards(Progress, 1f, dt / Mathf.Max(0.05f, holdTime));
@@ -133,8 +133,13 @@ namespace ZombieRush.World
 
         // ---------------------------------------------------------------- 2. the lock snaps off
 
+        /// Scrap a chest costs to open now (ChestConfig: grows with the wave, less in a squad).
+        public static int Cost => Data.ChestConfig.Current.CostFor(GameManager.Instance != null ? Mathf.Max(1, GameManager.Instance.ReachedWave) : 1, Net.NetSession.InSquad);
+        public static bool CanAfford => PlayerCurrency.Instance == null || PlayerCurrency.Instance.Coins >= Cost;
+
         void BreakLock()
         {
+            if (PlayerCurrency.Instance != null && !PlayerCurrency.Instance.TrySpendCoins(Cost)) { Progress = 0f; return; }
             Opened = true;
             ChestPrompt.Hide(this);
             SetStage(Stage.Breaking);

@@ -39,7 +39,7 @@ namespace ZombieRush.UI
         void Refresh()
         {
             var switcher = PlayerViewSwitcher.Local;
-            bool visible = switcher != null && SchemeMatches;
+            bool visible = switcher != null && switcher.CanSwitchView && SchemeMatches;
             if (content != null && content.activeSelf != visible) content.SetActive(visible);
             if (label != null && switcher != null) label.text = switcher.IsThirdPerson ? toFirstPersonText : toThirdPersonText;
         }

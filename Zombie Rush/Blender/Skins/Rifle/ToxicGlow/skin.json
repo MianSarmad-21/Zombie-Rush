@@ -1,0 +1,16 @@
+{
+ "name": "Toxic Glow",
+ "rarity": "Epic",
+ "coins": 6000,
+ "gems": 300,
+ "level": 0,
+ "emission": 2.5,
+ "weapon": "rifle",
+ "skin": "ToxicGlow",
+ "parts": [
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Rifle/Materials/Rifle.mat"
+  }
+ ]
+}

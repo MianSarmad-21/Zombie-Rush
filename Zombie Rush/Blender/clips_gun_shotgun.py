@@ -1,103 +1,107 @@
-"""Double-barrel shotgun clips (Rustbound Double Barrel). exec()'d by gun_build.py; G(right, up, forward) in metres.
-Bones: Gun, Barrels (hinged at the front of the action), ShellOut1/2 (the fired shells, ride the barrels),
-ShellIn1/2 (fresh shells, ride the left hand then the chambers), HandL (on the fore-end), HandR, Muzzle.
-Reload (2.4 s in game): break open, spent shells kick out, two fresh ones from the belt, snap shut.
+"""Pump shotgun clips (Meshy "Shadowline Shotgun", 2026-11-29). exec()'d by gun_build.py; G(right, up, forward) in metres.
+Bones: Gun, Pump (the fore-end: slides back PUMP m and forward), ShellEject (the spent shell, out of the ejection port on the
+right), ShellLoad (a fresh shell: rides the left hand, then is pushed forward into the loading port under the receiver),
+HandL (on the pump, follows it), HandR, Muzzle. The old double-barrel clips: Backups/2026-11-29_ShotgunDoubleBarrel.
+
+Fire (0.9 s): kick, then the left hand racks the pump back (the spent shell flies out to the right) and forward.
+Reload (3.2 s): the gun rolls to show its belly, the left hand feeds SHELLS shells one by one from the belt into the
+loading port, goes back to the pump and racks it.
 """
 HANDL = REST["HandL"].copy()
-POUCH = G(-0.26, -0.30, -0.08)
-CH1, CH2 = L["Chamber1"], L["Chamber2"]
-SPREAD = (CH1 - CH2)                        # chamber 2 -> chamber 1
+PUMP = L["PumpTravel"].length            # metres the pump travels
+POUCH = G(-0.20, -0.26, -0.06)           # the left hand's shell pouch on the belt (root space)
+PORT = L["Port"]
+SHELLS = 4
+FEED0, FEED1 = 0.08, 0.80                # the loading cycles fill this part of the reload
 
 
-def on_forend(gp):
-    gp.set("HandL", gp.at("Barrels", HANDL), gp.world("Barrels").to_quaternion())
+def pump_at(gp, back):
+    """Pump slid back by `back` (0..1 of its travel); the left hand rides it."""
+    gp.rel("Pump", (0, 0, -PUMP * back))
+    gp.set("HandL", gp.at("Pump", HANDL), gp.gun_rot())
 
 
-def no_shells(gp):
-    """Closed gun: every shell hidden (they would poke out of the breech)."""
-    for n in ("ShellOut1", "ShellOut2"):
-        gp.rel(n, scale=0.001)
-    for n in ("ShellIn1", "ShellIn2"):
-        gp.set(n, REST[n], scale=0.001)
+def hide(gp, *names):
+    for n in names:
+        if n == "ShellLoad":
+            gp.set(n, REST[n], scale=0.001)
+        else:
+            gp.rel(n, scale=0.001)
 
 
 def idle(t, gp):
     a = 2 * math.pi * t
     gp.set("Gun", G(0.002 * math.sin(a), 0.003 * math.sin(2 * a), 0), turn(0.6 * math.sin(2 * a + 0.4), 0.45 * math.sin(a), 0.35 * math.sin(a + 1.2)))
-    gp.rel("Barrels")
-    on_forend(gp)
-    no_shells(gp)
+    pump_at(gp, 0.0)
+    hide(gp, "ShellEject", "ShellLoad")
 
 
 def fire(t, gp):
-    # a heavy shove into the shoulder and a big muzzle climb, slow recovery
-    k = ease(seg(t, 0, 0.12)) * (1 - ease(seg(t, 0.12, 1.0)))
-    over = math.sin(math.pi * seg(t, 0.5, 1.0)) * 0.1
-    gp.set("Gun", G(0.004 * k, 0.012 * k, -0.06 * k), turn(15 * k - 1.5 * over, 1.5 * k, 4 * k))
-    gp.rel("Barrels")
-    on_forend(gp)
-    no_shells(gp)
+    # 0.00-0.12 the kick: shoved back into the shoulder, muzzle climbs; recovers by 0.40
+    # 0.30-0.46 pump racked back (spent shell kicked out at 0.40); 0.46-0.60 pump forward; settle
+    k = ease(seg(t, 0, 0.10)) * (1 - ease(seg(t, 0.10, 0.45)))
+    rack = ease(seg(t, 0.30, 0.46)) * (1 - ease(seg(t, 0.46, 0.60)))
+    gp.set("Gun", G(0.004 * k, 0.012 * k - 0.004 * rack, -0.06 * k - 0.01 * rack), turn(13 * k - 1.5 * rack, 1.2 * k, 3 * k + 2 * rack))
+    pump_at(gp, rack)
+    if 0.40 <= t < 0.85:                    # spent shell: out of the port, up and to the right, tumbling
+        u = seg(t, 0.40, 0.85)
+        gp.rel("ShellEject", (0.45 * u, 0.30 * u - 1.2 * u * u, -0.10 * u), turn(380 * u, 120 * u, 200 * u), scale=1.0 if t < 0.83 else 0.001)
+    else:
+        hide(gp, "ShellEject")
+    hide(gp, "ShellLoad")
 
 
 def reload(t, gp):
-    # 0.00-0.12 muzzle dips and the gun rolls so the breech faces the eyes
-    # 0.10-0.20 the left hand pushes the barrels down: the action breaks open (40 degrees)
-    # 0.20-0.32 the two spent shells kick out backwards over the shoulder
-    # 0.26-0.42 left hand to the belt, two fresh shells (shown from 0.42)
-    # 0.42-0.58 up to the open breech; 0.58-0.68 thumbed into the chambers
-    # 0.68-0.80 hand back to the fore-end; 0.80-0.86 swings the barrels up: snaps shut
-    # 0.86-1.00 back up to aim
-    tilt = ease(seg(t, 0.0, 0.14)) * (1 - ease(seg(t, 0.86, 1.0)))
-    snap = bell(t, 0.855, 0.015)
-    # the breech comes up and in towards the face, so the shells are seen going in (first person)
-    gp.set("Gun", G(-0.02 * tilt, 0.04 * tilt + 0.01 * snap, 0.02 * tilt), turn(3 * tilt + 6 * snap, 10 * tilt, -22 * tilt))
-    opened = ease(seg(t, 0.10, 0.20)) * (1 - ease(seg(t, 0.80, 0.85)))
-    gp.rel("Barrels", (0, 0, 0), turn(-32 * opened, 0, 0))
-    br = gp.world("Barrels").to_quaternion()
-    fore = gp.at("Barrels", HANDL)
-    breech = (gp.at("Barrels", CH1) + gp.at("Barrels", CH2)) * 0.5 + G(0, 0.03, -0.06)
-    hand = path(t, [(0.00, fore), (0.20, fore), (0.28, fore + G(-0.06, -0.08, -0.10)), (0.38, POUCH + G(0, 0.05, 0.03)),
-                    (0.43, POUCH), (0.50, POUCH + G(0.05, 0.12, 0.08)), (0.58, breech), (0.66, breech + G(0, -0.01, 0.03)),
-                    (0.72, fore + G(-0.03, -0.06, -0.05)), (0.80, fore), (1.00, fore)])
-    # the fore-end hand follows the barrels while it holds them
-    if t < 0.20 or t > 0.80:
-        hand = fore
-    cup = ease(seg(t, 0.40, 0.50)) * (1 - ease(seg(t, 0.66, 0.72)))
-    gp.set("HandL", hand, br @ turn(15 * cup, 0, 70 * cup))
-    # spent shells: ride the barrels, then fly out back and up, tumbling, gone by 0.50
-    for i, ch in ((1, CH1), (2, CH2)):
-        if t < 0.10:
-            gp.rel(f"ShellOut{i}", scale=0.001)
-        elif t < 0.20:
-            gp.rel(f"ShellOut{i}")
-        elif t < 0.50:
-            u = seg(t, 0.20, 0.50)
-            start = gp.at("Barrels", ch)
-            fly = start + G(0.08 * (1 if i == 1 else -0.6), 0.45 * u - 1.4 * u * u, -0.55 * u)
-            gp.set(f"ShellOut{i}", fly, br @ turn(260 * u * (1 if i == 1 else 1.3), 40 * u, 0), scale=1.0 if t < 0.48 else 0.001)
+    # 0.00-0.08 the gun rolls (top to the right) and comes up a little: the loading port faces the left hand
+    # FEED0-FEED1: SHELLS cycles of: hand down to the belt pouch, shell up under the port, thumbed in forward
+    # 0.80-0.86 hand back on the pump; 0.86-0.90 pump back; 0.90-0.94 pump forward (chambers a shell); 0.94-1.00 settle
+    tilt = ease(seg(t, 0.0, 0.08)) * (1 - ease(seg(t, 0.82, 0.90)))
+    cyc = (FEED1 - FEED0) / SHELLS
+    k = int((t - FEED0) / cyc) if FEED0 <= t < FEED1 else -1
+    u = (t - FEED0 - k * cyc) / cyc if k >= 0 else 0.0
+    push = bell(u, 0.82, 0.07) if k >= 0 else 0.0
+    gp.set("Gun", G(-0.02 * tilt, 0.035 * tilt + 0.004 * push, 0.02 * tilt - 0.006 * push), turn(4 * tilt, 6 * tilt, 38 * tilt))
+    gr = gp.gun_rot()
+    rack = ease(seg(t, 0.86, 0.90)) * (1 - ease(seg(t, 0.90, 0.94)))
+    gp.rel("Pump", (0, 0, -PUMP * rack))
+    pump = gp.at("Pump", HANDL)
+    under = gp.at("Gun", PORT) + gr @ G(0.0, -0.055, -0.07)     # the hand below and behind the port, shell lined up
+    inport = gp.at("Gun", PORT) + gr @ G(0.0, -0.045, -0.015)   # thumb pushing it home
+    if k < 0:
+        hand = pump if t >= FEED1 + 0.06 or t < FEED0 else pump
+        if FEED1 <= t < FEED1 + 0.06:       # back up from the last shell to the pump
+            hand = inport.lerp(pump, ease(seg(t, FEED1, FEED1 + 0.06)))
+        if t < FEED0:
+            hand = pump
+    else:
+        start = pump if k == 0 else inport
+        hand = path(u, [(0.00, start), (0.30, POUCH + G(0, 0.03, 0.02)), (0.40, POUCH), (0.62, under + G(0, -0.04, -0.03)),
+                        (0.74, under), (0.86, inport), (1.00, inport + G(0, -0.01, -0.02))])
+    # the hand cups the shell from below near the port, flat on the pump otherwise
+    cup = (ease(seg(u, 0.45, 0.65)) * (1 - ease(seg(u, 0.92, 1.0)))) if k >= 0 else 0.0
+    out = ease(seg(t, FEED0, FEED0 + 0.04)) * (1 - ease(seg(t, FEED1, FEED1 + 0.06)))
+    gp.set("HandL", hand, gr @ turn(-10 * cup, 0, -25 * out - 35 * cup))
+    # the fresh shell: from the pouch in the hand, then slid forward into the port and gone
+    if k >= 0 and 0.38 <= u < 0.90:
+        if u < 0.74:
+            pos = hand + gr @ G(0.0, 0.03, 0.02)
         else:
-            gp.rel(f"ShellOut{i}", scale=0.001)
-    # fresh shells: hidden until the hand comes back from the belt, carried, pushed home
-    for i, ch in ((1, CH1), (2, CH2)):
-        home = gp.at("Barrels", ch)
-        if t < 0.42:
-            gp.set(f"ShellIn{i}", home, br, scale=0.001)
-        elif t < 0.68:
-            push = ease(seg(t, 0.58, 0.67))
-            held = hand + G(0, 0.02, 0.0) + (SPREAD * (0.5 if i == 1 else -0.5)) + G(0, 0, 0.03)
-            gp.set(f"ShellIn{i}", held.lerp(home, push), br)
-        else:
-            gp.set(f"ShellIn{i}", home, br, scale=1.0 if t < 0.84 else 0.001)
+            w = ease(seg(u, 0.74, 0.88))
+            pos = (under + gr @ G(0.0, 0.03, 0.02)).lerp(gp.at("Gun", PORT) + gr @ G(0, 0, 0.03), w)
+        gp.set("ShellLoad", pos, gr, scale=1.0 if u < 0.88 else 0.001)
+    else:
+        hide(gp, "ShellLoad")
+    hide(gp, "ShellEject")
 
 
 def draw(t, gp):
     u = 1 - ease(t)
     settle = math.sin(math.pi * seg(t, 0.6, 1.0)) * 0.12
     gp.set("Gun", G(0.08 * u, -0.25 * u + 0.005 * settle, -0.15 * u), turn(-45 * u + 2 * settle, 25 * u, 20 * u))
-    gp.rel("Barrels")
+    gp.rel("Pump")
     reach = ease(seg(t, 0.3, 0.85))
-    gp.set("HandL", gp.at("Barrels", HANDL) + G(-0.12, -0.10, -0.15) * (1 - reach), gp.world("Barrels").to_quaternion())
-    no_shells(gp)
+    gp.set("HandL", gp.at("Pump", HANDL) + G(-0.12, -0.10, -0.15) * (1 - reach), gp.gun_rot())
+    hide(gp, "ShellEject", "ShellLoad")
 
 
-CLIPS = [("Idle", 72, idle, True), ("Fire", 12, fire, False), ("Reload", 72, reload, False), ("Draw", 14, draw, False)]
+CLIPS = [("Idle", 72, idle, True), ("Fire", 27, fire, False), ("Reload", 96, reload, False), ("Draw", 14, draw, False)]

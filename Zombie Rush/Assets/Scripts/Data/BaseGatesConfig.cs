@@ -1,0 +1,101 @@
+using UnityEngine;
+
+namespace ZombieRush.Data
+{
+    /// The base gates: open between waves for a set time, sealed while a wave runs. A player outside at the seal can't
+    /// get back in until the wave is cleared; if anyone is still inside at the seal, the generators overload and the UV
+    /// perimeter goes dark for that wave (no protection, firing allowed, zombies come in). Used by BaseGates,
+    /// WaveManager, UVPerimeter and GateStatusUI.
+    [CreateAssetMenu(fileName = "BaseGatesConfig", menuName = "Zombie Rush/Base Gates Config")]
+    public class BaseGatesConfig : ScriptableObject
+    {
+        [Header("Timing")]
+        [Tooltip("Off: the old rules (base always open and always safe, WaveManager.breatherDuration between waves).")]
+        public bool gatesEnabled = true;
+        [Tooltip("Seconds the gates stay open between waves (replaces the breather).")]
+        public float openSeconds = 20f;
+        [Tooltip("Seconds from the first step out of the base to the gates sealing for wave 1.")]
+        public float firstWaveOpenSeconds = 10f;
+        [Tooltip("The last this-many seconds of an open window: alarm, HUD countdown, lamps flicker.")]
+        public float warnSeconds = 10f;
+
+        [Header("Locked out")]
+        [Tooltip("A sealed-out player who walks into the zone is put back this many metres outside its edge.")]
+        public float pushOutside = 0.4f;
+        [Tooltip("Metres above the player's feet the ground at the push-out spot is looked for (and as far below). Keep it low: a tall probe lands on tents and roofs.")]
+        public float groundProbeHeight = 1.5f;
+        [Tooltip("Metres over the ground the pushed-out player is set down.")]
+        public float groundLift = 0.05f;
+        [Tooltip("Seconds between 'gates sealed' reminders while a sealed-out player keeps trying the gate.")]
+        public float lockedNoticeCooldown = 4f;
+
+        [Header("Power failure (someone inside at the seal)")]
+        [Tooltip("Seconds the UV lamps stutter before going dark.")]
+        public float powerFailSeconds = 1.8f;
+        [Tooltip("Lamp brightness while the power is down (0 = dark).")]
+        [Range(0f, 1f)] public float powerDownGlow = 0f;
+        [Tooltip("The walk map stops at the gate: zombies route to the first walkable spot found stepping out from the base's " +
+                 "exit marker (SafeBase/GuideExit) away from the start point, this many metres a step...")]
+        public float breachStep = 1f;
+        [Tooltip("...looking up to this far out.")]
+        public float breachSearch = 20f;
+        [Tooltip("A zombie this close to that spot stops routing and walks straight in at the player.")]
+        public float breachReach = 2f;
+        [Tooltip("Name of the base's exit marker under PlayerBase (made by the base tools for the start guide).")]
+        public string exitMarkerName = "GuideExit";
+
+        [Header("Roof climbers (power down, player up high)")]
+        [Tooltip("A player in the base standing this many metres above the gate's walk-map spot is out of the zombies' reach " +
+                 "(hall roof, helipad, decks).")]
+        public float roofHeight = 2.5f;
+        [Tooltip("Seconds a player stays out of reach before zombies start climbing up to them.")]
+        public float roofClimbDelay = 4f;
+        [Tooltip("Seconds between climbs.")]
+        public float roofClimbCooldown = 5f;
+        [Tooltip("Zombies that climb up each time.")]
+        public int roofClimbers = 2;
+        [Tooltip("They climb out this many metres from the player (min, max).")]
+        public Vector2 roofClimbDistance = new Vector2(2.5f, 5f);
+        [Tooltip("A climb spot must be within this many metres of the player's height (same deck).")]
+        public float roofSurfaceTolerance = 1f;
+        [Tooltip("Zombies already this close to the player are left alone.")]
+        public float roofLeaveNear = 6f;
+        [Tooltip("Spots tried round the player for each climber.")]
+        public int roofSpotTries = 16;
+        [Tooltip("How hard the lamps flicker in the warning seconds (share of the brightness).")]
+        [Range(0f, 1f)] public float warnFlicker = 0.45f;
+        public float warnFlickerSpeed = 18f;
+
+        [Header("Sound")]
+        [Tooltip("Played once a second through the warning seconds.")]
+        public AudioClip alarm;
+        [Range(0f, 1f)] public float alarmVolume = 0.55f;
+        public AudioClip powerDown;
+        [Range(0f, 1f)] public float powerDownVolume = 0.9f;
+
+        [Header("HUD text")]
+        [Tooltip("{0} = time left, m:ss.")]
+        public string openFormat = "GATES OPEN  {0}";
+        [Tooltip("{0} = seconds left.")]
+        public string closingFormat = "GATES CLOSING  {0}";
+        public string sealedText = "GATES SEALED";
+        public string powerDownText = "UV POWER DOWN";
+        [Tooltip("HUD pill pulses this many times a second while the gates are closing or the power is down.")]
+        public float hudPulseSpeed = 2.5f;
+        [Tooltip("How far the pill fades on each pulse (share of full).")]
+        [Range(0f, 1f)] public float hudPulseDepth = 0.45f;
+        [Tooltip("Seconds the pill fades in or out.")]
+        public float hudFadeSeconds = 0.25f;
+
+        [Header("Notices")]
+        public string noticeOpenTitle = "GATES OPEN";
+        [Tooltip("{0} = seconds the gates stay open.")]
+        public string noticeOpenSub = "{0}s TO RESUPPLY  ·  BE OUT BEFORE THEY SEAL";
+        public string noticeSealedTitle = "GATES SEALED";
+        public string noticeSealedSub = "NO WAY IN UNTIL THE WAVE IS CLEARED";
+        public string noticePowerTitle = "UV POWER DOWN";
+        public string noticePowerSub = "GENERATORS OVERLOADED  ·  THE BASE IS NOT SAFE";
+        public string noticeLockedTitle = "GATES SEALED";
+        public string noticeLockedSub = "CLEAR THE WAVE TO GET BACK IN";
+    }
+}

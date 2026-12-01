@@ -29,9 +29,15 @@ CLIP = {  # travel (x = body left, y = forward), game speed m/s
     "Run_FwdLeft": ((.7071, .7071), _DF), "Run_FwdRight": ((-.7071, .7071), _DF), "Run_BackLeft": ((.7071, -.7071), _DB),
     "Run_BackRight": ((-.7071, -.7071), _DB), "Sprint": ((0, 1), 6.5), "Walk": ((0, 1), 1.5), "Crouch_Walk": ((0, 1), 2.5)}
 SETTINGS = {n: {} for n in CLIP}
-SETTINGS["Sprint"] = dict(bob=0.009)
-SETTINGS["Walk"] = dict(walk=True, bob=0.005, k_lift=1.0, k_kick=1.0, relax=0.3)
-SETTINGS["Crouch_Walk"] = dict(walk=True, bob=0.004, k_lift=1.0, k_kick=1.0, relax=0.4)
+# 2026-11-25: Run, the forward diagonals, Sprint, Walk and Crouch_Walk swing by joint curves (player_anim.py): their
+# swing paths are kept whole (k_* 1, the foot pitch already hangs off the shin: relax 0), only the hips are smoothed,
+# with a real runner's bounce (a few cm) instead of the near-flat glide
+_KEEP = dict(k_lift=1.0, k_kick=1.0, k_side=1.0, relax=0.0)
+for _n in ("Run", "Run_FwdLeft", "Run_FwdRight"):
+    SETTINGS[_n] = dict(_KEEP, bob=0.022)
+SETTINGS["Sprint"] = dict(_KEEP, bob=0.026)
+SETTINGS["Walk"] = dict(_KEEP, walk=True, bob=0.012)
+SETTINGS["Crouch_Walk"] = dict(_KEEP, walk=True, bob=0.008)
 POLE_ANGLE = -90.0                           # calibrated: knees land on the original knees
 
 

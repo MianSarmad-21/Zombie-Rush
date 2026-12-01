@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7354cd10bf529d141b63828a3c38a896, type: 3}
+  m_Name: BossWaveConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.BossWaveConfig
+  everyWaves: 5
+  prefab: {fileID: 100000001, guid: 48a68082bfa67e74a95b12617275f215, type: 3}
+  bossName: THE BRUTE
+  announceSubtitle: A GIANT IS LEADING THE HORDE
+  scale: 1.55
+  healthMultiplier: 9
+  healthGrowthPerBoss: 0.35
+  damageMultiplier: 1.6
+  speedMultiplier: 0.9
+  coinMultiplier: 12
+  hordeShare: 0.6

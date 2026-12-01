@@ -54,7 +54,7 @@ namespace ZombieRush.EditorTools
             var seats = Mat("Seat_Paint", lit);
             seats.SetTexture("_BaseMap", seatTex); seats.mainTexture = seatTex;
             seats.SetColor("_BaseColor", Color.white);
-            seats.SetFloat("_Metallic", 0.25f); seats.SetFloat("_Smoothness", 0.3f);
+            seats.SetFloat("_Metallic", 0.08f); seats.SetFloat("_Smoothness", 0.22f);   // painted tubes, canvas webbing
             seats.SetFloat("_Cull", 0f);   // the webbing is one sheet: both faces
             seats.doubleSidedGI = true;
             EditorUtility.SetDirty(seats);

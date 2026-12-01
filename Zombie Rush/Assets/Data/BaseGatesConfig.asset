@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 568fb58e65798964d82e38b0b886ea91, type: 3}
+  m_Name: BaseGatesConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.BaseGatesConfig
+  gatesEnabled: 1
+  openSeconds: 20
+  firstWaveOpenSeconds: 10
+  warnSeconds: 10
+  pushOutside: 0.4
+  lockedNoticeCooldown: 4
+  powerFailSeconds: 1.8
+  powerDownGlow: 0
+  warnFlicker: 0.45
+  warnFlickerSpeed: 18
+  alarm: {fileID: 8300000, guid: b61197d79dd088540960e8b303ab4c6d, type: 3}
+  alarmVolume: 0.55
+  powerDown: {fileID: 8300000, guid: dce846cd9b73d974aabc54802a9c2367, type: 3}
+  powerDownVolume: 0.9
+  openFormat: GATES OPEN  {0}
+  closingFormat: GATES CLOSING  {0}
+  sealedText: GATES SEALED
+  powerDownText: UV POWER DOWN
+  hudPulseSpeed: 2.5
+  hudPulseDepth: 0.45
+  hudFadeSeconds: 0.25
+  noticeOpenTitle: GATES OPEN
+  noticeOpenSub: "{0}s TO RESUPPLY  \xB7  BE OUT BEFORE THEY SEAL"
+  noticeSealedTitle: GATES SEALED
+  noticeSealedSub: NO WAY IN UNTIL THE WAVE IS CLEARED
+  noticePowerTitle: UV POWER DOWN
+  noticePowerSub: "GENERATORS OVERLOADED  \xB7  THE BASE IS NOT SAFE"
+  noticeLockedTitle: GATES SEALED
+  noticeLockedSub: CLEAR THE WAVE TO GET BACK IN

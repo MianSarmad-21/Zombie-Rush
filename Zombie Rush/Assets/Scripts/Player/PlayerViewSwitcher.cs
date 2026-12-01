@@ -111,9 +111,12 @@ namespace ZombieRush.Player
         {
             if (remote) return;
             if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
-            if (GameInput.ConsumeToggleView()) Toggle();
+            if (GameInput.ConsumeToggleView() && CanSwitchView) Toggle();
             if (GameInput.ConsumeShoulderSwap() && IsThirdPerson) side = -side;
         }
+
+        /// False when PlayerViewConfig.allowViewSwitch is off: the player stays in the start view.
+        public bool CanSwitchView => config == null || config.allowViewSwitch;
 
         public void Toggle() => SetView(IsThirdPerson ? CharacterView.FirstPerson : CharacterView.ThirdPerson);
 
@@ -182,7 +185,11 @@ namespace ZombieRush.Player
             sideNow = Mathf.MoveTowards(sideNow, side, 2f * dt / swapTime);
 
             // field of view: each view its own, narrowed while aiming
-            float fov = Mathf.Lerp(config != null ? config.firstPersonFov : 72f, config != null ? config.thirdPersonFov : 70f, t);
+            float tpFov = config != null ? config.thirdPersonFov : 70f;
+            if (config != null && config.thirdPersonWidth > 0f && playerCamera.aspect > 0f)
+                // third person keeps the same width on every screen shape: the vertical angle comes from the width
+                tpFov = 2f * Mathf.Atan(Mathf.Tan(config.thirdPersonWidth * 0.5f * Mathf.Deg2Rad) / playerCamera.aspect) * Mathf.Rad2Deg;
+            float fov = Mathf.Lerp(config != null ? config.firstPersonFov : 72f, tpFov, t);
             // a scope's zoom is a true magnification (2x = everything twice as big): halve the tangent of the
             // half-angle, not the angle itself (halving the angle gave about 2.2x)
             float aimScale = hasScope

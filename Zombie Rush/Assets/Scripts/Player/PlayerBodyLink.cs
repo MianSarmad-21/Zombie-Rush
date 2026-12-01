@@ -89,6 +89,15 @@ namespace ZombieRush.Player
 
         void ShowBodyGun(WeaponBase current)
         {
+            // the body animation set follows the gun's grip style (the GunRig on its body copy: a pistol is a
+            // RangedWeapon, so WeaponBase.Style alone calls it a rifle)
+            if (bodyAnimator != null && current != null)
+            {
+                GunRig rig = null;
+                for (int i = 0; i < bodyGuns.Length && rig == null; i++)
+                    if (bodyGuns[i] != null && weapons.weapons[i] == current) rig = GunRig.Of(bodyGuns[i].transform);
+                bodyAnimator.UseClipSet(rig != null ? rig.style : current.Style);
+            }
             for (int i = 0; i < bodyGuns.Length; i++)
                 if (bodyGuns[i] != null) bodyGuns[i].SetActive(weapons.weapons[i] == current);
         }
@@ -117,7 +126,15 @@ namespace ZombieRush.Player
             float angle = Quaternion.Angle(body.localRotation, target);
             float step = Mathf.Min(maxStep, angle * (1f - Mathf.Exp(-sharp * Time.deltaTime)));
             body.localRotation = Quaternion.RotateTowards(body.localRotation, target, step);
-            if (aimRig != null) aimRig.Aiming = !free;
+            // Running (third person) without shooting or aiming: the gun drops to a low-ready carry even though the
+            // body keeps facing the crosshair, instead of staying shouldered like a mannequin; it comes up again the
+            // moment the player aims or fires.
+            float carrySpeed = cfg != null ? cfg.carryLowSpeed : 2.5f;
+            bool carryLow = carrySpeed > 0f && view != null && view.IsThirdPerson && !combat && view.AimAmount < 0.1f
+                            && v.sqrMagnitude > carrySpeed * carrySpeed;
+            bool relaxed = cfg != null && cfg.lowerGunWhenIdle && view != null && view.IsThirdPerson && !moving && !combat
+                           && view.AimAmount < 0.1f && aimRig != null && aimRig.Style != ZombieRush.Weapons.GunStyle.Pistol;
+            if (aimRig != null) aimRig.Aiming = !(free || carryLow || relaxed);
         }
 
         /// Copies each gun's visible model into the aim rig's hold, posed exactly as it sits under
@@ -149,12 +166,13 @@ namespace ZombieRush.Player
                     foreach (var l in copy.GetComponentsInChildren<Light>(true)) l.enabled = false;
                 foreach (var c in copy.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 foreach (var m in copy.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (!(m is GunRig)) Destroy(m);   // a Blender-animated gun keeps animating in the hands
+                    if (!(m is GunRig) && !(m is ZombieRush.Cosmetics.GunSkinTarget)) Destroy(m);   // a Blender-animated gun keeps animating in the hands; its skin stays
                 foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
                 {
                     r.enabled = true;
                     r.gameObject.layer = gameObject.layer;
                 }
+                ZombieRush.Cosmetics.GunSkinTarget.Attach(copy);   // the equipped gun skin on the held gun
                 copy.SetActive(false);
                 bodyGuns[i] = copy;
             }

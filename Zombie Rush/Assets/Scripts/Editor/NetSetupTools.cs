@@ -24,7 +24,7 @@ namespace ZombieRush.EditorTools
 
         public static string Run()
         {
-            var player = Object.FindObjectsByType<PlayerViewSwitcher>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var player = Object.FindObjectsByType<PlayerViewSwitcher>(FindObjectsInactive.Include)
                 .FirstOrDefault(v => !v.remote && v.gameObject.scene.IsValid());
             if (player == null) return "Net: FAILED, no Player in the open scene.";
 

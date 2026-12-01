@@ -1,0 +1,62 @@
+{
+ "name": "Voltage",
+ "rarity": "Legendary",
+ "coins": 15000,
+ "gems": 800,
+ "level": 0,
+ "emission": 3.0,
+ "fx": {
+  "glow": "Flicker",
+  "glowMin": 0.35,
+  "glowMax": 1.5,
+  "glowSpeed": 1.2,
+  "particles": "Sparks",
+  "particleColor": [
+   0.8,
+   1.6,
+   3.0,
+   1
+  ],
+  "particleRate": 14,
+  "particleSize": 0.006,
+  "particleLife": 1.0,
+  "particleSpeed": 0.12,
+  "muzzleColor": [
+   0.6,
+   1.3,
+   3.0,
+   1
+  ],
+  "muzzleCount": 18,
+  "muzzleSize": 0.05,
+  "tracerColor": [
+   0.5,
+   1.1,
+   2.4,
+   1
+  ],
+  "kill": "Zap",
+  "killColor": [
+   0.6,
+   1.3,
+   3.0,
+   1
+  ],
+  "killTint": [
+   0.25,
+   0.27,
+   0.32,
+   1
+  ],
+  "killTime": 1.1,
+  "killLight": 4.0
+ },
+ "weapon": "rifle",
+ "skin": "Voltage",
+ "parts": [
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Rifle/Materials/Rifle.mat"
+  }
+ ]
+}

@@ -13,23 +13,36 @@ MonoBehaviour:
   m_Name: PlayerViewConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.PlayerViewConfig
   startView: 0
-  shoulderOffset: {x: 0.55, y: 0.2, z: -1.5}
+  allowViewSwitch: 0
+  shoulderOffset: {x: 0.6, y: 0.35, z: -2.6}
   pitchMin: -55
   pitchMax: 50
   lookUpDistance: 0.65
   lookUpHeight: -0.15
-  lookDownDistance: 1.0
+  lookDownDistance: 1
   lookDownHeight: 0.25
   lookDownSide: 0.3
   followLag: 0
   maxLag: 0.6
   blendTime: 0.25
+  shoulderSwapTime: 0.2
+  firstPersonFov: 72
+  thirdPersonFov: 70
+  thirdPersonWidth: 85
+  aimOffset: {x: 0.45, y: 0.2, z: -1.4}
+  aimFovScale: 0.8
+  aimBlendTime: 0.15
   faceMoveDirection: 0
   turnSpeed: 360
   turnSharpness: 10
   combatHoldTime: 1.2
+  carryLowSpeed: 2.5
+  lowerGunWhenIdle: 0
   collisionRadius: 0.2
   minDistance: 0.4
+  wallReturnSpeed: 3
   collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  bounceKeep: 0.4
+  bounceSmooth: 0.3

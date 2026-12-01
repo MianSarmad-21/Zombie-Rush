@@ -946,3 +946,12 @@ def gun_space(gun):
 def gpt(G, r, u, f):
     s = CUR_S[0]
     return G @ Vector((-r * s, -f * s, u * s))
+
+
+# elbows down (2026-11-24): per side (wanted elbow direction's height, -1 = straight down, weight). The arm solver
+# trades it against a straight wrist; (0, 0) keeps the old behaviour. grip_build.py sets it from grips.json meta.
+ELBOW_DOWN = {"Right": (0.0, 0.0), "Left": (0.0, 0.0)}
+_elbow_dir_penalty_base = _elbow_dir_penalty
+def _elbow_dir_penalty(side, pd):
+    want, k = ELBOW_DOWN.get(side, (0.0, 0.0))
+    return _elbow_dir_penalty_base(side, pd) + (k * max(0.0, pd.z - want) ** 2 if k > 0 else 0.0)

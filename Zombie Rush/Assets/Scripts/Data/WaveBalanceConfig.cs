@@ -26,6 +26,14 @@ namespace ZombieRush.Data
         [Tooltip("Most zombie speed can grow to (times base).")]
         public float zombieSpeedMax = 1.3f;
 
+        [Header("Opening waves (a gentler start)")]
+        [Tooltip("Waves eased in; from the wave after these, everything plays at full strength.")]
+        [Min(0)] public int openingWaves = 2;
+        [Tooltip("Zombie speed share on wave 1; it eases up to full over the opening waves.")]
+        [Range(0.3f, 1f)] public float openingSpeedScale = 0.8f;
+        [Tooltip("On wave 1 zombies surface this far from the player (min, max metres), easing to the normal ring over the opening waves.")]
+        public Vector2 openingSpawnDistance = new Vector2(18f, 26f);
+
         [Header("Crowd attacks")]
         [Tooltip("Zombies that may swing at one player at the same moment on wave 1; the rest crowd round and wait their turn.")]
         public int attackersBase = 2;
@@ -33,6 +41,12 @@ namespace ZombieRush.Data
         public int wavesPerExtraAttacker = 4;
         [Tooltip("Most zombies that may swing at one player at once.")]
         public int attackersMax = 4;
+
+        [Header("Crowd size")]
+        [Tooltip("Most zombies alive at once with one player. The wave keeps its full size: the rest wait to spawn until some die. 0 = no limit.")]
+        [Min(0)] public int maxAliveBase = 24;
+        [Tooltip("Extra zombies allowed alive at once for each player after the first.")]
+        [Min(0)] public int maxAlivePerExtraPlayer = 6;
 
         [Header("Player")]
         [Tooltip("Extra max health per wave (health points). The player is healed to full at each wave start.")]
@@ -48,10 +62,16 @@ namespace ZombieRush.Data
 
         public float ZombieHealth(int wave) => Grow(wave, zombieHealthPerWave, zombieHealthMax);
         public float ZombieDamage(int wave) => Grow(wave, zombieDamagePerWave, zombieDamageMax);
-        public float ZombieSpeed(int wave) => Grow(wave, zombieSpeedPerWave, zombieSpeedMax);
+        public float ZombieSpeed(int wave) => Grow(wave, zombieSpeedPerWave, zombieSpeedMax) * Mathf.Lerp(openingSpeedScale, 1f, Opening01(wave));
+
+        /// 0 on wave 1, 1 once the opening waves are over.
+        public float Opening01(int wave) => openingWaves <= 0 ? 1f : Mathf.Clamp01((wave - 1) / (float)openingWaves);
         public float PlayerDamage(int wave) => Grow(wave, playerDamagePerWave, playerDamageMax);
         public int MaxAttackers(int wave) =>
             Mathf.Clamp(attackersBase + Mathf.Max(0, wave - 1) / Mathf.Max(1, wavesPerExtraAttacker), 1, Mathf.Max(1, attackersMax));
+        /// Most zombies alive at once for this many players (int.MaxValue when unlimited).
+        public int MaxAlive(int players) =>
+            maxAliveBase <= 0 ? int.MaxValue : maxAliveBase + Mathf.Max(0, players - 1) * maxAlivePerExtraPlayer;
         public float PlayerMaxHealth(float baseHealth, int wave) =>
             Mathf.Min(Mathf.Max(baseHealth, playerHealthMax), baseHealth + Mathf.Max(0, wave - 1) * playerHealthPerWave);
 

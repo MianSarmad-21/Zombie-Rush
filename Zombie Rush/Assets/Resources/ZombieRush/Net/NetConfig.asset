@@ -25,6 +25,7 @@ MonoBehaviour:
   maxPlayers: 4
   directPort: 7777
   tickRate: 30
+  quickMatchSearchSeconds: 8
   spawnSpacing: 1.6
   followSharpness: 14
   snapDistance: 4

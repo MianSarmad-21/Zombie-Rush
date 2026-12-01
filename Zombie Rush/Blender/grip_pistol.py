@@ -24,7 +24,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(bpy.data.filepath)) if bpy.data.filepath else os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
-SURV = os.path.join(PROJECT, "Assets", "Models", "2026-11-14_ShadowOperative_Final", "ShadowOperative.fbx")   # the player body
+SURV = os.path.join(PROJECT, "Assets", "Models", "2026-11-25_HavenSurvivor_Final", "HavenSurvivor.fbx")   # the player body (was ShadowOperative.fbx)
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SHEETS = args[0] if args else None
 TUNE = {}
@@ -175,9 +175,12 @@ EYE = Vector((HEAD["Head"].x - 0.032, HEAD["Head"].y - 0.085, HEAD["Head"].z + 0
 # grip point: forward of the eye, below it, a little right of the nose (isosceles hold)
 # shoulder height, centred: this body's arms are short, so a higher gun bends the wrists far past natural
 # (first person lifts the arms into view in the game: WeaponData.fpLift)
-GRIP = EYE + Vector((T("gx", -0.03), -T("gfwd", 0.33), -T("gdown", 0.28)))
+# 2026-11-25: 8 cm closer and 3 cm higher than before (0.33 / 0.28): elbows soft instead of locked straight
+GRIP = EYE + Vector((T("gx", -0.03), -T("gfwd", 0.25), -T("gdown", 0.25)))
 gun_rig.location = GRIP
 gun_rig.rotation_euler = (math.radians(T("gpitch", 0.0)), 0, 0)
+# gscale: the pistol at its in-game size (Unity imports Pistol.fbx at 1.25), so the hold fits the gun the game shows
+gun_rig.scale = (T("gscale", 1.0),) * 3
 # (the pistol itself is built 1.3x real size in gun_build.py: the survivor's hands are stylised big)
 bpy.context.view_layer.update()
 GM = gun_rig.matrix_world.copy()         # gun space -> world (Gun bone at rest = Root = rig object)
@@ -367,7 +370,7 @@ def place_hand(P, side, along, palm, anchor, pole, targets, approach=0.05, touch
 P = Pose()
 # shoulders forward and slightly down: a pistol shooter's arms reach out
 for side, sgn in (("Right", 1), ("Left", -1)):
-    P.turn_world(side + "Shoulder", (0, 0, 1), sgn * T("protract", 14.0))
+    P.turn_world(side + "Shoulder", (0, 0, 1), sgn * T("protract", 8.0))
     P.turn_world(side + "Shoulder", (0, 1, 0), sgn * T("drop", -4.0))
 
 # right hand: palm on the right panel (palm faces the gun's left), along = forward-down across the grip,

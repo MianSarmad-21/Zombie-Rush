@@ -30,7 +30,7 @@ namespace ZombieRush.Effects
         public static bool Place(Vector3 point, float size, Material material, Color color, float life, float fade = 2f, float reach = 3f)
         {
             if (material == null) return false;
-            if (!Physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out var hit, reach + 0.3f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (!Physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out var hit, reach + 0.3f, ZombieRush.Core.GameLayers.WorldMask, QueryTriggerInteraction.Ignore)) return false;
             if (hit.collider.GetComponentInParent<CharacterController>() != null) return false;   // not on a body
 
             var d = Get();

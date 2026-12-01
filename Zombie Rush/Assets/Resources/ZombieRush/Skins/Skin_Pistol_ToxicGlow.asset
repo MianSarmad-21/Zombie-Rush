@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d8c3cef899a9924c91880fc84bf41cd, type: 3}
+  m_Name: Skin_Pistol_ToxicGlow
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
+  id: pistol.toxicglow
+  displayName: Toxic Glow
+  weaponKey: pistol
+  icon: {fileID: 21300000, guid: bc4c328f17e5a364d9d21024d63722a5, type: 3}
+  rarity: 2
+  coinPrice: 6000
+  gemPrice: 300
+  productId: 
+  unlockLevel: 0
+  swaps:
+  - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
+    to: {fileID: 2100000, guid: eb9856def25c8cd47b9bb04f33f7e659, type: 2}
+  - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
+    to: {fileID: 2100000, guid: 92180193a5a6c094fb7ac2e3e6bd3b19, type: 2}
+  fx:
+    enabled: 0
+    glow: 0
+    glowMin: 0.5
+    glowMax: 1.4
+    glowSpeed: 1.5
+    particles: 0
+    particleColor: {r: 1, g: 1, b: 1, a: 1}
+    particleRate: 10
+    particleSize: 0.008
+    particleLife: 0.9
+    particleSpeed: 0.12
+    muzzleColor: {r: 0, g: 0, b: 0, a: 0}
+    muzzleCount: 10
+    muzzleSize: 0.04
+    tracerColor: {r: 0, g: 0, b: 0, a: 0}
+    kill: 0
+    killColor: {r: 1, g: 1, b: 1, a: 1}
+    killTint: {r: 0.12, g: 0.1, b: 0.09, a: 1}
+    killTime: 1.4
+    killLight: 3

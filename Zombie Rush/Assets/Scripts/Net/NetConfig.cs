@@ -24,6 +24,8 @@ namespace ZombieRush.Net
         public ushort directPort = 7777;
         [Tooltip("Network updates per second.")]
         public uint tickRate = 30;
+        [Tooltip("Quick match: how long to look for an open squad before hosting a new one, seconds.")]
+        public float quickMatchSearchSeconds = 8f;
 
         [Tooltip("Distance between squad members where they start in the base, metres.")]
         public float spawnSpacing = 1.6f;

@@ -20,7 +20,8 @@ namespace ZombieRush.EditorTools
     ///   - an Animator controller (Idle, Fire, Reload, Draw) and a prefab (Assets/Prefabs/Guns/) with GunRig;
     ///   - puts each gun on the matching weapon in the open scene (first person, under the camera; the
     ///     body's copy is made from it at runtime), with the muzzle flash on its Muzzle bone;
-    ///   - the shotgun becomes a double barrel: 2 shells, both barrels can fire quickly, 2.4 s reload.
+    ///   - a gun whose first-person file brings its own gun takes its numbers from FP_<Gun>_Own/own.json (the
+    ///     shotgun: the Remington pump); otherwise the shotgun is a double barrel: 2 shells, 2.4 s reload.
     static class GunSetupTools
     {
         const string ModelRoot = "Assets/Models/2026-11-09_Guns";
@@ -176,6 +177,14 @@ namespace ZombieRush.EditorTools
             var dark = Lit($"{matDir}/Gun_DarkMetal.mat", new Color(0.07f, 0.07f, 0.075f), 0.8f, 0.45f);
             var hull = Lit($"{matDir}/Gun_ShellHull.mat", new Color(0.55f, 0.07f, 0.05f), 0f, 0.35f);
             var brass = Lit($"{matDir}/Gun_ShellBrass.mat", new Color(0.8f, 0.6f, 0.25f), 0.9f, 0.6f);
+            // parts cut from the first-person file's own gun (Blender/pistol_pack_tp.py: <Part>_PackFrame / _PackSlide)
+            // wear that gun's materials, so both views look the same and a gun skin swaps them together
+            var ownSpec = OwnSpec(name);
+            Material OwnPart(string mat)
+            {
+                var d = ownSpec?.materials?.FirstOrDefault(m => m.name == mat);
+                return d != null ? OwnMaterial(name, d) : body;
+            }
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
@@ -191,12 +200,15 @@ namespace ZombieRush.EditorTools
                     var n = r.gameObject.name;
                     int slots = r.sharedMaterials.Length;
                     Material[] mats = n.StartsWith("MagBody") ? new[] { dark }
+                        : n.EndsWith("_PackFrame") ? new[] { OwnPart("FP2_GunFrame") }
+                        : n.EndsWith("_PackSlide") ? new[] { OwnPart("FP2_GunSlide") }
                         : n.StartsWith("Shell") ? (slots >= 2 ? new[] { hull, brass } : new[] { hull })
                         : Enumerable.Repeat(body, Mathf.Max(1, slots)).ToArray();
                     r.sharedMaterials = mats;
                     r.shadowCastingMode = ShadowCastingMode.Off;
                     r.receiveShadows = false;
                 }
+                sb.AppendLine("  " + AttachRedDot(go, dir));
                 var anim = go.GetComponent<Animator>();
                 if (anim == null) anim = go.AddComponent<Animator>();
                 anim.runtimeAnimatorController = ctrl;
@@ -208,6 +220,7 @@ namespace ZombieRush.EditorTools
                 rig.controller = ctrl;
                 rig.idleClip = Clip("Idle"); rig.fireClip = Clip("Fire"); rig.reloadClip = Clip("Reload"); rig.drawClip = Clip("Draw");
                 rig.handR = Find("HandR"); rig.handL = Find("HandL"); rig.muzzle = Find("Muzzle");
+                sb.AppendLine("  " + SightAxis(go, rig, Find("Gun")));
                 rig.idleLength = Clip("Idle") != null ? Clip("Idle").length : 2.4f;
                 rig.fireLength = Clip("Fire") != null ? Clip("Fire").length : 0.2f;
                 rig.drawLength = Clip("Draw") != null ? Clip("Draw").length : 0.45f;
@@ -227,6 +240,7 @@ namespace ZombieRush.EditorTools
                     rig.leftPalm = new Vector3(1f, 0f, 0f);
                 }
                 sb.AppendLine("  " + BodyClips(name, rig));
+                sb.AppendLine("  " + SeatedGrip(name, rig));
                 sb.AppendLine("  " + FirstPersonClips(name, rig));
                 // orientation check: muzzle ahead (+Z), grip at the origin
                 Vector3 m = rig.muzzle != null ? Quaternion.Inverse(rig.frame) * go.transform.InverseTransformPoint(rig.muzzle.position) : Vector3.zero;
@@ -238,6 +252,101 @@ namespace ZombieRush.EditorTools
                 return prefab;
             }
             finally { Object.DestroyImmediate(go); }
+        }
+
+        // ------------------------------------------------------------ red dot sight
+
+        /// RedDot.json (Blender/meshy_sight_build.py or reddot_build.py): the sight line, and the sight's materials: a textured
+        /// body (albedo/normal/metalSmooth next to the json) or plain colours, a dark sleeve, see-through glass, the dot.
+        [System.Serializable] class RedDotSpec
+        {
+            public float sightHeight, sightPitch, sightForward, sightBack, dotBack, glassAlpha = 0.22f, glassSmooth = 0.6f, dotGlow = 6f;
+            public float[] body, edge, sleeve, glass, dot;
+            public string albedo, normal, metalSmooth;
+            public string bodyMaterial = "RD_Body", edgeMaterial = "RD_Edge", sleeveMaterial = "MS_Sleeve", glassMaterial = "RD_Glass", dotMaterial = "RD_Dot";
+        }
+
+        static RedDotSpec RedDotOf(string dir)
+        {
+            string json = $"{dir}/RedDot.json";
+            return File.Exists(json) ? JsonUtility.FromJson<RedDotSpec>(File.ReadAllText(json)) : null;
+        }
+
+        /// The optic's rear and front glass centres in the Gun bone's space, read off the sight mesh's glass discs (the two
+        /// clusters along the glass vertices' longest spread); the front one is the nearer to the muzzle.
+        static string SightAxis(GameObject go, GunRig rig, Transform gunBone)
+        {
+            rig.hasSight = false;
+            var sight = go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "RedDot");
+            var mf = sight != null ? sight.GetComponentInChildren<MeshFilter>(true) : null;
+            var mr = mf != null ? mf.GetComponent<MeshRenderer>() : null;
+            if (mf == null || mr == null || gunBone == null) return $"{go.name}: no sight axis.";
+            var mesh = mf.sharedMesh;
+            int glass = System.Array.FindIndex(mr.sharedMaterials, m => m != null && m.name.Contains("Glass"));
+            if (glass < 0 || glass >= mesh.subMeshCount) return $"{go.name}: sight has no glass.";
+            Matrix4x4 toBone = gunBone.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            var verts = mesh.vertices;
+            var pts = mesh.GetTriangles(glass).Distinct().Select(i => toBone.MultiplyPoint3x4(verts[i])).ToList();
+            Vector3 c = pts.Aggregate(Vector3.zero, (a, p) => a + p) / pts.Count;
+            // longest spread: the farthest point pair from the centre picks the axis well enough for two discs
+            Vector3 far = pts.OrderByDescending(p => (p - c).sqrMagnitude).First();
+            Vector3 axis = Vector3.zero;
+            foreach (var p in pts) { var d = p - c; axis += Vector3.Dot(d, far - c) >= 0 ? d : -d; }
+            axis.Normalize();
+            var a0 = pts.Where(p => Vector3.Dot(p - c, axis) < 0).ToList(); var a1 = pts.Where(p => Vector3.Dot(p - c, axis) >= 0).ToList();
+            if (a0.Count == 0 || a1.Count == 0) return $"{go.name}: sight glass not two discs.";
+            Vector3 p0 = a0.Aggregate(Vector3.zero, (a, p) => a + p) / a0.Count, p1 = a1.Aggregate(Vector3.zero, (a, p) => a + p) / a1.Count;
+            Vector3 mz = rig.muzzle != null ? gunBone.InverseTransformPoint(rig.muzzle.position) : p0;
+            bool p0Front = (p0 - mz).sqrMagnitude < (p1 - mz).sqrMagnitude;
+            rig.sightFront = p0Front ? p0 : p1; rig.sightRear = p0Front ? p1 : p0; rig.hasSight = true;
+            return $"{go.name}: sight axis rear {rig.sightRear.ToString("F4")} front {rig.sightFront.ToString("F4")} ({(rig.sightFront - rig.sightRear).magnitude * 1000f:0} mm).";
+        }
+
+        static Color Rgb(float[] c, float a = 1f) => c != null && c.Length >= 3 ? new Color(c[0], c[1], c[2], a) : new Color(0.04f, 0.04f, 0.04f, a);
+
+        /// <Gun>/RedDot.fbx (Blender/reddot_build.py): the sight, modelled in the gun mesh's own space, goes on the Gun bone
+        /// (where the gun mesh hangs) with its materials: dark body, worn edges, see-through coated glass, glowing dot.
+        static string AttachRedDot(GameObject go, string dir)
+        {
+            string fbx = $"{dir}/RedDot.fbx";
+            var spec = RedDotOf(dir);
+            if (!File.Exists(fbx) || spec == null) return $"{go.name}: no red dot.";
+            string matDir = $"{dir}/Materials";
+            Texture2D T(string f, bool normal, bool srgb) => string.IsNullOrEmpty(f) ? null : Tex($"{dir}/{f}", normal, srgb);
+            var body = !string.IsNullOrEmpty(spec.albedo)
+                ? Lit($"{matDir}/{spec.bodyMaterial}.mat", Color.white, 0f, 0.5f, T(spec.albedo, false, true), T(spec.normal, true, false), T(spec.metalSmooth, false, false))
+                : Lit($"{matDir}/{spec.bodyMaterial}.mat", Rgb(spec.body), 0.55f, 0.45f);
+            var edge = Lit($"{matDir}/{spec.edgeMaterial}.mat", Rgb(spec.edge), 0.8f, 0.6f);
+            var sleeve = Lit($"{matDir}/{spec.sleeveMaterial}.mat", Rgb(spec.sleeve), 0f, 0.05f);   // matte: no sky glare inside the tube
+            var glass = Lit($"{matDir}/{spec.glassMaterial}.mat", Rgb(spec.glass, spec.glassAlpha), 0f, spec.glassSmooth);
+            glass.SetFloat("_Surface", 1f); glass.SetFloat("_Blend", 0f); glass.SetOverrideTag("RenderType", "Transparent");
+            // see-through glass keeps its reflections only as strong as its alpha: with URP's "preserve specular" on, the
+            // sky's reflection stayed full strength and the glass read as a solid pink disc
+            glass.SetFloat("_BlendModePreserveSpecular", 0f); glass.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            glass.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); glass.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            glass.SetFloat("_ZWrite", 0f); glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); glass.renderQueue = (int)RenderQueue.Transparent;
+            var dot = Lit($"{matDir}/{spec.dotMaterial}.mat", Rgb(spec.dot), 0f, 0.3f);
+            dot.EnableKeyword("_EMISSION"); dot.SetColor("_EmissionColor", Rgb(spec.dot) * spec.dotGlow);
+            dot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            foreach (var m in new[] { glass, dot }) EditorUtility.SetDirty(m);
+            var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
+            if (imp != null)
+            {
+                imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                imp.importAnimation = false;
+                foreach (var (n, m) in new[] { (spec.bodyMaterial, body), (spec.edgeMaterial, edge), (spec.sleeveMaterial, sleeve), (spec.glassMaterial, glass), (spec.dotMaterial, dot) })
+                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), n), m);
+                imp.SaveAndReimport();
+            }
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            var gunBone = go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Gun");
+            if (model == null || gunBone == null) return $"{go.name}: red dot NOT attached (model {model != null}, Gun bone {gunBone != null}).";
+            var sight = Object.Instantiate(model, gunBone, false);
+            sight.name = "RedDot";
+            // the FBX root carries the axis turn; the gun mesh under the Gun bone has none: the same space with none
+            sight.transform.localPosition = Vector3.zero; sight.transform.localRotation = Quaternion.identity; sight.transform.localScale = Vector3.one;
+            foreach (var r in sight.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
+            return $"{go.name}: red dot on the Gun bone, sight line {spec.sightHeight:0.000} m over the muzzle, materials {string.Join("/", sight.GetComponentInChildren<Renderer>().sharedMaterials.Select(m => m != null ? m.name : "-"))}.";
         }
 
         // ------------------------------------------------------------ body clips
@@ -289,6 +398,29 @@ namespace ZombieRush.EditorTools
                    (rig.deltaBones.Length > 0 && rig.bodyRest == null ? " (no _Rest take: rest taken from the file's default pose)" : "") + ".";
         }
 
+        /// Survivor_<Gun>_Seated.fbx (Blender/grip_<gun>_seated.py): the one-hand grip the match intro's rider holds the
+        /// gun with. Imported as Generic like the body clips; its one take goes on the GunRig (BodyGunPose, HandsFromBody).
+        public static string SeatedGrip(string name, GunRig rig)
+        {
+            string fbx = $"{ModelRoot}/{name}/Survivor_{name}_Seated.fbx";
+            rig.seatedProxy = null;
+            rig.seatedClip = null;
+            var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
+            if (imp == null) return $"{name}: no seated grip (the intro uses the Idle grip).";
+            imp.animationType = ModelImporterAnimationType.Generic;
+            imp.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+            imp.importBlendShapes = false;
+            imp.materialImportMode = ModelImporterMaterialImportMode.None;
+            imp.animationCompression = ModelImporterAnimationCompression.Off;
+            var takes = imp.defaultClipAnimations.Take(1).ToArray();
+            foreach (var c in takes) { c.name = $"{name}_Seated"; c.loopTime = false; c.loopPose = false; }
+            imp.clipAnimations = takes;
+            imp.SaveAndReimport();
+            rig.seatedProxy = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            rig.seatedClip = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == $"{name}_Seated");
+            return rig.seatedClip != null ? $"{name}: seated grip {rig.seatedClip.name}." : $"{name}: seated grip file has no take.";
+        }
+
         const string FirstPersonRoot = "Assets/Models/2026-11-10_FPArms";
 
         /// FP_<Gun>.fbx (Blender/fp_viewmodel.py): first-person arms and the gun's skeleton, posed against
@@ -303,7 +435,13 @@ namespace ZombieRush.EditorTools
             imp.animationType = ModelImporterAnimationType.Generic;
             imp.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             imp.importBlendShapes = false;
-            imp.materialImportMode = ModelImporterMaterialImportMode.None;   // the body's material is used at runtime
+            // a file that brings its own gun and textures (Blender/fp_pistol2_build.py) keeps its materials, made here
+            // from FP_<Gun>_Own/own.json; otherwise the body's material is used at runtime
+            var own = OwnSpec(name);
+            imp.materialImportMode = own != null ? ModelImporterMaterialImportMode.ImportViaMaterialDescription : ModelImporterMaterialImportMode.None;
+            if (own != null)
+                foreach (var m in own.materials)
+                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.name), OwnMaterial(name, m));
             imp.animationCompression = ModelImporterAnimationCompression.Off;
             var takes = imp.defaultClipAnimations.Where(c => c.name.Split('|').Last().StartsWith($"FP{name}_")).ToArray();
             foreach (var c in takes)
@@ -317,12 +455,73 @@ namespace ZombieRush.EditorTools
             AnimationClip Take(string n) => clips.FirstOrDefault(c => c.name == $"FP{name}_{n}");
             rig.fpArms = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
             rig.fpClips = new[] { Take("Idle"), Take("Fire"), Take("Reload"), Take("Draw") };
-            rig.fpMaterials = FirstPersonMaterials();
+            var bones = rig.fpArms.GetComponentsInChildren<Transform>(true);
+            // hand-pack arms (Blender/fp_pack_rifle.py) carry the pack skeleton (j_gun) and their own textures
+            rig.fpOwnMaterials = bones.Any(t => t.name == "j_gun");
+            rig.fpMaterials = own != null ? null : rig.fpOwnMaterials ? PackMaterials() : FirstPersonMaterials();
+            rig.fpOwnGun = rig.fpKeepMaterials = own != null;
+            // the arms' shot (a pump's rack) and draw run their own length, not the hidden camera gun's
+            if (own != null && own.fireLength > 0f) rig.fireLength = own.fireLength;
+            if (own != null && own.drawLength > 0f) rig.drawLength = own.drawLength;
+            rig.fpFovHorizontal = own != null && own.fovHorizontal > 0f;
+            rig.fpFov = own == null ? 0f : rig.fpFovHorizontal ? own.fovHorizontal : own.fov;
+            rig.fpParts = bones.Where(t => t != rig.fpArms.transform && t.name.StartsWith("FP_") && t.name != "FP_Rig" && t.name != "FP_Arms")
+                               .Select(t => t.name.Substring(3)).Distinct().ToArray();
             int missing = rig.fpClips.Count(c => c == null);
-            bool gunBone = rig.fpArms.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Gun");
+            bool gunBone = bones.Any(t => t.name == "Gun");
             return $"{name}: first-person arms {string.Join(", ", rig.fpClips.Where(c => c != null).Select(c => $"{c.name} {c.length:0.00}s"))}" +
-                   (missing > 0 ? $", {missing} MISSING" : "") + (gunBone ? "" : ", NO GUN BONE") + ".";
+                   (missing > 0 ? $", {missing} MISSING" : "") + (gunBone ? "" : ", NO GUN BONE") +
+                   (rig.fpOwnMaterials ? ", pack arms" : "") + (rig.fpParts.Length > 0 ? $", parts {string.Join("/", rig.fpParts)}" : "") + ".";
         }
+
+        [System.Serializable] class OwnMat { public string name, albedo, normal, metalSmooth; public float smoothness = 0.5f, tiling = 1f; public bool smoothFromAlbedo, twoSided; }
+        /// The weapon's numbers that follow from the file's takes (a pump's magazine is the shells its reload loads).
+        [System.Serializable] class OwnWeapon { public string name; public int magazineSize, maxReserveAmmo; public float fireRate, reloadTime; }
+        /// fireLength / drawLength (seconds, 0 = the camera gun's own clips): how long the arms' shot and draw play.
+        [System.Serializable] class Own { public float fov, fovHorizontal, fireLength, drawLength; public OwnWeapon weapon; public OwnMat[] materials; }
+
+        /// FP_<Gun>_Own/own.json (written by Blender/fp_pistol2_build.py): the arms' view angle and materials, or null.
+        static Own OwnSpec(string name)
+        {
+            string path = $"{FirstPersonRoot}/FP_{name}_Own/own.json";
+            if (!File.Exists(path)) return null;
+            var o = JsonUtility.FromJson<Own>(File.ReadAllText(path));
+            return o != null && o.materials != null && o.materials.Length > 0 ? o : null;
+        }
+
+        /// One of the own-gun file's materials (URP Lit next to its textures).
+        static Material OwnMaterial(string name, OwnMat d)
+        {
+            string dir = $"{FirstPersonRoot}/FP_{name}_Own";
+            Texture2D T(string f, bool normal, bool srgb) => string.IsNullOrEmpty(f) ? null : Tex($"{dir}/{f}", normal, srgb);
+            var m = Lit($"{dir}/{d.name}.mat", Color.white, 0f, d.smoothness, T(d.albedo, false, true), T(d.normal, true, false), T(d.metalSmooth, false, false));
+            m.SetTextureScale("_BaseMap", new Vector2(d.tiling, d.tiling));
+            // both sides drawn: the camera sees into the open sleeve end and the glove cuff from inside
+            m.SetFloat("_Cull", d.twoSided ? 0f : 2f);
+            m.doubleSidedGI = d.twoSided;
+            if (d.smoothFromAlbedo)
+            {
+                m.SetFloat("_SmoothnessTextureChannel", 1f); m.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"); m.SetFloat("_Smoothness", 1f);
+            }
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// The hand pack's arms (slot 0 sleeve, slot 1 glove), textures from Blender/fp_pack_rifle.py.
+        static Material[] PackMaterials()
+        {
+            // the pistol's look on the rifle's pack arms: black leather gloves (Blender/fp_glove_black.py) and the tiled
+            // black jacket cloth (Blender/fp_sleeve_cloth.py), both sides drawn (the camera sees into the sleeve end)
+            string tex = $"{FirstPersonRoot}/Textures";
+            var sleeve = Lit($"{FirstPersonRoot}/FP_PackSleeve.mat", Color.white, 0f, 1f, Tex($"{tex}/FP2_Sleeve_Albedo.png", false, true), Tex($"{tex}/FP2_Sleeve_Normal.png", true, false));
+            sleeve.SetTextureScale("_BaseMap", new Vector2(PackSleeveTiling, PackSleeveTiling));
+            sleeve.SetFloat("_SmoothnessTextureChannel", 1f); sleeve.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            var glove = Lit($"{FirstPersonRoot}/FP_PackGlove.mat", Color.white, 0f, PackGloveSmoothness, Tex($"{tex}/Pack_Glove_Black_Albedo.png", false, true), Tex($"{tex}/Pack_Glove_Black_Normal.png", true, false));
+            foreach (var m in new[] { sleeve, glove }) { m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; EditorUtility.SetDirty(m); }
+            return new[] { sleeve, glove };
+        }
+        const float PackSleeveTiling = 3f;      // cloth repeats across the pack sleeve's UV sheet
+        const float PackGloveSmoothness = 0.2f; // matte black leather, as the pistol's gloves
 
         /// The first-person arms' own materials (slots 1..3 of FP_Arms after the survivor slot, Blender/fp_gloves.py):
         /// dark synthetic-leather tactical gloves, the olive canvas jacket sleeve, and the gloves' rubber strap and
@@ -533,7 +732,31 @@ namespace ZombieRush.EditorTools
                 vm.model = holder.transform; vm.muzzle = muzzle; vm.muzzleFlash = flash; vm.flashLight = light;
                 EditorUtility.SetDirty(vm);
 
-                if (name == "Shotgun" && w.data != null)
+                // a red dot on the gun: aiming looks through it (iron-sight line-up on the dot's sight line)
+                var redDot = RedDotOf($"{ModelRoot}/{name}");
+                bool hasDot = redDot != null && File.Exists($"{ModelRoot}/{name}/RedDot.fbx");
+                if (w.data != null && w.data.redDotReticle != hasDot) { Undo.RecordObject(w.data, "Red dot reticle"); w.data.redDotReticle = hasDot; EditorUtility.SetDirty(w.data); }
+                if (hasDot && w.data != null)
+                {
+                    Undo.RecordObject(w.data, "Red dot sight line");
+                    w.data.hasScope = false; w.data.ironSights = true; w.data.sightHeight = redDot.sightHeight;
+                    w.data.sightPitch = redDot.sightPitch;   // the barrel's tilt from the Gun bone axis, undone so the sight line runs along the view
+                    if (redDot.sightForward != 0f) w.data.sightForward = redDot.sightForward;   // the eye this far behind the sight
+                    EditorUtility.SetDirty(w.data);
+                }
+                var ownWeapon = OwnSpec(name)?.weapon;
+                if (ownWeapon != null && !string.IsNullOrEmpty(ownWeapon.name) && w.data != null)
+                {
+                    // the first-person file's own gun (FP_<Gun>_Own/own.json, Blender/fp_shotgun2_build.py)
+                    Undo.RecordObject(w.data, "Own gun numbers");
+                    w.data.weaponName = ownWeapon.name;
+                    if (ownWeapon.magazineSize > 0) w.data.magazineSize = ownWeapon.magazineSize;
+                    if (ownWeapon.fireRate > 0f) w.data.fireRate = ownWeapon.fireRate;
+                    if (ownWeapon.reloadTime > 0f) w.data.reloadTime = ownWeapon.reloadTime;
+                    if (ownWeapon.maxReserveAmmo > 0) w.data.maxReserveAmmo = ownWeapon.maxReserveAmmo;
+                    EditorUtility.SetDirty(w.data);
+                }
+                else if (name == "Shotgun" && w.data != null)
                 {
                     Undo.RecordObject(w.data, "Double barrel");
                     w.data.weaponName = "Double Barrel";

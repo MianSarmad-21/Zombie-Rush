@@ -118,8 +118,11 @@ namespace ZombieRush.EditorTools
                 moves.Add((slow, 0f, at, S("SlowWalk")));
             Directional(tree, moves.ToArray());
             var crouch = ac.CreateBlendTreeInController("Crouch", out var ctree, 0);
-            Directional(ctree, (c["CrouchIdle"], 0f, 0f, 1f), (c["CrouchWalk"], 0f, 1f, S("CrouchWalk")), (c["CrouchWalk"], 0f, -1f, -S("CrouchWalk")),
-                        (c["CrouchWalk"], -1f, 0f, S("CrouchWalk")), (c["CrouchWalk"], 1f, 0f, S("CrouchWalk")));
+            // the crouch walk sits where the body animator's MoveY lands at crouch speed (crouch / jog speed), so full
+            // crouch speed plays the clip whole instead of half mixed with the crouched idle (sliding feet)
+            float cw = speed != null && speed.TryGetValue("CrouchWalkAt", out var cat) ? cat : 1f;
+            Directional(ctree, (c["CrouchIdle"], 0f, 0f, 1f), (c["CrouchWalk"], 0f, cw, S("CrouchWalk")), (c["CrouchWalk"], 0f, -cw, -S("CrouchWalk")),
+                        (c["CrouchWalk"], -cw, 0f, S("CrouchWalk")), (c["CrouchWalk"], cw, 0f, S("CrouchWalk")));
             var air = sm.AddState("Air");
             air.motion = c["Air"];
             var die = sm.AddState("Die");

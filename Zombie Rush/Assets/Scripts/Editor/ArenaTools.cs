@@ -15,7 +15,7 @@ namespace ZombieRush.EditorTools
     ///   1. deletes Zone A's inner fence (the walls splitting the map),
     ///   2. moves everything from ZoneA/ZoneB under a single "Arena" object,
     ///   3. centres the safe zone on the arena ground; max radius grows to cover it
-    ///      (GDD rules kept: start 30 m, +15 m per expansion, 20 coins each),
+    ///      (the zone starts small and grows every 5 waves, ZoneExpandConfig),
     ///   4. deploys the player at the centre; spawn pads follow the zone edge.
     /// Zone B's outer fence stays as the map boundary. Everything is undoable (Ctrl+Z).
     public static class ArenaTools
@@ -91,8 +91,8 @@ namespace ZombieRush.EditorTools
             float groundY = grounds.Length > 0 ? grounds.Max(r => r.bounds.max.y) : EstimateGroundY(bounds);
             var center = new Vector3(bounds.center.x, groundY, bounds.center.z);
             float needed = 0.5f * Mathf.Sqrt(bounds.size.x * bounds.size.x + bounds.size.z * bounds.size.z);
-            int steps = Mathf.Max(1, Mathf.CeilToInt((needed - zone.startRadius) / Mathf.Max(1f, zone.expandStep)));
-            float maxRadius = zone.startRadius + steps * zone.expandStep;
+            int steps = Mathf.Max(1, Mathf.CeilToInt((needed - zone.minRadius) / Mathf.Max(1f, zone.ExpandStep)));
+            float maxRadius = zone.minRadius + steps * zone.ExpandStep;
 
             Undo.RecordObject(zone, "Merge zones");
             zone.center = center;
@@ -106,7 +106,7 @@ namespace ZombieRush.EditorTools
                 var p = zone.boundaryVisual.position;
                 zone.boundaryVisual.position = new Vector3(center.x, p.y, center.z);
                 var s = zone.boundaryVisual.localScale;
-                zone.boundaryVisual.localScale = new Vector3(zone.startRadius * 2f, s.y, zone.startRadius * 2f);
+                zone.boundaryVisual.localScale = new Vector3(zone.minRadius * 2f, s.y, zone.minRadius * 2f);
             }
 
             // 4. Player at the centre (nearest clear ground), spawn pads on the zone edge.
@@ -114,7 +114,7 @@ namespace ZombieRush.EditorTools
             var player = Object.FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
             if (player != null)
             {
-                if (ArenaGround.TryFindClearSpot(center, groundY, zone.startRadius * 0.8f, out var spot))
+                if (ArenaGround.TryFindClearSpot(center, groundY, zone.minRadius * 0.8f, out var spot))
                 {
                     Undo.RecordObject(player.transform, "Merge zones");
                     player.transform.position = spot + Vector3.up * 0.05f;
@@ -132,7 +132,7 @@ namespace ZombieRush.EditorTools
                 if (waves.spawnPoints != null)
                 {
                     foreach (var pad in waves.spawnPoints) if (pad != null) Undo.RecordObject(pad, "Merge zones");
-                    waves.ArrangeSpawnPoints(center, zone.startRadius * waves.edgeRadiusFactor);
+                    waves.ArrangeSpawnPoints(center, zone.minRadius * waves.edgeRadiusFactor);
                 }
             }
 
@@ -143,8 +143,8 @@ namespace ZombieRush.EditorTools
             string summary =
                 $"Removed {removedFences} inner fence pieces; Zone A and Zone B are now one '{ArenaName}'.\n" +
                 $"Arena {bounds.size.x:0} x {bounds.size.z:0} m, centre ({center.x:0.0}, {center.z:0.0}).\n" +
-                $"Safe zone: starts {zone.startRadius:0} m, +{zone.expandStep:0} m per expansion ({zone.ExpandCost} coins), " +
-                $"max {maxRadius:0} m after {steps} expansions.\n" +
+                $"Safe zone: starts {zone.minRadius:0} m, grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, " +
+                $"up to {maxRadius:0} m after {steps} expansions.\n" +
                 playerNote + "\n" +
                 (waves != null ? "Spawn pads move to the zone edge before every wave." : "");
             Debug.Log("Zombie Rush: " + summary);

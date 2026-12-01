@@ -60,7 +60,7 @@ namespace ZombieRush.Net
                     // just spawned for its rise (still under the ground): the ground breaks open here too
                     var rise = GetComponent<ZombieSpawnRise>();
                     float depth = rise != null ? rise.riseHeight : 2.2f;
-                    if (Physics.Raycast(transform.position + Vector3.up * (depth + 0.6f), Vector3.down, out var g, depth + 1.2f, ~0, QueryTriggerInteraction.Ignore)
+                    if (Physics.Raycast(transform.position + Vector3.up * (depth + 0.6f), Vector3.down, out var g, depth + 1.2f, GameLayers.WorldMask, QueryTriggerInteraction.Ignore)
                         && g.point.y > transform.position.y + depth * 0.5f)
                         SpawnBreachEffect.Play(g.point);
                 }
@@ -93,13 +93,13 @@ namespace ZombieRush.Net
             // the reward (coins, ammo, kill count) goes to whoever landed the killing shot
             ulong killer = LastAttacker;
             if (killer == NetworkManager.ServerClientId || killer == ulong.MaxValue) GameEvents.RaiseZombieKilled(reward);
-            else RewardRpc(reward.Position, reward.Coins, reward.Ammo, RpcTarget.Single(killer, RpcTargetUse.Temp));
+            else RewardRpc(reward.Position, reward.Coins, reward.Ammo, reward.Headshot, new Unity.Collections.FixedString32Bytes(reward.ZombieName ?? ""), RpcTarget.Single(killer, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        void RewardRpc(Vector3 position, int coins, int ammo, RpcParams p = default)
+        void RewardRpc(Vector3 position, int coins, int ammo, bool headshot, Unity.Collections.FixedString32Bytes zombieName, RpcParams p = default)
         {
-            GameEvents.RaiseZombieKilled(new ZombieKilledInfo { Position = position, Coins = coins, Ammo = ammo });
+            GameEvents.RaiseZombieKilled(new ZombieKilledInfo { Position = position, Coins = coins, Ammo = ammo, Headshot = headshot, ZombieName = zombieName.ToString() });
         }
 
         /// A player on another machine hit this zombie.

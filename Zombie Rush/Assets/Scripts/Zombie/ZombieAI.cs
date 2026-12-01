@@ -8,10 +8,10 @@ using ZombieRush.World;
 
 namespace ZombieRush.Zombie
 {
-    /// Always-chases-the-player zombie with lightweight obstacle avoidance: no
-    /// NavMesh, instead it sphere-casts ahead and, when something's in the way,
-    /// steers along the surface tangent (like a hand sliding along a wall) until
-    /// it clears the obstacle, then resumes heading straight for the player.
+    /// Always-chases-the-player zombie. Far off it follows a walk-map (NavMesh) route round buildings; on the
+    /// way it sphere-casts ahead and, when a wall or prop is in the way, steers along the surface tangent (like
+    /// a hand sliding along a wall) until it clears it. Other zombies are on their own layer and never block
+    /// that probe; Separation keeps them apart instead.
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(ZombieHealth))]
     public class ZombieAI : MonoBehaviour
@@ -79,8 +79,10 @@ namespace ZombieRush.Zombie
 
         const float RepathInterval = 0.5f;
         const float DirectChaseDistance = 3f;
+        bool toBreach;    // routing to the base gate (BaseGates.TryBreachPoint) rather than to the player
         NavMeshPath path; // created in Awake: Unity forbids NavMeshPath in field initializers
-        Vector3[] corners = System.Array.Empty<Vector3>();
+        Vector3[] corners = new Vector3[16];   // reused route buffer (grows when a route has more corners)
+        int cornerCount;
         int pathCorner = -1;
         float repathTimer;
 
@@ -95,7 +97,7 @@ namespace ZombieRush.Zombie
         public void Hold(float seconds) => holdTimer = Mathf.Max(holdTimer, seconds);
         /// The route corner it is heading for, or -1 when walking straight at the target.
         public int RouteCorner => pathCorner;
-        public int RouteCornerCount => pathCorner < 0 ? 0 : corners.Length;
+        public int RouteCornerCount => pathCorner < 0 ? 0 : cornerCount;
         public Vector3 RouteCornerPoint => pathCorner < 0 ? targetPosition : corners[pathCorner];
 
         float stuckCheckTimer;
@@ -174,6 +176,22 @@ namespace ZombieRush.Zombie
             positionAtLastCheck = transform.position;
         }
 
+        bool calmed;
+
+        /// The player is dead and the run is over: drop any swing still to land, stop the legs and stand
+        /// facing the body, so no zombie keeps running on the spot or clawing at nothing.
+        void Calm()
+        {
+            calmed = true;
+            hitPending = false;
+            inAttackRange = false;
+            isRunning = false;
+            var anim = health.Anim;
+            anim.SetSpeed(0f);
+            if (anim.Animator != null && anim.HasAttack) anim.Animator.ResetTrigger(ZombieAnimatorUtil.AttackParam);
+            if (player != null) FaceDirection(player.position - transform.position);
+        }
+
         /// Hunts the nearest living player who is OUT of the safe base. If every player
         /// is inside, the zombie walks to the base edge nearest them and waits there.
         void ChooseTarget()
@@ -199,13 +217,25 @@ namespace ZombieRush.Zombie
             var body = best != null ? best.GetComponent<CharacterController>() : null;
             targetRadius = body != null ? body.radius * Mathf.Max(best.transform.lossyScale.x, best.transform.lossyScale.z) : DefaultTargetRadius;
             guarding = best == null && nearestAny != null && safeBase != null;
-            if (guarding) guardPoint = safeBase.EdgePoint(nearestAny.transform.position, 1.2f + Random.value);
+            if (guarding)
+            {
+                // wait just outside the base's edge (with a UV perimeter: outside its light, which burns)
+                var uv = safeBase.HasOutline ? safeBase.uv : null;
+                float wait = uv != null ? uv.waitDistance + Random.value * uv.waitSpread : 1.2f + Random.value;
+                guardPoint = safeBase.EdgePoint(nearestAny.transform.position, wait);
+            }
         }
 
         void Update()
         {
             if (health.IsDead) return;
-            if (!GameManager.IsWorldRunning) return;
+            if (!GameManager.IsWorldRunning)
+            {
+                // the run is over (the player died): stop the hunt instead of freezing mid-run or mid-swing
+                if (!calmed && GameManager.Instance != null && GameManager.Instance.State == GameState.GameOver) Calm();
+                return;
+            }
+            calmed = false;
 
             if (staggerTimer > 0f) staggerTimer -= Time.deltaTime;
             ApplyKnock();
@@ -282,7 +312,12 @@ namespace ZombieRush.Zombie
                 if (staggerTimer > 0f) attackTimer = Mathf.Max(attackTimer, staggerTimer);   // reeling from a hit: no swing yet
                 // Only a few swing at one player at a time; the others wait their turn close by.
                 if (attackTimer <= 0f && !AttackSlots.TryTake(playerHealth, cfg.attackHitDelay + SwingRecovery))
-                    attackTimer = Random.Range(0.25f, 0.5f);
+                {
+                    // Every slot is taken: rather than stand frozen next to the player, now and then it lunges and
+                    // claws at the air (no damage), so a crowd round the player looks hungry, not idle.
+                    if (Random.value < cfg.feintChance) { health.Anim.TriggerAttack(); attackTimer = cfg.attackCooldown * Random.Range(cfg.feintCooldownScale.x, cfg.feintCooldownScale.y); }
+                    else attackTimer = Random.Range(cfg.slotRetryDelay.x, cfg.slotRetryDelay.y);
+                }
                 else if (attackTimer <= 0f)
                 {
                     health.Anim.TriggerAttack();
@@ -403,11 +438,23 @@ namespace ZombieRush.Zombie
             if (lib != null) SoundManager.PlayAt(lib.zombieGroan, transform.position + Vector3.up * 1.6f, 0.85f, 30f, 4);
         }
 
-        /// The safe base is off-limits: anything that slides inside is pushed back to the edge.
+        float uvFlinchReadyAt;
+
+        /// The safe base is off-limits: anything that slides inside is pushed back to the edge. With a UV perimeter, a
+        /// zombie that steps up to the light flinches back first (pushed out, staggered; UVPerimeter draws the smoke).
         void KeepOutOfSafeBase()
         {
             var safeBase = SafeBase.Instance;
-            if (safeBase == null || !safeBase.Contains(transform.position, controller.radius)) return;
+            if (safeBase == null || !safeBase.Powered) return;   // UV power down (BaseGates): the dead walk in
+            var uv = safeBase.HasOutline ? safeBase.uv : null;
+            if (uv != null && Time.time >= uvFlinchReadyAt && safeBase.Contains(transform.position, controller.radius + uv.flinchDepth))
+            {
+                uvFlinchReadyAt = Time.time + uv.flinchCooldown;
+                var away = safeBase.EdgePoint(transform.position, controller.radius + uv.flinchDepth + 1f) - transform.position;
+                away.y = 0f;
+                if (away.sqrMagnitude > 1e-4f) Knock(away.normalized * uv.pushBack, uv.stagger);
+            }
+            if (!safeBase.Contains(transform.position, controller.radius)) return;
             var push = safeBase.EdgePoint(transform.position, controller.radius + 0.05f) - transform.position;
             push.y = 0f;
             controller.Move(push);
@@ -429,7 +476,7 @@ namespace ZombieRush.Zombie
             nextProbeTime = Time.time + 0.08f + Random.value * 0.04f;
 
             Vector3 origin = transform.position + Vector3.up;
-            if (Physics.SphereCast(origin, probeRadius, desired, out var hit, probeDistance, obstacleMask, QueryTriggerInteraction.Ignore)
+            if (Physics.SphereCast(origin, probeRadius, desired, out var hit, probeDistance, obstacleMask & GameLayers.WorldMask, QueryTriggerInteraction.Ignore)
                 && IsRealObstacle(hit.collider))
             {
                 Vector3 tangent = Vector3.Cross(hit.normal, Vector3.up).normalized;
@@ -454,15 +501,18 @@ namespace ZombieRush.Zombie
             {
                 repathTimer = RepathInterval + Random.value * 0.2f;
                 pathCorner = -1;
+                toBreach = false;
                 if (!ArenaNavMesh.TrySnap(transform.position, out var from)) RouteNote = "zombie off walk map";
                 else if (!ArenaNavMesh.TrySnap(targetPosition, out var to, 3f)
-                         && !(player != null && !guarding && ArenaNavMesh.TrySnap(player.position, out to, 3f)))   // its side spot is off the map: the player then
+                         && !(player != null && !guarding && ArenaNavMesh.TrySnap(player.position, out to, 3f))   // its side spot is off the map: the player then
+                         && !(toBreach = player != null && !guarding && BaseGates.TryBreachPoint(player.position, out to)))   // UV down, player in the base: the gate
                     RouteNote = "target off walk map";
+                else if (toBreach && FlatDistance(transform.position, to) <= BaseGates.Instance.config.breachReach)
+                    RouteNote = "through the gate";   // at the gate: straight in
                 else if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) || path.status == NavMeshPathStatus.PathInvalid) RouteNote = "no path";
-                else if (path.corners.Length <= 1) RouteNote = "path has no corners";
+                else if ((cornerCount = ReadCorners()) <= 1) RouteNote = "path has no corners";
                 else
                 {
-                    corners = path.corners;
                     pathCorner = 1;
                     RouteNote = path.status == NavMeshPathStatus.PathPartial ? "partial path" : "complete path";
                 }
@@ -471,7 +521,7 @@ namespace ZombieRush.Zombie
 
             // Skip corners already reached - or already run past: a fast zombie can overshoot a
             // corner by more than the reach radius, and turning back for it looks like a glitch.
-            while (pathCorner < corners.Length - 1)
+            while (pathCorner < cornerCount - 1)
             {
                 Vector3 c = corners[pathCorner];
                 Vector3 segment = corners[pathCorner + 1] - c; segment.y = 0f;
@@ -484,6 +534,18 @@ namespace ZombieRush.Zombie
             Vector3 toCorner = corners[pathCorner] - transform.position;
             toCorner.y = 0f;
             return toCorner.sqrMagnitude > 0.01f ? toCorner.normalized : straight;
+        }
+
+        /// Copies the planned route into the reused buffer (path.corners would make a new array every re-plan).
+        int ReadCorners()
+        {
+            int n = path.GetCornersNonAlloc(corners);
+            while (n >= corners.Length)
+            {
+                corners = new Vector3[corners.Length * 2];
+                n = path.GetCornersNonAlloc(corners);
+            }
+            return n;
         }
 
         static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;

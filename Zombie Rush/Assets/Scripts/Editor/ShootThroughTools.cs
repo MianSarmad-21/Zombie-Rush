@@ -38,7 +38,7 @@ namespace ZombieRush.EditorTools
         public static string Apply()
         {
             GameObject root = null;
-            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
                 if (t.name == RootName && t.gameObject.scene.IsValid()) { root = t.gameObject; break; }
             if (root == null) return $"FAILED: no {RootName} in the open scene.";
 

@@ -30,9 +30,10 @@ namespace ZombieRush.EditorTools
         const string MocapController = MocapFolder + "/Zombie_Mocap.controller";
         const string OldMocapFolder = "Assets/Models/2026-09-25_Yaku/Animations";
         const string OldMocapController = "Assets/Models/2026-09-25_Yaku/Zombie_Yaku.controller";
-        const string TemplatePrefab = "Assets/Prefabs/Zombie_Yaku.prefab";
-        const string ArchivedTemplate = "Assets/_Archive/OldZombies/Prefabs/Zombie_Yaku.prefab";
-        const string TemplateConfig = "Assets/Data/ZombieConfig_Yaku.asset";
+        // A new zombie starts as a copy of the basic Wanderer (AI, health, visual and its network parts:
+        // NetworkObject, NetworkTransform, ZombieNet), then gets its own body, controller and config.
+        const string TemplatePrefab = "Assets/Prefabs/Zombie_Wanderer.prefab";
+        const string TemplateConfig = "Assets/Data/ZombieConfig_Wanderer.asset";
         const string GlowMaterial = "Assets/Art/Mat_ZombieGlow.mat";
         const string Archive = "Assets/_Archive/OldZombies";
 
@@ -353,12 +354,11 @@ namespace ZombieRush.EditorTools
             var cfg = AssetDatabase.LoadAssetAtPath<ZombieConfigData>(cfgPath);
             if (cfg == null)
             {
-                string src = File.Exists(TemplateConfig) ? TemplateConfig : $"{Archive}/Data/ZombieConfig_Yaku.asset";
-                if (File.Exists(src)) AssetDatabase.CopyAsset(src, cfgPath);
+                if (File.Exists(TemplateConfig) && TemplateConfig != cfgPath) AssetDatabase.CopyAsset(TemplateConfig, cfgPath);
                 else AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<ZombieConfigData>(), cfgPath);
                 cfg = AssetDatabase.LoadAssetAtPath<ZombieConfigData>(cfgPath);
             }
-            cfg.zombieName = string.IsNullOrEmpty(spec.DisplayName) ? spec.Name : spec.DisplayName;   // the template's was "Yaku"
+            cfg.zombieName = string.IsNullOrEmpty(spec.DisplayName) ? spec.Name : spec.DisplayName;   // replaces the template's name
             cfg.moveSpeed = spec.MoveSpeed;
             cfg.chaseSpeed = spec.ChaseSpeed;
             cfg.maxHealth = spec.Health;
@@ -398,9 +398,8 @@ namespace ZombieRush.EditorTools
             string prefabPath = PrefabPath(spec);
             if (!File.Exists(prefabPath))
             {
-                string template = File.Exists(TemplatePrefab) ? TemplatePrefab : ArchivedTemplate;
-                if (!File.Exists(template)) return report + "FAILED: no zombie template prefab.";
-                AssetDatabase.CopyAsset(template, prefabPath);
+                if (!File.Exists(TemplatePrefab)) return report + $"FAILED: no zombie template prefab ({TemplatePrefab}).";
+                AssetDatabase.CopyAsset(TemplatePrefab, prefabPath);
             }
             var root = PrefabUtility.LoadPrefabContents(prefabPath);
             try
@@ -622,7 +621,97 @@ namespace ZombieRush.EditorTools
             group.RecalculateBounds();
             if (far == null) return "  LOD: no LOD1 model found; full detail until culled when tiny.";
             int nearTris = near.OfType<SkinnedMeshRenderer>().Sum(s => s.sharedMesh.triangles.Length / 3);
-            return $"  LOD: {nearTris} triangles close up, {far.sharedMesh.triangles.Length / 3} below {spec.Lod1Below:P0} of screen height, not drawn below {spec.CullBelow:P1}.";
+            return $"  LOD: {nearTris} triangles close up, {far.sharedMesh.triangles.Length / 3} below {spec.Lod1Below:P0} of screen height, not drawn below {spec.CullBelow:P1}." +
+                   "\n" + AddMiddleLod(model, spec.Folder, spec.Name);
+        }
+
+        const string MidLodName = "LODMid";
+
+        /// Middle distance: <Name>_LODMid.fbx (Blender/zombie_lod_mid.py, a half-detail copy on the same skeleton) goes
+        /// between the full model and LOD1. The full model then draws only while the zombie fills more than
+        /// PerformanceConfig.zombieMidLodScreenHeight of the screen. Needs the two-level group AddLod makes; safe to run again.
+        public static string AddMiddleLod(GameObject model, string folder, string name)
+        {
+            var group = model.GetComponent<LODGroup>();
+            if (group == null) return "  Middle LOD: no LOD Group on the model.";
+            var old = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == MidLodName);
+            var lods = group.GetLODs();
+            if (old != null)
+            {
+                // drop the old middle level, back to near + far
+                lods = lods.Where(l => !l.renderers.Any(r => r != null && r.transform == old)).ToArray();
+                Object.DestroyImmediate(old.gameObject);
+            }
+            if (lods.Length != 2) return $"  Middle LOD: expected a near + far LOD Group, found {lods.Length} levels; left alone.";
+
+            string path = $"{folder}/{name}_LODMid.fbx";
+            if (!(AssetImporter.GetAtPath(path) is ModelImporter mi)) { group.SetLODs(lods); return $"  Middle LOD: no {path}."; }
+            mi.importAnimation = false;
+            mi.animationType = ModelImporterAnimationType.Generic;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.importNormals = ModelImporterNormals.Import;
+            mi.meshCompression = ModelImporterMeshCompression.Off;
+            mi.SaveAndReimport();
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(path)?.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(s => s.sharedMesh != null).OrderByDescending(s => s.sharedMesh.vertexCount).FirstOrDefault();
+            var near = lods[0].renderers.OfType<SkinnedMeshRenderer>().FirstOrDefault();
+            if (src == null || near == null) { group.SetLODs(lods); return $"  Middle LOD: {path} has no skinned mesh (or the model has none)."; }
+
+            var byName = model.GetComponentsInChildren<Transform>(true).GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.First());
+            var bones = src.bones.Select(bn => bn != null && byName.TryGetValue(bn.name, out var mine) ? mine : null).ToArray();
+            if (bones.Any(x => x == null)) { group.SetLODs(lods); return $"  Middle LOD: {path} uses bones the model does not have; left out."; }
+
+            var host = near.transform;
+            var go = new GameObject(MidLodName);
+            go.transform.SetParent(host.parent, false);
+            go.transform.localPosition = host.localPosition;
+            go.transform.localRotation = host.localRotation;
+            go.transform.localScale = host.localScale;
+            go.layer = host.gameObject.layer;
+            var mid = go.AddComponent<SkinnedMeshRenderer>();
+            mid.sharedMesh = src.sharedMesh;
+            mid.bones = bones;
+            mid.rootBone = src.rootBone != null && byName.TryGetValue(src.rootBone.name, out var rb) ? rb : near.rootBone;
+            mid.sharedMaterials = near.sharedMaterials;   // same material (and glow, if any) as the full model
+            mid.shadowCastingMode = near.shadowCastingMode;
+            mid.updateWhenOffscreen = false;
+            mid.localBounds = src.localBounds;
+
+            float midBelow = lods[0].screenRelativeTransitionHeight;   // where LOD1 takes over stays the same
+            float fullAbove = Mathf.Max(PerformanceConfig.Current.zombieMidLodScreenHeight, midBelow + 0.01f);
+            group.SetLODs(new[] { new LOD(fullAbove, lods[0].renderers), new LOD(midBelow, new Renderer[] { mid }), lods[1] });
+            group.RecalculateBounds();
+            return $"  Middle LOD: {src.sharedMesh.triangles.Length / 3} triangles between {fullAbove:P0} and {midBelow:P0} of screen height.";
+        }
+
+        [MenuItem("Zombie Rush/Zombies/Add Middle LOD To All Zombies")]
+        public static void AddMiddleLodMenu() => Debug.Log(AddMiddleLodToPrefabs());
+
+        /// Adds the middle model to every zombie prefab (Assets/Prefabs/Zombie_*.prefab) that has a <Name>_LODMid.fbx,
+        /// without re-running the whole setup.
+        public static string AddMiddleLodToPrefabs()
+        {
+            var report = new StringBuilder();
+            foreach (var guid in AssetDatabase.FindAssets("Zombie_ t:Prefab", new[] { "Assets/Prefabs" }))
+            {
+                string prefabPath = AssetDatabase.GUIDToAssetPath(guid);
+                var root = PrefabUtility.LoadPrefabContents(prefabPath);
+                try
+                {
+                    var group = root.GetComponentInChildren<LODGroup>(true);
+                    var far = group != null ? group.GetLODs().LastOrDefault().renderers?.OfType<SkinnedMeshRenderer>().FirstOrDefault() : null;
+                    string farPath = far != null && far.sharedMesh != null ? AssetDatabase.GetAssetPath(far.sharedMesh) : null;
+                    if (farPath == null || !farPath.EndsWith("_LOD1.fbx")) continue;
+                    string folder = Path.GetDirectoryName(farPath).Replace('\\', '/');
+                    string name = Path.GetFileNameWithoutExtension(farPath).Replace("_LOD1", "");
+                    if (!File.Exists($"{folder}/{name}_LODMid.fbx")) continue;
+                    report.AppendLine($"{Path.GetFileName(prefabPath)}:");
+                    report.AppendLine(AddMiddleLod(group.gameObject, folder, name));
+                    PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+            }
+            return report.Length > 0 ? report.ToString() : "Add Middle LOD: no zombie prefab with a <Name>_LODMid.fbx.";
         }
 
         /// The rest skeleton straightened into a T-pose (spine and neck upright, arms out, legs down):

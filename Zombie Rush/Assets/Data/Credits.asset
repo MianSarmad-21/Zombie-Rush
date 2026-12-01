@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85f3a632e5c8f1e4a94ac7109060af5c, type: 3}
+  m_Name: Credits
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.CreditsConfig
+  madeBy: A GAME BY SARMAD
+  entries:
+  - heading: FIRST-PERSON PISTOL
+    body: '"Pistol Animations (BLENDER)" by martinezequielgorno'
+    license: sketchfab.com/martinezequielgorno  -  CC BY 4.0 (creativecommons.org/licenses/by/4.0) 
+      -  changed for this game
+  - heading: FIRST-PERSON RIFLE ARMS
+    body: First-person arms and animations by BillyTheKid
+    license: changed for this game
+  - heading: FIRST-PERSON SHOTGUN
+    body: '"FPS Arms remington (shotgun)" by ccransh'
+    license: sketchfab.com/ccransh  -  CC BY 4.0 (creativecommons.org/licenses/by/4.0) 
+      -  changed for this game
+  - heading: ICONS
+    body: Lorc, Delapouite, John Colburn, Zeromancer, Skoll, Guard13007, Sbed and
+      Lord Berandas
+    license: game-icons.net  -  CC BY 3.0 (creativecommons.org/licenses/by/3.0) 
+      -  changed for this game

@@ -3,9 +3,44 @@ guid: a471ab52fc821894a95cf11dab9f90d4
 ModelImporter:
   serializedVersion: 24501
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Bullet
+    second: {fileID: 2100000, guid: 7ef2fde3e1d81984a8284ad8ed2cd89e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Gloves
+    second: {fileID: 2100000, guid: d9dd207ba6079384a9af3057d8d1e835, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_GunFrame
+    second: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_GunSlide
+    second: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Shell
+    second: {fileID: 2100000, guid: 5c121fdfc782ca8409815cb408e7f2dd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Shell2
+    second: {fileID: 2100000, guid: 4669c1b711ee23741bebb6e0aa3054cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Sleeve
+    second: {fileID: 2100000, guid: 6b5c78e332c10b64b946ae2da0fa712a, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1
@@ -36,7 +71,7 @@ ModelImporter:
       takeName: FP_Rig|FPPistol_Draw
       internalID: -1052717220788024214
       firstFrame: 0
-      lastFrame: 12
+      lastFrame: 20
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -65,7 +100,7 @@ ModelImporter:
       takeName: FP_Rig|FPPistol_Fire
       internalID: 9039759425098450438
       firstFrame: 0
-      lastFrame: 8
+      lastFrame: 12
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -94,7 +129,7 @@ ModelImporter:
       takeName: FP_Rig|FPPistol_Idle
       internalID: -2511790872826805572
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 100
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +158,7 @@ ModelImporter:
       takeName: FP_Rig|FPPistol_Reload
       internalID: 8958578053248055740
       firstFrame: 0
-      lastFrame: 42
+      lastFrame: 80
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

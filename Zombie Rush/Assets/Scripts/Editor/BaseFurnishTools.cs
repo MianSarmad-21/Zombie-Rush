@@ -35,7 +35,7 @@ namespace ZombieRush.EditorTools
             if (!Directory.Exists(ModelDir)) return "FAILED: run Blender/build_base_props.py first (no " + ModelDir + ").";
             var safe = Object.FindAnyObjectByType<SafeBase>(FindObjectsInactive.Include);
             if (safe == null || safe.building == null) return "FAILED: no SafeBase with a building (open MainLevel).";
-            var pwc = Object.FindObjectsByType<PlayerWeaponController>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(w => !w.remote);
+            var pwc = Object.FindObjectsByType<PlayerWeaponController>(FindObjectsInactive.Include).FirstOrDefault(w => !w.remote);
             if (pwc == null) return "FAILED: no player weapon controller in the scene.";
             WeaponBase Gun(string n) => pwc.weapons.FirstOrDefault(w => w != null && w.name == n);
             var pistol = Gun("Pistol"); var rifle = Gun("Rifle"); var shotgun = Gun("Shotgun");

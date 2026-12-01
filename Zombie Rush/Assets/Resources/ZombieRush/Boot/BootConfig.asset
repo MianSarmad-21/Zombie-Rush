@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7846c14131d21846a86c31b630a8e61, type: 3}
+  m_Name: BootConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.BootConfig
+  logoFadeIn: 0.8
+  logoHold: 1.8
+  logoFadeOut: 0.6
+  levelScene: MainLevel
+  minBootLoading: 2.5
+  minMatchLoading: 1.8
+  waitingCap: 0.85
+  fadeOut: 0.5
+  percentFormat: '{0}%'
+  forcePcScreenMode: 1
+  pcScreenMode: 1
+  tips:
+  - Use turrets to defend chokepoints and buy yourself time during large wave rushes.
+  - Headshots deal extra damage and earn bonus score.
+  - Crouch to duck under the big zombie's swing.
+  - Scrap from fallen zombies unlocks your turret. Pick it up before the next wave.
+  - The safe zone grows every few waves. Keep room behind you to fall back.

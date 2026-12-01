@@ -35,6 +35,12 @@ def log(*a):
 
 GR = json.load(open(os.path.join(PROJECT, "Blender", "grips.json")))[GUN]
 META = GR["meta"]
+# --meta key=<json> overrides a meta value for this run (stance experiments); grips.json is not changed
+for _i, _a in enumerate(argv):
+    if _a == "--meta" and _i + 1 < len(argv):
+        _k, _v = argv[_i + 1].split("=", 1)
+        META[_k] = json.loads(_v)
+        log(f"meta {_k} = {META[_k]}")
 
 body = bpy.data.objects["Player_Rig"]
 mesh = max((o for o in bpy.data.objects if o.type == "MESH" and o.parent == body), key=lambda o: len(o.data.vertices))
@@ -63,6 +69,22 @@ GUN_SCALE = META.get("scale", 1.0)          # the game scales the gun model on i
 gun_rig.scale = (GUN_SCALE,) * 3
 reset_pose()
 upd()
+if "elbow_down" in META:
+    for _s in ("Right", "Left"):
+        ns["ELBOW_DOWN"][_s] = tuple(META["elbow_down"][_s])
+if "pocket" in META:
+    # long guns: move the gun so its butt sits in the right shoulder pocket, given as (inward, down, forward)
+    # metres from the right shoulder joint after the torso turn (the body faces -Y, its right is -X)
+    torso(META["turn"], META["lean"])
+    upd()
+    S = RIG.pose.bones["RightUpperArm"].head.copy()
+    pocket = S + Vector((META["pocket"][0], -META["pocket"][2], -META["pocket"][1]))
+    pts = [o.matrix_world @ v.co for o in bpy.data.objects if o.type == "MESH" and o.parent == gun_rig for v in o.data.vertices]
+    butt = max(pts, key=lambda p: p.y)                       # muzzle -Y: the stock's end is the largest Y
+    gun_rig.location = gun_rig.location + (pocket - butt)
+    reset_pose()
+    upd()
+    log(f"butt into the shoulder pocket: rig at {tuple(round(x, 3) for x in gun_rig.location)}")
 
 
 def bw(name):
@@ -72,6 +94,32 @@ def bw(name):
 G_REST = bw("Gun")
 HL_REST_G = G_REST.inverted() @ bw("HandL")        # HandL in gun space at rest
 HAND_G = {s: Matrix(GR[s]["hand_in_gun"]) for s in ("Right", "Left")}
+def _roll_hand(side, roll, shift, pitch=0.0):
+    """A hand rolled round the gun at its spot (deg, + turns the palm toward the gun's left) and moved (right, up,
+    forward metres) and pitched (deg, + tips the knuckles toward the muzzle) round the gun's right axis, in the gun's frame (muzzle -Y, top +Z, right -X): round the middle of the gun's cross-section
+    there, so a hand wrapped round a handguard or a stock's wrist keeps its hold."""
+    Gi = Matrix.LocRotScale(*G_REST.decompose()[:2], None).inverted()
+    pts = [Gi @ (o.matrix_world @ v.co) for o in bpy.data.objects if o.type == "MESH" and o.parent == gun_rig for v in o.data.vertices]
+    h = HAND_G[side].translation
+    near = [p for p in pts if abs(p.y - h.y) < 0.025]
+    c = Vector(((min(p.x for p in near) + max(p.x for p in near)) / 2, h.y, (min(p.z for p in near) + max(p.z for p in near)) / 2))
+    r, u, f = shift
+    HAND_G[side] = (Matrix.Translation(Vector((-r, -f, u))) @ Matrix.Translation(c)
+                    @ Matrix.Rotation(math.radians(pitch), 4, "X") @ Matrix.Rotation(math.radians(roll), 4, "Y")
+                    @ Matrix.Translation(-c) @ HAND_G[side])
+    # then the palm slid along its normal until it just touches the gun (turning can sink it in or lift it off)
+    Gu = Matrix.LocRotScale(*G_REST.decompose()[:2], None)
+    F = Gu @ HAND_G[side] @ ns["HB2TUN"][side]
+    ns["CLEAR"] = 0.0015
+    F2, moved = ns["slide_until_touch"](ns["Obstacles"](ns["gun_bvh"](GUN)), side, F, F.col[2].to_3d(), max_d=0.06)
+    HAND_G[side] = Gu.inverted() @ F2 @ ns["HB2TUN"][side].inverted()
+    log(f"{side.lower()} hand: palm slid {moved * 1000:.0f} mm onto the gun")
+    log(f"{side.lower()} hand: pitched {pitch} deg, rolled {roll} deg round the gun's middle at {tuple(round(x, 3) for x in c)}, moved {tuple(shift)}")
+
+
+for _side, _key in (("Left", "left"), ("Right", "right")):
+    if any(f"{_key}_{k}" in META for k in ("roll", "shift", "pitch")):
+        _roll_hand(_side, META.get(f"{_key}_roll", 0.0), META.get(f"{_key}_shift", [0.0, 0.0, 0.0]), META.get(f"{_key}_pitch", 0.0))
 FING = {s: {n: Quaternion(q) for n, q in GR[s]["fingers"].items()} for s in ("Right", "Left")}
 
 
@@ -86,6 +134,7 @@ for d in DIGITS:
         HOLDING[f"LeftHand{d}{k}"] = curl_q(a[k - 1])
 
 TURN, LEAN = META["turn"], META["lean"]
+HEAD = META.get("head", [0.0, 0.0])      # extra head pitch and roll (deg) onto the stock: the cheek on the gun
 POLE_R, POLE_L = Vector(META["pole_r"]), Vector(META["pole_l"])
 
 
@@ -104,7 +153,8 @@ def head_front():
         upd()
         M = p.matrix.copy()
         h = M.translation.copy()
-        R = Matrix.Rotation(math.radians(TURN * share), 4, "Z") @ Matrix.Rotation(math.radians(-4 * share), 4, "X")
+        R = (Matrix.Rotation(math.radians(TURN * share), 4, "Z") @ Matrix.Rotation(math.radians((-4 + HEAD[0]) * share), 4, "X")
+             @ Matrix.Rotation(math.radians(HEAD[1] * share), 4, "Y"))
         p.matrix = Matrix.Translation(h) @ R @ Matrix.Translation(-h) @ M
         upd()
 
@@ -141,6 +191,8 @@ def pose_frame(clip):
         reach_l = ns["solve_arm2"]("Left", LAST_LEFT[0] if LAST_LEFT else G @ HAND_G["Left"])
     else:
         LAST_LEFT[:] = [left]
+    MISS[0] = max(MISS[0], (pb("RightHand").matrix.translation - right.translation).length)
+    MISS[1] = max(MISS[1], (pb("LeftHand").matrix.translation - left.translation).length)
     for n, q in FING["Right"].items():
         pb(n).rotation_quaternion = q
     for n, q in FING["Left"].items():
@@ -152,6 +204,7 @@ def pose_frame(clip):
 
 WRIST = []
 LAST_LEFT = []
+MISS = [0.0, 0.0]          # how far each wrist ended from its target this clip (m): an arm that cannot reach
 
 
 def POLE_R_W(G):
@@ -167,6 +220,38 @@ for c in ("Idle", "Fire", "Reload", "Draw"):
     a = bpy.data.actions[c]
     CLIPS.append((c, int(round(a.frame_range[1]))))
 
+if "--refit-right" in argv or META.get("refit_right"):
+    # the trigger hand's middle, ring and little fingers curled onto the grip again, the index onto the trigger
+    gun_rig.animation_data.action = bpy.data.actions["Idle"]
+    sc.frame_set(1)
+    upd()
+    pose_frame("Idle")
+    _ob = ns["Obstacles"](ns["gun_bvh"](GUN))
+    ns["CLEAR"] = float(META.get("finger_clear", 0.001))
+    for _d, _sp in (("Middle", 0.0), ("Ring", -2.0), ("Pinky", -4.0), ("Index", 0.0)):
+        _a, _g = ns["close_digit"](_ob, "Right", _d, start=(0, 0, 0), spread=_sp, step=2.0)
+        for _k in (1, 2, 3):
+            FING["Right"][f"RightHand{_d}{_k}"] = pb(f"RightHand{_d}{_k}").rotation_quaternion.copy()
+        log(f"right {_d}: curl {[round(x) for x in _a]}, gaps mm {_g}")
+    ns["CLEAR"] = 0.0015
+    gun_rig.animation_data.action = None
+
+if "--refit-left" in argv or META.get("refit_left"):
+    # the support hand's fingers curled onto the gun again (index to little finger), from the Idle hold
+    gun_rig.animation_data.action = bpy.data.actions["Idle"]
+    sc.frame_set(1)
+    upd()
+    pose_frame("Idle")
+    _ob = ns["Obstacles"](ns["gun_bvh"](GUN))
+    ns["CLEAR"] = float(META.get("finger_clear", 0.001))
+    for _d, _sp in (("Index", 4.0), ("Middle", 0.0), ("Ring", -3.0), ("Pinky", -6.0)):
+        _a, _g = ns["close_digit"](_ob, "Left", _d, start=(0, 0, 0), spread=_sp, step=2.0)
+        for _k in (1, 2, 3):
+            FING["Left"][f"LeftHand{_d}{_k}"] = pb(f"LeftHand{_d}{_k}").rotation_quaternion.copy()
+        log(f"left {_d}: curl {[round(x) for x in _a]}, gaps mm {_g}")
+    ns["CLEAR"] = 0.0015
+    gun_rig.animation_data.action = None
+
 made = []
 for clip, last in CLIPS:
     name = f"{GUN}_{clip}"
@@ -178,12 +263,22 @@ for clip, last in CLIPS:
     gun_rig.animation_data.action = bpy.data.actions[clip]
     worst = [0, 0]
     WRIST.clear()
+    MISS[:] = [0.0, 0.0]
     for f in range(1, last + 1):
         body.animation_data.action = None
         sc.frame_set(f)
         upd()
         rr, rl, w = pose_frame(clip)
         worst = [max(worst[0], rr), max(worst[1], rl)]
+        if clip == "Idle" and f == 1:
+            # the hold at a glance: elbows and the stock's end from each shoulder (inward, down, forward; metres)
+            def _rel(p, side):
+                d = p - RIG.pose.bones[side + "UpperArm"].head
+                return f"({d.x * (1 if side == 'Right' else -1):+.2f}, {-d.z:+.2f}, {-d.y:+.2f})"
+            _pts = [o.matrix_world @ v.co for o in bpy.data.objects if o.type == "MESH" and o.parent == gun_rig for v in o.data.vertices]
+            log(f"stance: elbow R {_rel(RIG.pose.bones['RightLowerArm'].head, 'Right')} L {_rel(RIG.pose.bones['LeftLowerArm'].head, 'Left')}, "
+                f"butt {_rel(max(_pts, key=lambda p: p.y), 'Right')}, head {_rel(RIG.pose.bones['Head'].head, 'Right')}, "
+                f"wrist R {ns['wrist_parts']('Right')} L {ns['wrist_parts']('Left')}")
         body.animation_data.action = act
         for n in KEY_BONES:
             pb(n).keyframe_insert("rotation_quaternion", frame=f, group=n)
@@ -193,7 +288,7 @@ for clip, last in CLIPS:
     act.use_cyclic = clip == "Idle"
     made.append((act, bpy.data.actions[clip], last))
     mx = lambda i, k: max(abs(w[i][k]) for w in WRIST)
-    log(f"{name}: {last} frames, max reach R {worst[0]:.2f} L {worst[1]:.2f}; worst wrist (back, sideways, twist) "
+    log(f"{name}: {last} frames, max reach R {worst[0]:.2f} L {worst[1]:.2f}, hand miss R {MISS[0] * 100:.1f} cm L {MISS[1] * 100:.1f} cm; worst wrist (back, sideways, twist) "
         f"R {mx(0, 0)}/{mx(0, 1)}/{mx(0, 2)} L {mx(1, 0)}/{mx(1, 1)}/{mx(1, 2)}")
 
 old = bpy.data.actions.get(f"{GUN}_Rest")
@@ -240,6 +335,8 @@ if RENDER:
     RX, RY = 480, 360
     sc.render.resolution_x, sc.render.resolution_y = RX, RY
     for act, ga, last in made:
+        if "--idle-only" in argv and not act.name.endswith("Idle"):
+            continue
         body.animation_data.action = act
         gun_rig.animation_data.action = ga
         frames = [1 + round(i * (last - 1) / 4) for i in range(5)] if act.name.endswith(("Reload", "Draw")) else [1]

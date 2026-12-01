@@ -60,7 +60,7 @@ namespace ZombieRush.EditorTools
             var cfg = Config();
             var zone = Object.FindAnyObjectByType<ZoneManager>(FindObjectsInactive.Include);
             var safe = Object.FindAnyObjectByType<SafeBase>(FindObjectsInactive.Include);
-            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == "Map");
             if (zone == null || safe == null || mapT == null) return "FAILED: open MainLevel first.";
             if (P("ZR_Tent_Military") == null) return "FAILED: build the prefabs first (props build).";
@@ -215,7 +215,7 @@ namespace ZombieRush.EditorTools
             float ringR = safe.radius + cfg.wallOffset;
 
             // clear the compound: buildings standing on the wall line go (the HQ stays), with whatever sits on them
-            var keep = new HashSet<string> { CompoundRoot, LayoutRoot, PlazaMarkers, "CityProps" };
+            var keep = new HashSet<string> { CompoundRoot, LayoutRoot, PlazaMarkers, "CityProps", "CityRoads", "CityStreets", "CityDress" };   // the street grid (CityGridTools) stays
             var hq = safe.building;
             var cleared = new List<string>();
             var gone = new List<Bounds>();

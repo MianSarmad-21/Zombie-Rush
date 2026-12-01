@@ -31,18 +31,18 @@ def log(*a): print("[grip]", *a, flush=True)
 
 # swap in the current fingered body (Gun_Shotgun.blend may hold an older one)
 _old = bpy.data.objects.get("Player_Rig")
-if _old is None or "RightHandMiddle1" not in _old.data.bones:
+if _old is None or "Spine" not in _old.data.bones:      # the HavenSurvivor body has a Spine bone; older bodies do not
     if _old is not None:
         for o in list(_old.children) + [_old]: bpy.data.objects.remove(o, do_unlink=True)
     for a in [a for a in bpy.data.actions if a.name.startswith("Body_")]: bpy.data.actions.remove(a)
     _before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=PROJECT + "/Assets/Models/2026-11-14_ShadowOperative_Final/ShadowOperative.fbx")
+    bpy.ops.import_scene.fbx(filepath=PROJECT + "/Assets/Models/2026-11-25_HavenSurvivor_Final/HavenSurvivor.fbx")
     _new = [o for o in bpy.data.objects if o not in _before]
     _b = next(o for o in _new if o.type == "ARMATURE"); _b.name = "Player_Rig"
     _meshes = [o for o in _new if o.type == "MESH"]
     max((o for o in _meshes if not o.name.startswith("Backpack")), key=lambda o: len(o.data.vertices)).name = "Survivor_Mesh"   # the body, not the separate backpack
     for a in [x for x in bpy.data.actions if x.name.startswith("Player_Rig") or "|" in x.name]: bpy.data.actions.remove(a)
-    log("body swapped for the player body ShadowOperative.fbx")
+    log("body swapped for the player body HavenSurvivor.fbx")
 body = bpy.data.objects["Player_Rig"]
 gun = bpy.data.objects["Shotgun_Rig"]
 GUN = "Shotgun"
@@ -691,7 +691,7 @@ if RENDER:
     ]
     if "--textured" in argv:
         sc.display.shading.color_type = "TEXTURE"
-        albedo = PROJECT + "/Assets/Models/2026-11-14_ShadowOperative_Final/ShadowOperative_Albedo.png"
+        albedo = PROJECT + "/Assets/Models/2026-11-25_HavenSurvivor_Final/HavenSurvivor_Albedo.png"
         for im in bpy.data.images:
             if im.name.startswith("texture_0.png.") and not os.path.exists(bpy.path.abspath(im.filepath)):
                 im.filepath = albedo; im.reload()

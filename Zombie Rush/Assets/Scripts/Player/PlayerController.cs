@@ -40,6 +40,20 @@ namespace ZombieRush.Player
         public float crouchCameraY = 0.9f;
         public float crouchTransitionSpeed = 8f;
 
+        [Header("Slide (crouch while sprinting)")]
+        [Tooltip("The slide starts at the sprint speed times this.")]
+        public float slideBoost = 1.15f;
+        [Tooltip("How long a slide lasts, seconds.")]
+        public float slideDuration = 0.85f;
+        [Tooltip("Speed the slide eases down to before it ends, m/s.")]
+        public float slideEndSpeed = 2.5f;
+        [Tooltip("How far the slide can be steered with the look, degrees per second.")]
+        public float slideSteer = 45f;
+        [Tooltip("Seconds before the next slide can start.")]
+        public float slideCooldown = 0.6f;
+        [Tooltip("Camera height while sliding (the body is lower than a crouch).")]
+        public float slideCameraY = 0.75f;
+
         CharacterController controller;
         PlayerHealth health;
         float slowMultiplier = 1f;
@@ -117,6 +131,12 @@ namespace ZombieRush.Player
         /// True while sprinting forward (the camera widens a little).
         public bool IsSprinting { get; private set; }
 
+        /// True while sliding (crouch pressed during a sprint).
+        public bool IsSliding => slideLeft > 0f;
+        float slideLeft, slideStartSpeed, nextSlideAt;
+        Vector3 slideDir;
+        bool crouchHeldBefore;
+
         bool wasGrounded = true;
 
         /// Look up/down angle, degrees (down is positive).
@@ -175,7 +195,19 @@ namespace ZombieRush.Player
 
         void HandleCrouch()
         {
-            isCrouching = GameInput.CrouchHeld;
+            bool crouchHeld = GameInput.CrouchHeld;
+            // crouch pressed while sprinting on the ground: a slide (the body stays low until it ends)
+            if (crouchHeld && !crouchHeldBefore && !IsSliding && IsSprinting && controller.isGrounded && Time.time >= nextSlideAt)
+            {
+                Vector3 v = new Vector3(planarVelocity.x, 0f, planarVelocity.z);
+                slideDir = v.sqrMagnitude > 0.01f ? v.normalized : transform.forward;
+                slideStartSpeed = Mathf.Max(v.magnitude, sprintSpeed) * slideBoost;
+                slideLeft = slideDuration;
+                nextSlideAt = Time.time + slideDuration + slideCooldown;
+                IsSprinting = false;
+            }
+            crouchHeldBefore = crouchHeld;
+            isCrouching = crouchHeld || IsSliding;
 
             float targetHeight = isCrouching ? crouchHeight : standHeight;
             if (!Mathf.Approximately(controller.height, targetHeight))
@@ -186,7 +218,7 @@ namespace ZombieRush.Player
 
             if (cameraPivot != null)
             {
-                float targetY = isCrouching ? crouchCameraY : standCameraY;
+                float targetY = IsSliding ? slideCameraY : isCrouching ? crouchCameraY : standCameraY;
                 var pos = cameraPivot.localPosition;
                 if (!Mathf.Approximately(pos.y, targetY))
                 {
@@ -221,6 +253,22 @@ namespace ZombieRush.Player
             else
             {
                 verticalVelocity += gravity * Time.deltaTime;
+            }
+
+            if (IsSliding)
+            {
+                // slide: along the run's direction (steerable a little with the look), easing from the boosted sprint
+                // speed down to slideEndSpeed; a jump or leaving the ground ends it
+                slideLeft -= Time.deltaTime;
+                if (jumpPressed || !controller.isGrounded) slideLeft = 0f;
+                Vector3 look = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+                slideDir = Vector3.RotateTowards(slideDir, look, slideSteer * Mathf.Deg2Rad * Time.deltaTime, 0f);
+                float k = Mathf.Clamp01(slideLeft / Mathf.Max(0.01f, slideDuration));
+                planarVelocity = slideDir * Mathf.Lerp(slideEndSpeed, slideStartSpeed, k * k) * SlowMultiplier;
+                if (jumpPressed && controller.isGrounded) verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+                wasGrounded = controller.isGrounded;
+                return;
             }
 
             // Ease into and out of the move speed instead of jumping to it in one frame.

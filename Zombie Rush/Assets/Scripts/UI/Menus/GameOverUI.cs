@@ -20,12 +20,19 @@ namespace ZombieRush.UI
         [Header("Results")]
         public Text killsText;
         public Text coinsText;
+        [Tooltip("COINS EARNED: the lasting coins this match paid into the wallet (MatchRewards).")]
+        public Text rewardCoinsText;
+        [Tooltip("{0} = coins earned.")]
+        public string rewardFormat = "+{0:N0}";
+        [Tooltip("This run's score (ScoreKeeper).")]
+        public Text scoreText;
         public Image[] stars;
         public Sprite starFull;
         public Sprite starEmpty;
-        public Color bestColor = UITheme.Bone;
-        public Color newBestColor = UITheme.Gold;
-        [Tooltip("Wave needed for each star (ascending).")]
+        // from the style asset: a new best wave shows in the reward colour
+        static Color bestColor => UITheme.Bone;
+        static Color newBestColor => UITheme.Gold;
+        [Tooltip("Waves CLEARED needed for each star (ascending). Dying in wave 1 clears none, so it earns no star.")]
         public int[] starWaves = { 1, 3, 5, 8, 12 };
 
         float slam, starClock;
@@ -37,6 +44,7 @@ namespace ZombieRush.UI
         {
             GameEvents.OnGameStateChanged += HandleGameState;
             GameEvents.OnZombieKilled += HandleZombieKilled;
+            MatchRewards.Granted += HandleReward;
             if (restartButton != null) restartButton.onClick.AddListener(Restart);
             if (menuButton != null) menuButton.onClick.AddListener(ToMenu);
             enabled = false;
@@ -46,6 +54,13 @@ namespace ZombieRush.UI
         {
             GameEvents.OnGameStateChanged -= HandleGameState;
             GameEvents.OnZombieKilled -= HandleZombieKilled;
+            MatchRewards.Granted -= HandleReward;
+        }
+
+        // the reward is paid at game over, just before or after the results open: show the paid amount when it lands
+        void HandleReward(MatchRewards.Reward r)
+        {
+            if (rewardCoinsText != null) rewardCoinsText.text = string.Format(rewardFormat, r.Total);
         }
 
         // The results show when the match is over (solo death, or the whole squad down), not when a squad
@@ -72,6 +87,8 @@ namespace ZombieRush.UI
             if (waveText != null) waveText.text = wave.ToString();
             if (killsText != null) killsText.text = kills.ToString();
             if (coinsText != null) coinsText.text = coinsEarned.ToString();
+            if (rewardCoinsText != null) rewardCoinsText.text = string.Format(rewardFormat, MatchRewards.Current.Total);
+            if (scoreText != null) scoreText.text = ScoreKeeper.Score.ToString("N0");
             if (bestText != null)
             {
                 bool isNew = gm != null && gm.IsNewBest;
@@ -81,7 +98,8 @@ namespace ZombieRush.UI
             if (countdownText != null) countdownText.text = "";
 
             earnedStars = 0;
-            foreach (int w in starWaves) if (wave >= w) earnedStars++;
+            int cleared = Mathf.Max(0, wave - 1);   // the run ends during `wave`, so the waves before it were cleared
+            foreach (int w in starWaves) if (cleared >= w) earnedStars++;
             starClock = 0f;
             SetStars(0);
 

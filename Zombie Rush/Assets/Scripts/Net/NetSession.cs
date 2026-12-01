@@ -153,7 +153,8 @@ namespace ZombieRush.Net
                 await SignIn();
                 Say("Creating the squad...");
                 var cfg = NetConfig.Current;
-                var options = new SessionOptions { MaxPlayers = cfg != null ? cfg.maxPlayers : 4 }.WithRelayNetwork();
+                // a code squad is private: quick match never drops strangers into it
+                var options = new SessionOptions { MaxPlayers = cfg != null ? cfg.maxPlayers : 4, IsPrivate = true }.WithRelayNetwork();
                 session = await MultiplayerService.Instance.CreateSessionAsync(options);
                 Mode = NetMode.Host;
                 JoinCode = session.Code;
@@ -166,6 +167,38 @@ namespace ZombieRush.Net
                 Say("Could not host: " + Friendly(e));
                 Debug.LogException(e);
                 return null;
+            }
+        }
+
+        /// Quick match: joins any open public squad, or creates one (this player hosts) if none is open.
+        /// Returns true once in a match.
+        public static async Task<bool> QuickMatchAsync()
+        {
+            try
+            {
+                Manager();
+                Say("Connecting to Unity services...");
+                await SignIn();
+                Say("Looking for a squad...");
+                var cfg = NetConfig.Current;
+                var quick = new QuickJoinOptions
+                {
+                    Timeout = TimeSpan.FromSeconds(cfg != null ? cfg.quickMatchSearchSeconds : 8f),
+                    CreateSession = true,
+                };
+                var options = new SessionOptions { MaxPlayers = cfg != null ? cfg.maxPlayers : 4 }.WithRelayNetwork();
+                session = await MultiplayerService.Instance.MatchmakeSessionAsync(quick, options);
+                Mode = session.IsHost ? NetMode.Host : NetMode.Client;
+                JoinCode = session.Code ?? "";
+                Say(session.IsHost ? "No open squad yet. You are hosting; others will drop in." : "Joined a squad.");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Mode = NetMode.None;
+                Say("Quick match failed: " + Friendly(e));
+                Debug.LogException(e);
+                return false;
             }
         }
 

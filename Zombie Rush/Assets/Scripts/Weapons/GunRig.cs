@@ -61,6 +61,12 @@ namespace ZombieRush.Weapons
         [Tooltip("Bones the clip turns on top of the game's own pose (chest, neck, head), as a change from rest.")]
         public string[] deltaBones;
 
+        [Header("Seated grip (Blender/grip_<gun>_seated.py): one hand on the gun, for the match intro's door ride")]
+        [Tooltip("Survivor_<Gun>_Seated.fbx: the body's skeleton with this gun riding the right hand in the one-hand grip.")]
+        public GameObject seatedProxy;
+        [Tooltip("Its one take: the right hand's fingers closed round the gun. Empty: the intro uses the Idle clip's grip.")]
+        public AnimationClip seatedClip;
+
         [Header("First-person arms (Blender/fp_viewmodel.py): arms and gun posed against the camera")]
         [Tooltip("FP_<Gun>.fbx: the arms rig (camera at its origin), the arms mesh and this gun's skeleton riding the right hand.")]
         public GameObject fpArms;
@@ -68,6 +74,22 @@ namespace ZombieRush.Weapons
         public AnimationClip[] fpClips = new AnimationClip[4];
         [Tooltip("Materials for the arms mesh's slots after the sleeve (slot 0 wears the body's material): glove, skin, cloth roll, glove trim.")]
         public Material[] fpMaterials;
+        [Tooltip("True when the arms mesh brings its own textures (the hand pack): fpMaterials fill every slot, the body's material is not used.")]
+        public bool fpOwnMaterials;
+        [Tooltip("Gun parts the first-person take moves (the file has an FP_<part> bone for each): copied onto the camera gun. A part ending in 2 (Mag2) is a copy of the base part made at runtime.")]
+        public string[] fpParts;
+        [Tooltip("True when the first-person file brings its own gun (Blender/fp_pistol2_build.py): the camera gun still rides the file's Gun bone (shots, muzzle flash) but is not drawn while these arms show.")]
+        public bool fpOwnGun;
+        [Tooltip("The gun carries an optic (red dot): aiming lines up the optic's own tube (rear glass to front glass) with the eye.")]
+        public bool hasSight;
+        [Tooltip("The optic's rear and front glass centres, in the Gun bone's space (set by GunSetupTools from the sight mesh).")]
+        public Vector3 sightRear, sightFront;
+        [Tooltip("True when the first-person file's meshes keep the materials GunSetupTools made for them (FP_<Gun>_Own/own.json).")]
+        public bool fpKeepMaterials;
+        [Tooltip("Vertical field of view these arms were framed for; 0 uses WeaponHoldConfig.viewmodelFov.")]
+        public float fpFov;
+        [Tooltip("True: fpFov is the WIDTH of the view (as Blender's camera frames a wide screen), so the arms look the same on any screen shape; the height follows the screen.")]
+        public bool fpFovHorizontal;
 
         /// True when this gun has its own first-person arms (shown instead of the body's arms in first person).
         public bool HasFirstPersonArms => fpArms != null && fpClips != null && fpClips.Length == 4 && fpClips[0] != null;

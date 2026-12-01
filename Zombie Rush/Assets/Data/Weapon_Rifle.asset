@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Weapon_Rifle
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.WeaponData
   weaponName: Rifle
-  icon: {fileID: 21300000, guid: 5a3cd2acf442c6e44b39bd2ef30d6c87, type: 3}
+  icon: {fileID: 21300000, guid: c8e04be6f08bd9a47aeac1c9d62d907c, type: 3}
   damage: 20
   fireRate: 9
   range: 120
@@ -36,13 +36,15 @@ MonoBehaviour:
   spreadMoving: 2
   aimSpreadScale: 0.3
   aimZoom: 0.8
-  hasScope: 1
+  hasScope: 0
   scopeZoom: 2
   scopeEyeHeight: 0.105
   scopeEyeBack: -0.13
-  ironSights: 0
-  sightHeight: 0.02
-  sightForward: 0
+  ironSights: 1
+  sightHeight: 0.1147
+  sightForward: -0.08
+  sightPitch: -5.01
+  redDotReticle: 1
   recoilUp: 1.2
   recoilSide: 0.45
   recoilAimScale: 0.7

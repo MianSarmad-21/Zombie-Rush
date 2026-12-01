@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:500;color:#f2f2ee}
+.stage{position:relative;width:1280px;height:720px;overflow:hidden;background:url("file:///C:/Mian%20Sarmad/Unity/Zombie-Rush/Zombie%20Rush/Docs/Look/ui_bg_b.png") center/cover}
+.t{text-shadow:0 1px 2px rgba(0,0,0,0.95),0 0 6px rgba(0,0,0,0.6)}
+.gold{color:#f0c75e}
+.key{display:inline-block;padding:0 5px;border:1px solid rgba(242,242,238,0.85);border-radius:2px;font-weight:700;line-height:18px;margin:0 2px}
+</style></head><body><div class="stage">
+  <!-- damage haze at the screen edges (hit from the left) -->
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,0.38) 100%)"></div>
+  <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(150,0,0,0.42),rgba(150,0,0,0) 22%)"></div>
+
+  <!-- minimap (kept) + objective -->
+  <div style="position:absolute;left:22px;top:18px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(76,255,106,0.6);background:radial-gradient(circle,rgba(10,40,20,0.65),rgba(0,0,0,0.5));overflow:hidden">
+    <div style="position:absolute;inset:0;background:conic-gradient(from 20deg,rgba(76,255,106,0.55),rgba(76,255,106,0) 70deg)"></div>
+    <div style="position:absolute;left:70px;top:70px;width:10px;height:10px;border-radius:50%;background:#4cff6a"></div>
+    <div style="position:absolute;left:104px;top:40px;width:6px;height:6px;border-radius:50%;background:#ff4a3d"></div>
+    <div style="position:absolute;left:38px;top:96px;width:6px;height:6px;border-radius:50%;background:#ff4a3d"></div>
+  </div>
+  <div style="position:absolute;left:78px;top:172px;font-family:'Bebas Neue',sans-serif;color:#4cff6a;font-size:22px">45M</div>
+  <div class="t" style="position:absolute;left:24px;top:204px;font-size:17px;line-height:1.25">
+    <div style="font-weight:700;letter-spacing:1px">Hold the zone</div>
+    <div style="opacity:0.8">Survive until wave 5 · 3 of 5</div>
+  </div>
+
+  <!-- compass strip + wave -->
+  <div class="t" style="position:absolute;left:640px;top:10px;transform:translateX(-50%);width:460px;display:flex;justify-content:space-between;font-size:13px;opacity:0.85;-webkit-mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)">
+    <span>300</span><span>NW</span><span>330</span><span>345</span><span style="font-weight:700;font-size:16px;opacity:1">N</span><span>15</span><span>30</span><span>NE</span><span>60</span>
+  </div>
+  <div style="position:absolute;left:640px;top:32px;transform:translateX(-50%);width:1px;height:8px;background:#f2f2ee"></div>
+  <div class="t" style="position:absolute;left:640px;top:46px;transform:translateX(-50%);text-align:center;line-height:1">
+    <div style="font-size:15px;letter-spacing:5px;opacity:0.8">WAVE</div>
+    <div style="font-size:48px;font-weight:700">3</div>
+    <div style="font-size:15px;opacity:0.85">12 enemies remaining</div>
+  </div>
+
+  <!-- score, top right -->
+  <div class="t" style="position:absolute;right:26px;top:20px;text-align:right;font-size:18px;line-height:1.3">
+    <div><span style="opacity:0.7">SCRAP</span>  <b style="font-size:24px">120</b></div>
+    <div><span style="opacity:0.7">KILLS</span>  <b style="font-size:24px">17</b></div>
+  </div>
+
+  <!-- crosshair + hit marker + score popups -->
+  <div style="position:absolute;left:620px;top:340px;width:40px;height:40px">
+    <div style="position:absolute;left:19px;top:0;width:2px;height:11px;background:#f2f2ee;box-shadow:0 0 2px #000"></div>
+    <div style="position:absolute;left:19px;bottom:0;width:2px;height:11px;background:#f2f2ee;box-shadow:0 0 2px #000"></div>
+    <div style="position:absolute;top:19px;left:0;height:2px;width:11px;background:#f2f2ee;box-shadow:0 0 2px #000"></div>
+    <div style="position:absolute;top:19px;right:0;height:2px;width:11px;background:#f2f2ee;box-shadow:0 0 2px #000"></div>
+    <div style="position:absolute;left:8px;top:13px;width:9px;height:2px;background:#fff;transform:rotate(45deg)"></div>
+    <div style="position:absolute;right:8px;top:13px;width:9px;height:2px;background:#fff;transform:rotate(-45deg)"></div>
+    <div style="position:absolute;left:8px;bottom:13px;width:9px;height:2px;background:#fff;transform:rotate(-45deg)"></div>
+    <div style="position:absolute;right:8px;bottom:13px;width:9px;height:2px;background:#fff;transform:rotate(45deg)"></div>
+  </div>
+  <div class="t gold" style="position:absolute;left:680px;top:300px;font-size:30px;font-weight:700">+50</div>
+  <div class="t" style="position:absolute;left:680px;top:334px;font-size:16px;line-height:1.2">
+    <div class="gold">Headshot</div><div>Double kill</div>
+  </div>
+  <div class="t" style="position:absolute;left:640px;top:246px;transform:translateX(-50%);font-size:26px;font-weight:700;letter-spacing:4px">DOUBLE KILL</div>
+
+  <!-- hint sentence under the crosshair -->
+  <div class="t" style="position:absolute;left:640px;top:452px;transform:translateX(-50%);font-size:20px;white-space:nowrap">Press and hold <span class="key">E</span> to open the supply crate</div>
+  <div style="position:absolute;left:640px;top:482px;transform:translateX(-50%);width:200px;height:3px;background:rgba(255,255,255,0.25)"><div style="width:62%;height:3px;background:#f2f2ee"></div></div>
+
+  <!-- kill feed + pickups, bottom left above health -->
+  <div class="t" style="position:absolute;left:24px;bottom:150px;font-size:16px;line-height:1.35">
+    <div><b>You</b> <span style="opacity:0.7">[AK-47]</span> Runner <span class="gold">(headshot)</span></div>
+    <div><b>Viper</b> <span style="opacity:0.7">[Shotgun]</span> Ghoul</div>
+    <div style="opacity:0.65"><b>Turret</b> <span style="opacity:0.7">[Turret]</span> Wanderer</div>
+    <div style="margin-top:6px" class="gold">+30 rifle ammo</div>
+  </div>
+
+  <!-- health (kept), bottom left -->
+  <div style="position:absolute;left:22px;bottom:20px;display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z" fill="#e5212b"></path></svg>
+      <div style="font-family:'Bebas Neue',sans-serif;color:#fff;font-size:62px;line-height:1;text-shadow:0 2px 6px #000">100<span style="font-size:22px;opacity:.8">/100</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <svg width="140" height="26" viewBox="0 0 140 26" aria-hidden="true"><polyline points="0,14 40,14 48,4 56,22 62,14 140,14" fill="none" stroke="#4cff6a" stroke-width="2"></polyline></svg>
+        <div style="width:140px;height:6px;background:#f2f2ee;transform:skewX(-20deg)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- key hints, bottom centre -->
+  <div class="t" style="position:absolute;left:640px;bottom:22px;transform:translateX(-50%);font-size:15px;opacity:0.85;white-space:nowrap">
+    <span class="key">V</span> View   <span class="key">P</span> Expand zone (400)   <span class="key">T</span> Turret ready
+  </div>
+
+  <!-- weapon + ammo, bottom right -->
+  <div style="position:absolute;right:26px;bottom:22px;text-align:right" class="t">
+    <div style="font-size:17px;letter-spacing:1px;opacity:0.9">AK-47 · Auto</div>
+    <div style="display:flex;align-items:flex-end;justify-content:flex-end;gap:14px;margin-top:2px">
+      <div style="display:flex;gap:6px;align-items:flex-end;margin-bottom:6px">
+        <svg width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="#f2f2ee" stroke-width="2" aria-hidden="true"><rect x="7" y="8" width="10" height="13" rx="5"></rect><path d="M10 8V5h4v3"></path></svg>
+        <svg width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="#f2f2ee" stroke-width="2" aria-hidden="true"><rect x="7" y="8" width="10" height="13" rx="5"></rect><path d="M10 8V5h4v3"></path></svg>
+      </div>
+      <div style="line-height:0.9"><span style="font-size:64px;font-weight:700">30</span><span style="font-size:26px;opacity:0.8"> | 180</span></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:2px;margin-top:6px">
+      <div style="width:4px;height:12px;background:rgba(255,255,255,0.3)"></div><div style="width:4px;height:12px;background:rgba(255,255,255,0.3)"></div><div style="width:4px;height:12px;background:rgba(255,255,255,0.3)"></div><div style="width:4px;height:12px;background:rgba(255,255,255,0.3)"></div>
+      <div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div><div style="width:4px;height:12px;background:#f2f2ee"></div>
+    </div>
+    <div style="font-size:14px;opacity:0.6;margin-top:4px">1 Pistol   2 AK-47   3 Shotgun</div>
+  </div>
+</div></body></html>

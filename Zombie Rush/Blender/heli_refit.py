@@ -163,15 +163,16 @@ yy, xx = np.mgrid[0:SH, 0:SW].astype(np.float32)
 img = np.zeros((SH, SW, 4), np.float32); img[..., 3] = 1.0
 rng = np.random.default_rng(7)
 brush = rng.normal(0, 1, (SH, 1)).astype(np.float32) * 0.025 + rng.normal(0, 1, (SH, SW)).astype(np.float32) * 0.01
-metal = 0.42 + brush
-img[:, : SW // 2, 0] = metal[:, : SW // 2]; img[:, : SW // 2, 1] = metal[:, : SW // 2] * 1.01; img[:, : SW // 2, 2] = metal[:, : SW // 2] * 1.03
+# tubes: painted dark olive like the airframe, a little worn (brush streaks lighter)
+metal = 1.0 + brush * 2.0
+img[:, : SW // 2, 0] = 0.20 * metal[:, : SW // 2]; img[:, : SW // 2, 1] = 0.215 * metal[:, : SW // 2]; img[:, : SW // 2, 2] = 0.15 * metal[:, : SW // 2]
 u = (xx[:, SW // 2:] - SW // 2) / (SW // 2); v = yy[:, SW // 2:] / SH
 strap_u = (np.mod(u * 14, 1.0) < 0.82).astype(np.float32)            # vertical straps with gaps
 strap_v = (np.mod(v * 7, 1.0) < 0.78).astype(np.float32)            # horizontal straps
 weave = np.maximum(strap_u, strap_v) * (0.9 + 0.1 * np.sin(u * 900) * np.sin(v * 700))
 over = np.where(np.mod(np.floor(u * 14) + np.floor(v * 7), 2) == 0, 1.0, 0.88)   # over-under shading where straps cross
-red = np.array([0.36, 0.07, 0.055])                                  # faded red nylon (linear-ish)
-gap = np.array([0.03, 0.025, 0.02])
+red = np.array([0.33, 0.31, 0.2])                                     # olive-khaki canvas webbing (sRGB values)
+gap = np.array([0.05, 0.05, 0.035])
 for k in range(3):
     img[:, SW // 2:, k] = gap[k] + (red[k] - gap[k]) * weave * over
 grime = rng.normal(0, 1, (SH // 16, SW // 32)).astype(np.float32)
@@ -344,8 +345,10 @@ def AND(*xs):
 
 absx = math_("ABSOLUTE", X)
 
-# --- body: olive drab, an even military paint with only a slow, faint variation (sun-faded on top, a touch darker low)
-OD = (0.095, 0.112, 0.062, 1)
+# --- body: olive drab (close to FS 34087), an even military paint with only a slow, faint variation (sun-faded on top,
+# a touch darker low). Warm and deep on purpose: the game's night grade adds blue light and about a stop of exposure,
+# which turned the old greener, lighter paint a pale grey-green.
+OD = (0.058, 0.064, 0.024, 1)
 big = node("ShaderNodeTexNoise"); big.inputs["Scale"].default_value = 0.35; big.inputs["Detail"].default_value = 2.0
 Lk.new(coord.outputs["Object"], big.inputs[0])
 vary = math_("ADD", 0.94, math_("MULTIPLY", math_("SUBTRACT", big.outputs[0], 0.5), 0.12))
@@ -353,12 +356,16 @@ faded = math_("ADD", vary, math_("MULTIPLY", math_("MAXIMUM", nrm.outputs[2], 0.
 paint = mul(OD, mix(faded, (0, 0, 0, 1), (1, 1, 1, 1)))
 # slightly greyer underside
 under = AND(math_("MULTIPLY", math_("SUBTRACT", -0.2, nrm.outputs[2]), 2.0, clamp=True), math_("LESS_THAN", Z, 1.3))
-paint = mix(math_("MULTIPLY", under, 0.6), paint, (0.085, 0.092, 0.07, 1))
-# matte black anti-glare panel on top of the nose, ahead of the windscreen
-glare = AND(math_("LESS_THAN", Y, NOSE_Y + 1.25), band(Z, 1.15, 2.1), math_("GREATER_THAN", nrm.outputs[2], 0.25))
+paint = mix(math_("MULTIPLY", under, 0.6), paint, (0.05, 0.054, 0.03, 1))
+# matte black anti-glare panel on top of the nose, ahead of the windscreen: a clean shape (the mesh's normals are lumpy,
+# so a normal threshold alone gave it a wavy edge), soft-edged, on the upward faces only
+glare = AND(band(Y, NOSE_Y + 0.2, -4.95, 0.04), band(absx, -1.0, 0.6, 0.04), math_("GREATER_THAN", Z, 1.45),
+            math_("MULTIPLY", math_("SUBTRACT", nrm.outputs[2], 0.3), 5.0, clamp=True))
 paint = mix(glare, paint, (0.012, 0.012, 0.012, 1))
 # cabin interior: plain dark grey-green
 inside = AND(math_("LESS_THAN", absx, 1.12), band(Y, -3.1, -0.75, 0.02), band(Z, 0.84, 2.26, 0.02))
+rear_wall = AND(math_("LESS_THAN", absx, 1.12), band(Y, -0.8, -0.3, 0.02), band(Z, 0.84, 2.26, 0.02), math_("LESS_THAN", nrm.outputs[1], -0.5))
+inside = math_("MAXIMUM", inside, rear_wall)
 paint = mix(inside, paint, (0.05, 0.055, 0.048, 1))
 # stencilled black markings (rendered in Blender with the Stencil font): HAVEN along the tail boom, the tail number
 # further aft, both sides, reading nose to tail on each
@@ -392,19 +399,23 @@ paint = mix(skid, paint, (0.11, 0.11, 0.105, 1))
 rr = node("ShaderNodeVectorMath", operation="LENGTH")
 flat_xy = node("ShaderNodeCombineXYZ"); Lk.new(X, flat_xy.inputs[0]); Lk.new(Y, flat_xy.inputs[1])
 Lk.new(flat_xy.outputs[0], rr.inputs[0]); r_main = rr.outputs["Value"]
-blade = mix(math_("GREATER_THAN", r_main, MAIN_R - 0.45), (0.03, 0.032, 0.032, 1), (0.6, 0.45, 0.04, 1))
-blade = mix(math_("LESS_THAN", r_main, 0.75), blade, (0.09, 0.09, 0.09, 1))
+blade = mix(math_("GREATER_THAN", r_main, MAIN_R - 0.45), (0.03, 0.033, 0.022, 1), (0.15, 0.12, 0.035, 1))   # dull mustard tips, not bright yellow
+blade = mix(math_("LESS_THAN", r_main, 0.75), blade, (0.045, 0.05, 0.03, 1))
 paint = mix(is_main, paint, blade)
 
 # --- tail rotor: red and white warning bands toward the tips
 rt = node("ShaderNodeVectorMath", operation="LENGTH")
 flat_yz = node("ShaderNodeCombineXYZ"); Lk.new(Y, flat_yz.inputs[1]); Lk.new(Z, flat_yz.inputs[2])
 Lk.new(flat_yz.outputs[0], rt.inputs[0]); r_t = math_("DIVIDE", rt.outputs["Value"], TAIL_R)
-stripes = mix(band(r_t, 0.72, 0.86, 0.005), (0.55, 0.55, 0.52, 1), (0.42, 0.03, 0.02, 1))
-trot = mix(math_("LESS_THAN", r_t, 0.55), stripes, (0.03, 0.032, 0.032, 1))
+stripes = mix(band(r_t, 0.72, 0.86, 0.005), (0.13, 0.13, 0.11, 1), (0.1, 0.022, 0.014, 1))   # weathered, dark bands
+trot = mix(math_("LESS_THAN", r_t, 0.55), stripes, (0.03, 0.033, 0.022, 1))
 paint = mix(is_tail, paint, trot)
 
 # --- weathering over everything: the Meshy panel lines faintly, dirt in creases, grime low down, worn edges
+# The Meshy texture's dark bluish window blobs are not panel detail: lift them to neutral so they neither darken the
+# paint nor emboss the normal map (the real panes are placed below).
+blob = AND(math_("GREATER_THAN", math_("SUBTRACT", sep.outputs[2], sep.outputs[0]), 0.035), math_("LESS_THAN", lum, 0.33))
+lum = math_("MAXIMUM", lum, math_("MULTIPLY", blob, 0.4))
 det = math_("MAXIMUM", math_("MINIMUM", math_("MULTIPLY", lum, 2.6), 1.35), 0.45)
 paint = mul(paint, mix(0.28, (1, 1, 1, 1), det))
 ao = node("ShaderNodeAmbientOcclusion", samples=12, inside=False, only_local=True); ao.inputs["Distance"].default_value = 0.5
@@ -414,10 +425,35 @@ paint = mix(math_("MULTIPLY", grime, math_("SUBTRACT", 1.0, math_("ADD", is_main
 wear = math_("MULTIPLY", math_("SUBTRACT", geo.outputs["Pointiness"], 0.56), 18.0, clamp=True)
 wear = math_("MULTIPLY", wear, math_("GREATER_THAN", fine.outputs[0], 0.45))
 paint = mix(math_("MULTIPLY", wear, 0.3), paint, (0.24, 0.23, 0.2, 1))
-# glass: where the Meshy texture is dark and bluish (on the body only)
-blue = math_("GREATER_THAN", math_("SUBTRACT", sep.outputs[2], sep.outputs[0]), 0.035)
-glass = AND(blue, math_("LESS_THAN", lum, 0.33), math_("LESS_THAN", part, 0.5))
-paint = mix(glass, paint, (0.018, 0.024, 0.03, 1))
+# glass: every pane placed from the window frames measured on the mesh (the Meshy texture only had dark blobs where
+# the windows are, which read as smudges). Body only, both sides alike.
+side = math_("GREATER_THAN", math_("ABSOLUTE", nrm.outputs[0]), 0.6)
+on_body = math_("LESS_THAN", part, 0.5)
+
+
+def pane(y0, y1, z0, z1, soft=0.012):
+    return AND(band(Y, y0, y1, soft), band(Z, z0, z1, soft), side)
+
+
+# the windscreen's rear frame runs slanted on the side: y -4.81 at z 1.51 up to y -4.33 at z 2.155
+slant = math_("ADD", -4.81, math_("MULTIPLY", math_("SUBTRACT", Z, 1.51), 0.744))
+# cockpit door: the front pane behind that slanted frame, then the rear pane; the small window behind the door
+door1 = AND(math_("GREATER_THAN", Y, math_("ADD", slant, 0.03)), pane(-4.85, -4.27, 1.53, 2.13))
+door2 = pane(-4.20, -3.87, 1.53, 2.13)
+small = pane(-3.41, -3.12, 1.49, 2.13)
+# the cabin's two windows behind the door opening
+cab1, cab2 = pane(-0.92, -0.39, 1.40, 1.93), pane(-0.21, 0.38, 1.38, 1.89)
+# the windscreen: two panes either side of the centre post, ahead of the slanted frame, above the nose's curve
+ax = math_("DIVIDE", absx, 0.94)
+nose_top = math_("SUBTRACT", 1.83, math_("MULTIPLY", math_("MULTIPLY", ax, ax), 0.25))
+screen = AND(math_("LESS_THAN", Y, math_("SUBTRACT", slant, 0.03)), math_("GREATER_THAN", Z, math_("ADD", nose_top, 0.03)),
+             math_("LESS_THAN", Z, 2.33), band(absx, 0.07, 0.92, 0.015), math_("LESS_THAN", nrm.outputs[1], -0.2))
+# chin windows low on the nose, one each side of the middle
+chin = AND(math_("LESS_THAN", Y, NOSE_Y + 1.0), band(absx, 0.32, 0.9, 0.03), band(Z, 0.86, 1.33, 0.03), math_("LESS_THAN", nrm.outputs[2], 0.35))
+glass = AND(on_body, math_("MAXIMUM", math_("MAXIMUM", math_("MAXIMUM", door1, door2), math_("MAXIMUM", small, cab1)),
+                             math_("MAXIMUM", math_("MAXIMUM", cab2, screen), chin)))
+# tinted glass: near black with a cold green-blue cast; its gloss (below) catches the sky
+paint = mix(glass, paint, (0.010, 0.016, 0.018, 1))
 
 # smoothness: matte camo, dead-flat anti-glare, satin metal and rotors, glossy glass; dirt dulls it
 smooth = math_("ADD", 0.24, math_("MULTIPLY", wear, 0.12))
@@ -481,7 +517,7 @@ mimg.colorspace_settings.name = "Non-Color"
 mimg.pixels.foreach_set(mask.ravel())
 mimg.filepath_raw = os.path.join(OUT, "Helicopter_Mask.png"); mimg.file_format = "PNG"; mimg.save()
 img_nrm.filepath_raw = os.path.join(OUT, "Helicopter_Normal.png"); img_nrm.file_format = "PNG"; img_nrm.save()
-log("textures written")
+log("textures written; body origin", tuple(round(v, 3) for v in body.matrix_world.translation), "nose y", round(NOSE_Y, 3))
 
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)

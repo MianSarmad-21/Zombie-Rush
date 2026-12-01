@@ -19,32 +19,82 @@ namespace ZombieRush.Effects
     {
         /// Caption: under the picture. Title: the big name. Orders / OrdersSub: centred on the black screen after the landing.
         public enum Style { Caption, Title, Orders, OrdersSub }
-        [Serializable] public class Line { public float at, until; public string text; public Style style; }
+        /// Who a line is for: every match, solo matches only, or squad matches only.
+        public enum Who { Everyone, Solo, Squad }
+        /// One line on screen. `speaker` (optional) is who says it on the radio, shown in front of it in speakerColor.
+        /// In `text`, {riders} is how many ride in the helicopter (as a word, from numberWords) and {waves} how many
+        /// waves the zone takes to expand (ZoneExpandConfig.wavesPerExpand).
+        [Serializable] public class Line { public float at, until; public string speaker, text; public Style style; public Who who; }
 
+        // No title card and no narrator: the pilot (Hawk 4-7, the HV-47 on the tail) and the base (Haven) talk on the
+        // radio, and that is where the reason for the flight comes out (Haven lost fighters; the riders replace them).
+        // Each line sits inside its shot: the city on the way in, the riders in the door, the faces, the landing. The
+        // game's goal follows on black.
         public Line[] lines =
         {
-            new Line { at = 0.8f, until = 3.6f, text = "ZOMBIE RUSH", style = Style.Title },
-            new Line { at = 3.9f, until = 7.6f, text = "DAY 47 OF THE OUTBREAK. THE CITY FELL IN ONE NIGHT." },
-            new Line { at = 8.0f, until = 12.8f, text = "ONE OUTPOST STILL STANDS: HAVEN." },
-            new Line { at = 13.8f, until = 18.8f, text = "TAKE THE CITY BACK, STREET BY STREET." },
-            new Line { at = 21.9f, until = 25.0f, text = "YOUR ORDERS: HOLD THE ZONE. PUSH THE DEAD BACK.", style = Style.Orders },
-            new Line { at = 22.6f, until = 25.0f, text = "GEAR UP, SURVIVOR.", style = Style.OrdersSub },
+            new Line { at = 0.9f, until = 3.6f, speaker = "HAWK 4-7", text = "HAVEN, HAWK FOUR-SEVEN. INBOUND, LOW OVER THE CITY." },
+            new Line { at = 3.8f, until = 6.4f, speaker = "HAVEN", text = "COPY, HAWK. STREETS ARE CRAWLING TONIGHT." },
+            new Line { at = 7.0f, until = 8.9f, speaker = "HAWK 4-7", text = "ONE PASSENGER ABOARD. YOUR REPLACEMENT.", who = Who.Solo },
+            new Line { at = 7.0f, until = 8.9f, speaker = "HAWK 4-7", text = "{riders} PASSENGERS ABOARD. YOUR REPLACEMENTS.", who = Who.Squad },
+            new Line { at = 9.0f, until = 10.7f, speaker = "HAVEN", text = "GOOD. WE LOST THREE ON THE LINE LAST NIGHT." },
+            new Line { at = 11.3f, until = 14.0f, speaker = "HAWK 4-7", text = "THIRTY SECONDS. CHECK YOUR WEAPONS." },
+            new Line { at = 15.0f, until = 17.6f, speaker = "HAVEN", text = "PAD'S CLEAR. UV LIGHTS ARE UP, THE DEAD WON'T CROSS." },
+            new Line { at = 19.0f, until = 20.9f, speaker = "HAWK 4-7", text = "SKIDS DOWN. GO, GO!" },
+            new Line { at = 21.7f, until = 26.6f, text = "HOLD THE ZONE. SURVIVE EVERY WAVE.", style = Style.Orders },
+            new Line { at = 22.3f, until = 24.4f, text = "EVERY {waves} WAVES, THE ZONE EXPANDS.", style = Style.OrdersSub },
+            new Line { at = 24.5f, until = 26.6f, text = "GRAB A GUN FROM THE TABLE.", style = Style.OrdersSub },
         };
+        [Tooltip("Colour of the radio speaker's name in front of a line (the line itself keeps the caption colour).")]
+        public Color speakerColor = new Color(0.95f, 0.72f, 0.3f);
+        [Tooltip("Numbers as words for {riders}, by count (index 4 = FOUR).")]
+        public string[] numberWords = { "NO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT" };
 
-        [Tooltip("When each shot starts, seconds: outside the cabin door on the player (sitting in it), over their shoulder " +
-                 "out of the door, the landing. The first shot (the helicopter coming in over the city) starts at 0.")]
-        public float shotCabin = 6f, shotOverShoulder = 10.2f, shotLanding = 13.6f;
+        [Tooltip("When each shot starts, seconds: outside the cabin door on the player (sitting in it), close by the " +
+                 "cockpit door on the faces, the landing. The first shot (the helicopter coming in over the city) starts at 0. " +
+                 "Each caption fits inside its shot.")]
+        public float shotCabin = 6.6f, shotOverShoulder = 10.8f, shotLanding = 14.4f;
+        [Tooltip("Frames held still at the start while the level finishes loading (its first frames are slow and would make the helicopter jump).")]
+        public int warmupFrames = 4;
+        [Tooltip("Longest step the intro clock takes in one frame, seconds: a slow frame slows the intro a touch instead of jerking the helicopter.")]
+        public float maxClockStep = 1f / 30f;
         [Tooltip("The screen fades to black from `fadeOut` over `fadeOutTime` seconds; the orders show on black; the intro ends at `end` " +
                  "and play fades in from black over `fadeInTime` seconds.")]
-        public float fadeOut = 20f, fadeOutTime = 1.4f, end = 25.4f, fadeInTime = 1f;
+        public float fadeOut = 20f, fadeOutTime = 1.4f, end = 26.8f, fadeInTime = 1f;
         [Tooltip("Helicopter timeline, seconds: arrives in a hover over the pad, skids down.")]
-        public float heliHover = 16.6f, heliTouchdown = 19.4f;
-        [Tooltip("Seconds it spends slowing from cruise speed into the hover (nose up, the flare).")]
+        public float heliHover = 16.2f, heliTouchdown = 19.4f;
+        [Tooltip("Seconds it spends slowing from cruise speed into the hover (nose up, the flare). The braking eases in " +
+                 "and out, so it levels off before it stops instead of stopping nose-up and snapping level.")]
         public float slowDown = 6.5f;
         [Tooltip("Heights above the pad, metres: where it comes in, and the hover before it settles.")]
-        public float flightAltitude = 26f, hoverHeight = 4f;
+        public float flightAltitude = 26f, hoverHeight = 3f;
+        [Tooltip("How far it drifts in the hover, metres (sideways, up and down), and how hard the camera shakes on touchdown.")]
+        public float hoverDrift = 0.12f, touchdownShake = 0.06f;
         [Tooltip("How far outside the zone wall it starts, metres (small: it is in sight from the first frame).")]
         public float startBeyondZone = 6f;
+        [Tooltip("The approach is planned in at least this radius round the zone centre, metres: the zone at the start of a " +
+                 "match is too small for a natural banked turn and a straight final, so it comes in over the city.")]
+        public float approachRadius = 150f;
+        [Tooltip("Metres it keeps over the rooftops under its path (it climbs over the city, then comes down into the base), " +
+                 "how far either side of the path it looks for roofs, and the stretch of path the climb is spread over.")]
+        public float roofClearance = 12f, roofSearch = 8f, climbSpread = 30f;
+        [Tooltip("No roofs counted within this distance of the pad, metres (the fortress the pad stands on).")]
+        public float padClearZone = 32f;
+        [Tooltip("It comes in low along an open corridor (a street between buildings): the corridor must be this wide " +
+                 "either side of its path, metres, and it is searched at this share of the flight altitude.")]
+        public float corridorRadius = 9f, corridorHeightShare = 0.6f;
+        [Tooltip("How much it prefers a corridor that lines up with the final (needs less turning), metres of corridor per unit.")]
+        public float corridorAlignWeight = 40f;
+        [Tooltip("Length of the banked turn from the corridor into the final, metres.")]
+        public float turnLength = 28f;
+        [Tooltip("Seconds its heading takes to follow the way it flies (higher: calmer turns).")]
+        public float headingSmooth = 0.8f;
+        [Tooltip("The fly-by camera tries this many spots round the passing point for one with a clear view, " +
+                 "and the view must be clear this wide (metres) all the way to the helicopter.")]
+        public int flyByTries = 24;
+        public float flyByClearRadius = 2.5f;
+        [Tooltip("Riders sway with the helicopter instead of sitting bolted to it: degrees of spine lean per m/s2 of its " +
+                 "acceleration (forward when it brakes, outward in a turn), the most lean, and seconds the lean takes to follow.")]
+        public float riderLeanPerAccel = 1.2f, riderLeanMax = 7f, riderLeanSmooth = 0.3f;
         [Tooltip("Length of the straight final approach into the pad, metres.")]
         public float finalApproach = 30f;
         [Tooltip("How far off the final approach line it enters, degrees, measured round from straight behind the pad. " +
@@ -57,14 +107,24 @@ namespace ZombieRush.Effects
         [Tooltip("Which cabin door the player sits in when the base has no helipad stairs: +1 right of the nose, -1 left. " +
                  "With stairs it is the side they are on.")]
         public float doorSide = 1f;
-        [Tooltip("The troop seats (Blender/heli_refit.py), in the helicopter's own frame (metres from its origin under the skids): " +
-                 "the middle of each seat's front edge, at the seat's top. Two rows of two, all facing the cockpit. The player " +
-                 "takes the front seat on the side the opening camera sees; in a squad match the others fill the rest.")]
+        [Tooltip("Where the riders sit in the open cabin doors, in the helicopter's own frame (metres from its origin under " +
+                 "the skids): a point on the cabin floor (0.86 up) at the door sill, the rider facing out over it, one leg " +
+                 "hanging over the skid (Blender/clips_player.py door(), made on the HavenSurvivor with its origin on the sill, so x " +
+                 "is the sill line). Two per door, clear of the benches " +
+                 "(door opening z 1.1 to 3.0; bench front edges at 2.55 and 1.55). The player takes the front spot on the side " +
+                 "the opening camera sees; in a squad match the others fill the rest.")]
         public Vector3[] seats =
         {
-            new Vector3(0.45f, 1.20f, 2.55f), new Vector3(0.45f, 1.20f, 1.55f),
-            new Vector3(-0.45f, 1.20f, 2.55f), new Vector3(-0.45f, 1.20f, 1.55f),
+            new Vector3(1.28f, 0.86f, 2.62f), new Vector3(1.28f, 0.86f, 1.84f),
+            new Vector3(-1.28f, 0.86f, 2.62f), new Vector3(-1.28f, 0.86f, 1.84f),
         };
+        [Tooltip("What the cabin shots look at, from the player's door spot, metres: x inward from the sill, y up from the " +
+                 "floor (the chest), and in a squad match how far toward the tail it shifts to take in the rider behind.")]
+        public Vector3 riderFocus = new Vector3(0.3f, 0.5f, 0f);
+        public float squadFocusShift = 0.4f;
+        [Tooltip("The first cabin shot's camera, metres ahead of the rider toward the nose (more: the front door post " +
+                 "starts to cover them).")]
+        public float cabinShotAhead = 0.5f;
         [Tooltip("How many ride in the helicopter in a squad match (solo: the player alone). Seats with no squadmate yet " +
                  "get a stand-in operative.")]
         public int squadSeats = 4;
@@ -75,13 +135,25 @@ namespace ZombieRush.Effects
         [Range(0f, 1f)] public float rotorVolume = 0.85f;
         [Tooltip("Share of the rotor volume left once the screen is black (the engine winding down).")]
         [Range(0f, 1f)] public float rotorVolumeOnBlack = 0.3f;
+        [Tooltip("The intro camera draws at least this far, metres, and always out to the terrain's far edge (seen from " +
+                 "anywhere on the flight, plus farClipMargin), so the mountains round the map are never cut off as it turns.")]
+        public float minFarClip = 900f;
+        public float farClipMargin = 50f;
+        [Tooltip("Occlusion culling on the intro camera. Off: the level's baked occlusion data is made for a player on the " +
+                 "ground, so from the helicopter up in the sky it hides whole stretches of the far mountains, which then " +
+                 "pop in and out as the camera turns.")]
+        public bool occlusionCulling = false;
+        [Tooltip("Riders' gun wrist: the most it bends away from the forearm's line, degrees (the seated clip bends it " +
+                 "about 80, which looks broken); 0 keeps the clip's wrist.")]
+        public float seatedWristBend = 35f;
     }
 
     /// The match intro, played when a match starts (every match, skippable): a helicopter comes in over the
     /// mist wall from outside the city, crosses the zone and lands on the fortress helipad (FortressHaven/Helipad,
     /// or the yard in front of the base when there is none). The player rides sitting in the open cabin door, legs
-    /// over the edge, pistol held low (IntroMoves.sit, made in Blender/player_anim.py SEATS["Sit_Pistol"]): one shot
-    /// from outside the door, one over their shoulder out of it, then the landing. After touchdown the screen goes
+    /// over the edge, the other knee up with the pistol hanging from the hand over it (IntroMoves.sit, made in
+    /// Blender/player_anim.py DOORS["Sit_Door"]): one shot from outside the door, one close by the cockpit door on
+    /// the faces, then the landing. After touchdown the screen goes
     /// black, the orders show, and play fades in with the player at the weapon table. Letterbox bars and story lines
     /// carry the "why". Built in code from Resources/ZombieRush/Cutscene (the helicopter, prepared by
     /// Blender/heli_prepare.py); nothing in the scene is changed and everything it makes is removed at the end. Runs
@@ -116,7 +188,9 @@ namespace ZombieRush.Effects
         float doorSign = 1f;
         // who rides: each on a troop seat, the seated clip (IntroMoves) over their own Animator, the gun on the
         // animated right hand; the player first, then squadmates (stand-in operatives, removed at the end)
-        class Sitter { public Transform who; public CharacterController body; public BodyGunPose gun; public PlayableGraph graph; public Vector3 seat; public bool standIn; }
+        class Sitter { public Transform who; public CharacterController body; public BodyGunPose gun; public PlayableGraph graph; public Vector3 seat; public bool standIn; public Transform spine; }
+        // the helicopter's motion for the riders' sway: last position and velocity, and the smoothed lean (pitch, roll)
+        Vector3 riderLastPos, riderVel; Vector2 riderLean, riderLeanVel; int riderFrames;
         readonly List<Sitter> sitters = new List<Sitter>();
         readonly List<GameObject> hiddenTeammates = new List<GameObject>();
         IntroMoveClips moves;
@@ -139,11 +213,9 @@ namespace ZombieRush.Effects
         Transform player;
         Vector3 camPos, camLook; bool camSet;
 
-        // the overlay
-        Canvas canvas;
-        RectTransform barTop, barBottom;
+        // the overlay: the hand-built IntroCanvas (IntroOverlay)
+        IntroOverlay overlay;
         Text title, caption, orders, ordersSub, skipHint;
-        Image fader;
         readonly List<Canvas> hiddenCanvases = new List<Canvas>();
 
         /// Starts the intro if it can play; `onDone` runs when it ends (or right away if it can't).
@@ -166,6 +238,11 @@ namespace ZombieRush.Effects
         void OnDestroy()
         {
             if (Current == this) { Current = null; Playing = false; }
+            if (!finished)
+            {
+                foreach (var c in hiddenCanvases) if (c != null) c.enabled = true;
+                if (overlay != null) overlay.End(0f);
+            }
             StopMoves();
             foreach (var o in made) if (o != null) Destroy(o);
             made.Clear();
@@ -215,7 +292,7 @@ namespace ZombieRush.Effects
 
         static Transform FindNamed(string name)
         {
-            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
                 if (t.name == name) return t;
             return null;
         }
@@ -303,7 +380,7 @@ namespace ZombieRush.Effects
             var sb = SafeBase.Instance;
             Vector3 from = sb != null && sb.playerStart != null ? sb.playerStart.position : player.position;
             BasePickup best = null; float bestD = float.MaxValue;
-            foreach (var p in FindObjectsByType<BasePickup>(FindObjectsSortMode.None))
+            foreach (var p in FindObjectsByType<BasePickup>())
             {
                 if (p.kind != PickupKind.Weapon) continue;
                 float d = (p.transform.position - from).sqrMagnitude;
@@ -326,13 +403,34 @@ namespace ZombieRush.Effects
             var cfg = Config;
             var zm = ZoneManager.Instance;
             Vector3 c = zm != null ? Flat(zm.center) : Flat(pad);
-            float rad = zm != null ? zm.CurrentRadius : 50f;
+            float rad = Mathf.Max(zm != null ? zm.CurrentRadius : 50f, cfg.approachRadius);
             Vector3 p = Flat(pad), fwd = padFwd;
 
             // the straight final: behind the pad along its nose line, kept inside the zone
             float fin = cfg.finalApproach;
             while (fin > 10f && Vector3.Distance(p - fwd * fin, c) > rad - 6f) fin -= 2f;
             Vector3 f = p - fwd * fin;
+
+            // first choice: in low along an open corridor (a street), a banked turn, the straight final
+            if (FindCorridor(f, fwd, rad, out Vector3 inDir, out float inClear))
+            {
+                float turn = Mathf.Min(cfg.turnLength, inClear * 0.5f);
+                Vector3 q = f - inDir * turn;
+                Vector3 s0 = q - inDir * Mathf.Max(20f, Mathf.Min(inClear - turn, rad));
+                turnSign = Mathf.Sign(Vector3.Cross(inDir, fwd).y);
+                var cp = new List<Vector3>();
+                int nStraight = Mathf.Max(4, Mathf.RoundToInt(Vector3.Distance(s0, q) / 2f));
+                for (int i = 0; i < nStraight; i++) cp.Add(Vector3.Lerp(s0, q, i / (float)nStraight));
+                Vector3 c1 = q + inDir * turn * 0.5f, c2 = f - fwd * turn * 0.5f;
+                for (int i = 0; i <= 30; i++)
+                {
+                    float t = i / 30f, w = 1f - t;
+                    cp.Add(w * w * w * q + 3f * w * w * t * c1 + 3f * w * t * t * c2 + t * t * t * f);
+                }
+                for (int i = 1; i <= 30; i++) cp.Add(Vector3.Lerp(f, p, i / 30f));
+                FinishPath(cp, 0);
+                return;
+            }
 
             // the entry: out in the mist behind the pad, off to one side, heading straight for the start of the
             // final, so the one banked turn lines it up without ever flying past the pad and coming back
@@ -362,16 +460,108 @@ namespace ZombieRush.Effects
                 for (int i = Mathf.Max(1, inside); i < pts.Count - line - 1; i++)   // the start of the final stays put
                     pts[i] = (pts[i - 1] + pts[i] * 2f + pts[i + 1]) * 0.25f;
 
+            FinishPath(pts, inside);
+        }
+
+        void FinishPath(List<Vector3> pts, int inside)
+        {
+            var cfg = Config;
             path = pts.ToArray();
             pathLen = new float[path.Length];
             for (int i = 1; i < path.Length; i++) pathLen[i] = pathLen[i - 1] + Vector3.Distance(path[i - 1], path[i]);
             pathTotal = Mathf.Max(1f, pathLen[path.Length - 1]);
             entry = path[inside];
             entryDist = pathLen[inside];
+            PlanClearance();
 
             // cruise speed so it covers the path at speed, then slows to a stop over the pad on time
             slowTime = Mathf.Clamp(cfg.slowDown, 0.5f, cfg.heliHover - 0.5f);
             cruiseSpeed = pathTotal / (cfg.heliHover - slowTime * 0.5f);
+        }
+
+        /// The way in: from the start of the final, the direction (every 5 degrees) with the longest open corridor at
+        /// the height it flies in (a street between buildings), favouring ones that need less turning into the final.
+        /// `u` is the direction it flies along the corridor (toward the pad), `clear` how long the corridor is.
+        bool FindCorridor(Vector3 f, Vector3 fwd, float reach, out Vector3 u, out float clear)
+        {
+            var cfg = Config;
+            u = fwd; clear = 0f;
+            float best = float.MinValue;
+            Vector3 o = new Vector3(f.x, pad.y + cfg.flightAltitude * cfg.corridorHeightShare, f.z);
+            for (int a = 0; a < 360; a += 5)
+            {
+                Vector3 dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;   // flying direction; the corridor lies behind it
+                float d = Physics.SphereCast(o, cfg.corridorRadius, -dir, out var hit, reach + 40f, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : reach + 40f;
+                float score = Mathf.Min(d, reach) + cfg.corridorAlignWeight * Vector3.Dot(dir, fwd);
+                if (score > best) { best = score; u = dir; clear = d; }
+            }
+            return clear >= cfg.turnLength * 2f;
+        }
+
+        float[] roofReq;   // height over the pad it must keep at each path point (rooftops plus clearance), smoothed
+
+        /// Rooftops under the path: the highest thing (anything with a collider) within roofSearch of each path point,
+        /// plus roofClearance; spread as a smooth rise and fall along the path, so it climbs ahead of a tall building and
+        /// eases back down past it. The fortress round the pad is left out.
+        void PlanClearance()
+        {
+            var cfg = Config;
+            int n = path.Length;
+            var raw = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (Vector3.Distance(Flat(path[i]), Flat(pad)) < cfg.padClearZone) continue;
+                Vector3 dir = Flat(path[Mathf.Min(i + 1, n - 1)] - path[Mathf.Max(i - 1, 0)]).normalized;
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                float top = 0f;
+                for (int k = -1; k <= 1; k++)
+                    for (int j = -1; j <= 1; j++)
+                    {
+                        Vector3 q = path[i] + side * (k * cfg.roofSearch) + dir * (j * cfg.roofSearch);
+                        if (Physics.Raycast(new Vector3(q.x, pad.y + 400f, q.z), Vector3.down, out var hit, 800f, ~0, QueryTriggerInteraction.Ignore) &&
+                            !(hit.collider is TerrainCollider))
+                            top = Mathf.Max(top, hit.point.y - pad.y + cfg.roofClearance);
+                    }
+                raw[i] = top;
+            }
+            // the biggest need within climbSpread either way, then averaged over the same stretch: a smooth hill, no steps
+            var wide = new float[n];
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                    if (Mathf.Abs(pathLen[j] - pathLen[i]) <= cfg.climbSpread) wide[i] = Mathf.Max(wide[i], raw[j]);
+            roofReq = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float sum = 0f, wsum = 0f;
+                for (int j = 0; j < n; j++)
+                {
+                    float x = Mathf.Abs(pathLen[j] - pathLen[i]) / cfg.climbSpread;
+                    if (x >= 1f) continue;
+                    float w = 1f - x * x * (3f - 2f * x);
+                    sum += wide[j] * w; wsum += w;
+                }
+                float fade = Mathf.Clamp01((pathTotal - pathLen[i]) / (cfg.padClearZone + cfg.climbSpread));
+                roofReq[i] = (wsum > 0f ? sum / wsum : 0f) * fade * fade * (3f - 2f * fade);   // nothing left over the pad
+            }
+        }
+
+        float RoofAt(float d)
+        {
+            if (roofReq == null) return 0f;
+            if (d <= 0f) return roofReq[0];
+            if (d >= pathTotal) return roofReq[roofReq.Length - 1];
+            int lo = 0, hi = pathLen.Length - 1;
+            while (hi - lo > 1) { int mid = (lo + hi) / 2; if (pathLen[mid] < d) lo = mid; else hi = mid; }
+            float u = Mathf.InverseLerp(pathLen[lo], pathLen[hi], d);
+            return Mathf.Lerp(roofReq[lo], roofReq[hi], u * u * (3f - 2f * u));
+        }
+
+        /// The larger of a and b, rounded off where they are within k of each other (exactly the larger one beyond that),
+        /// so the height never has a corner.
+        static float SoftMax(float a, float b, float k)
+        {
+            float h = Mathf.Clamp01(0.5f + 0.5f * (b - a) / k);
+            return Mathf.Lerp(a, b, h) + k * h * (1f - h);
         }
 
         Vector3 PathPoint(float d)
@@ -391,19 +581,28 @@ namespace ZombieRush.Effects
         {
             var cfg = Config;
             float T = cfg.heliHover;
-            // distance flown: steady cruise, then an even slow-down to a stop over the pad
-            float d = t <= T - slowTime ? cruiseSpeed * Mathf.Max(0f, t)
-                    : t < T ? pathTotal - cruiseSpeed * (T - t) * (T - t) / (2f * slowTime)
-                    : pathTotal;
+            // distance flown: steady cruise, then a slow-down whose braking eases in and eases out (speed follows a
+            // smootherstep), so the nose comes up gently, the flare peaks mid-way and it is level before it stops
+            float d;
+            if (t <= T - slowTime) d = cruiseSpeed * Mathf.Max(0f, t);
+            else if (t < T)
+            {
+                float x = (t - (T - slowTime)) / slowTime, x4 = x * x * x * x;
+                d = cruiseSpeed * (T - slowTime) + cruiseSpeed * slowTime * (x - (x4 * x * x - 3f * x4 * x + 2.5f * x4));
+            }
+            else d = pathTotal;
             Vector3 flat = PathPoint(d);
             // height: an even glide down as it closes on the pad, then the last few metres straight down
-            float h = t < T ? cfg.hoverHeight + (cfg.flightAltitude - cfg.hoverHeight) * Mathf.Pow((pathTotal - d) / pathTotal, 0.85f)
-                            : cfg.hoverHeight * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(T, cfg.heliTouchdown, t)));
-            // a little life in the hover: a helicopter never sits perfectly still in the air
-            float sway = Mathf.Clamp01((t - (T - 1.5f)) / 1.5f) * Mathf.Clamp01((cfg.heliTouchdown - 0.2f - t) / 0.8f);
-            Vector3 drift = new Vector3(Mathf.Sin(t * 1.3f) * 0.18f, Mathf.Sin(t * 1.9f + 1f) * 0.1f, Mathf.Cos(t * 1.1f) * 0.18f) * sway;
+            float h = t < T ? SoftMax(cfg.hoverHeight + (cfg.flightAltitude - cfg.hoverHeight) * Mathf.Pow((pathTotal - d) / pathTotal, 0.85f), RoofAt(d), 3f)
+                            : cfg.hoverHeight * (1f - Smoother(Mathf.InverseLerp(T, cfg.heliTouchdown, t)));   // starts and ends at rest: no drop, no bump
+            // a little life in the hover: a helicopter never sits perfectly still in the air (eased in and out, gone at touchdown)
+            float sway = Mathf.SmoothStep(0f, 1f, (t - (T - 1.5f)) / 1.5f) * Mathf.SmoothStep(0f, 1f, (cfg.heliTouchdown - 0.3f - t) / 1.2f);
+            Vector3 drift = new Vector3(Mathf.Sin(t * 1.3f), Mathf.Sin(t * 1.9f + 1f) * 0.5f, Mathf.Cos(t * 1.1f)) * (cfg.hoverDrift * sway);
             return new Vector3(flat.x, pad.y + h, flat.z) + drift;
         }
+
+        /// 0..1 with zero speed and zero acceleration at both ends (smootherstep).
+        static float Smoother(float x) { x = Mathf.Clamp01(x); return x * x * x * (x * (6f * x - 15f) + 10f); }
 
         void SpawnHelicopter()
         {
@@ -586,9 +785,20 @@ namespace ZombieRush.Effects
             return ps;
         }
 
-        float heliYaw, heliPitch, heliRoll, pitchVel, rollVel; bool heliPlaced;
+        float heliYaw, heliPitch, heliRoll, pitchVel, rollVel, yawVel; bool heliPlaced;
+        float frameStep; int warmup;
         // how steady it flies: the mean change in its pitch and roll rates per frame, deg/s (logged at the end)
         float lastPitchRate, lastRollRate, wobbleSum; int wobbleFrames;
+        // how smooth the landing shot is (logged at the end): the biggest one-frame change in vertical acceleration (m/s2)
+        // and in pitch rate (deg/s) from the landing shot to touchdown
+        float lastY, lastVy, lastAy, lastStep, landAccelJump, landPitchJump; int landFrames;
+        // ...and how much it swings round and banks over the pad in that shot: the fastest turn (deg/s), the biggest
+        // frame-to-frame change in turn rate (deg/s), the most bank (deg)
+        float lastYawLog, lastYawRate, landYawRate, landYawJump, landRoll;
+        // the landing camera: the biggest frame-to-frame change in its speed (m/s), and the longest frame (s)
+        Vector3 lastCamPos, lastCamVel; float camJump, longestFrame; int camFrames;
+        // the smallest gap between the helicopter and a roof under its rotor on the way in (m)
+        float roofGap = float.MaxValue;
 
         /// Puts the helicopter where the timeline says: heading along its path, nose down at speed, banking into
         /// turns, flaring nose-up as it slows over the pad, then sitting square on its skids.
@@ -600,12 +810,12 @@ namespace ZombieRush.Effects
             Vector3 p = HeliAt(t), ahead = HeliAt(t + H), behind = HeliAt(Mathf.Max(0f, t - H));
             Vector3 v = (ahead - behind) / (2f * H), a = (ahead - 2f * p + behind) / (H * H);
             Vector3 fv = Flat(v);
-            float landed = Mathf.InverseLerp(Config.heliHover - 2.5f, Config.heliHover, t);    // 0 in flight .. 1 over the pad
+            float landed = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Config.heliHover - 2.5f, Config.heliHover, t));    // 0 in flight .. 1 over the pad
             float yawTarget = fv.sqrMagnitude > 1f ? Mathf.Atan2(fv.x, fv.z) * Mathf.Rad2Deg : heliYaw;
             float padYaw = Mathf.Atan2(padFwd.x, padFwd.z) * Mathf.Rad2Deg;
             yawTarget = Mathf.LerpAngle(yawTarget, padYaw, landed);
-            if (!heliPlaced) heliYaw = yawTarget;
-            heliYaw = Mathf.LerpAngle(heliYaw, yawTarget, 1f - Mathf.Exp(-3f * Time.deltaTime));
+            if (!heliPlaced) { heliYaw = yawTarget; yawVel = 0f; }
+            else if (frameStep > 0f) heliYaw = Mathf.SmoothDampAngle(heliYaw, yawTarget, ref yawVel, Config.headingSmooth, Mathf.Infinity, frameStep);
             Quaternion yaw = Quaternion.Euler(0f, heliYaw, 0f);
             float fwdAccel = Vector3.Dot(a, yaw * Vector3.forward), sideAccel = Vector3.Dot(a, yaw * Vector3.right);
             float speed = fv.magnitude;
@@ -614,13 +824,36 @@ namespace ZombieRush.Effects
             float pitchTarget = (Mathf.Clamp(speed * 0.6f, 0f, 10f) + Mathf.Clamp(fwdAccel * 3.5f, -12f, 6f)) * (1f - onGround);
             float rollTarget = Mathf.Clamp(-sideAccel * 3.5f, -22f, 22f) * (1f - onGround);
             float pitchWas = heliPitch, rollWas = heliRoll;
-            heliPitch = Mathf.SmoothDamp(heliPitch, pitchTarget, ref pitchVel, 0.5f);
-            heliRoll = Mathf.SmoothDamp(heliRoll, rollTarget, ref rollVel, 0.5f);
+            if (frameStep > 0f)
+            {
+                heliPitch = Mathf.SmoothDamp(heliPitch, pitchTarget, ref pitchVel, 0.5f, Mathf.Infinity, frameStep);
+                heliRoll = Mathf.SmoothDamp(heliRoll, rollTarget, ref rollVel, 0.5f, Mathf.Infinity, frameStep);
+            }
             if (!heliPlaced) { heliPitch = pitchTarget; heliRoll = rollTarget; pitchWas = heliPitch; rollWas = heliRoll; }
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f), pitchRate = (heliPitch - pitchWas) / dt, rollRate = (heliRoll - rollWas) / dt;
+            float dt = Mathf.Max(frameStep, 1e-4f), pitchRate = (heliPitch - pitchWas) / dt, rollRate = (heliRoll - rollWas) / dt;
             if (heliPlaced && t < Config.heliTouchdown) { wobbleSum += Mathf.Abs(pitchRate - lastPitchRate) + Mathf.Abs(rollRate - lastRollRate); wobbleFrames++; }
+            if (heliPlaced && frameStep > 0f && t >= Config.shotLanding && t <= Config.heliTouchdown)
+            {
+                float vy = (p.y - lastY) / frameStep, ay = (vy - lastVy) / (0.5f * (frameStep + lastStep));   // the two speeds are half a step apart each way
+                if (landFrames > 1) landAccelJump = Mathf.Max(landAccelJump, Mathf.Abs(ay - lastAy));
+                if (landFrames > 0) landPitchJump = Mathf.Max(landPitchJump, Mathf.Abs(pitchRate - lastPitchRate));
+                float yawRate = Mathf.DeltaAngle(lastYawLog, heliYaw) / frameStep;
+                if (landFrames > 0) { landYawRate = Mathf.Max(landYawRate, Mathf.Abs(yawRate)); landYawJump = Mathf.Max(landYawJump, Mathf.Abs(yawRate - lastYawRate)); }
+                landRoll = Mathf.Max(landRoll, Mathf.Abs(heliRoll));
+                lastYawRate = yawRate;
+                lastVy = vy; lastAy = ay; landFrames++;
+                lastStep = frameStep;
+            }
+            lastY = p.y; lastYawLog = heliYaw;
             lastPitchRate = pitchRate; lastRollRate = rollRate;
             heli.SetPositionAndRotation(p, yaw * Quaternion.Euler(heliPitch, 0f, heliRoll));
+            if (frameStep > 0f && Vector3.Distance(Flat(p), Flat(pad)) > Config.padClearZone)
+                for (int k = 0; k < 5; k++)
+                {
+                    Vector3 o = p + (k == 0 ? Vector3.zero : Quaternion.Euler(0f, k * 90f, 0f) * Vector3.forward * 6f);
+                    if (Physics.Raycast(o, Vector3.down, out var hit, 200f, ~0, QueryTriggerInteraction.Ignore) && !(hit.collider is TerrainCollider))
+                        roofGap = Mathf.Min(roofGap, hit.distance);
+                }
             heliPlaced = true;
 
             // rotor wash: dust kicks up under it when it comes low
@@ -649,79 +882,43 @@ namespace ZombieRush.Effects
             cam.depth = 50f;
             cam.nearClipPlane = 0.05f;   // the shot from inside the cabin
             cam.fieldOfView = 50f;
-            cam.farClipPlane = Mathf.Max(cam.farClipPlane, 900f);
+            cam.farClipPlane = Mathf.Max(cam.farClipPlane, Config.minFarClip, TerrainReach(mainCam != null ? mainCam.transform.position : transform.position));
+            cam.useOcclusionCulling = Config.occlusionCulling;
             var data = cam.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
             data.renderType = CameraRenderType.Base;
             go.AddComponent<AudioListener>();
         }
 
+        /// How far the camera must draw to reach every terrain's far corner from anywhere the intro flies (within
+        /// approachRadius of `from`, the match start): a far plane short of that slices the distant mountains, and as
+        /// the camera turns the cut sweeps across them, so they seem to vanish.
+        static float TerrainReach(Vector3 from)
+        {
+            float reach = 0f;
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                Vector3 o = t.GetPosition(), size = t.terrainData.size;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = o + Vector3.Scale(size, new Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1));
+                    reach = Mathf.Max(reach, Vector3.Distance(from, corner));
+                }
+            }
+            return reach > 0f ? reach + Config.approachRadius + Config.farClipMargin : 0f;
+        }
+
         void MakeOverlay()
         {
+            overlay = IntroOverlay.Instance != null ? IntroOverlay.Instance : FindAnyObjectByType<IntroOverlay>(FindObjectsInactive.Include);
+            if (overlay == null) throw new InvalidOperationException("IntroCutscene: no IntroOverlay (IntroCanvas) in the level.");
+            var own = overlay.GetComponent<Canvas>();
             // hide the other screens (HUD, notices) for the length of the intro
-            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
-                if (c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
-
-            var go = new GameObject("IntroOverlay", typeof(RectTransform));
-            go.transform.SetParent(transform, false);
-            canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 600;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f;
-
-            barTop = Bar("BarTop", new Vector2(0f, 1f));
-            barBottom = Bar("BarBottom", new Vector2(0f, 0f));
-
-            // the fade sits under the words, so the title and the orders read on black
-            var f = new GameObject("Fader", typeof(RectTransform));
-            f.transform.SetParent(canvas.transform, false);
-            var frt = (RectTransform)f.transform; frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.offsetMin = frt.offsetMax = Vector2.zero;
-            fader = f.AddComponent<Image>(); fader.color = Color.black; fader.raycastTarget = false;
-
-            var banner = FindAnyObjectByType<ZombieRush.UI.WaveBannerUI>(FindObjectsInactive.Include);
-            Font display = banner != null && banner.titleText != null ? banner.titleText.font : null;
-            Font detail = banner != null && banner.detailText != null ? banner.detailText.font : display;
-            if (display == null) display = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (detail == null) detail = display;
-
-            var ink = new Color(0.93f, 0.9f, 0.84f);
-            title = MakeText("Title", display, 150, new Vector2(0.5f, 0.56f), ink, 0.18f);
-            caption = MakeText("Caption", detail, 46, new Vector2(0.5f, 0.165f), ink, 0.12f);
-            orders = MakeText("Orders", display, 64, new Vector2(0.5f, 0.53f), ink, 0.14f);
-            ordersSub = MakeText("OrdersSub", detail, 40, new Vector2(0.5f, 0.45f), new Color(0.78f, 0.62f, 0.36f), 0.12f);
-            skipHint = MakeText("Skip", detail, 26, new Vector2(0.91f, 0.045f), new Color(0.7f, 0.7f, 0.7f), 0.1f);
-            skipHint.text = GameSettings.UseTouchControls ? "TAP TO SKIP" : "PRESS ANY KEY TO SKIP";
-            skipHint.alignment = TextAnchor.MiddleRight;
-        }
-
-        RectTransform Bar(string name, Vector2 anchor)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = new Vector2(0f, anchor.y); rt.anchorMax = new Vector2(1f, anchor.y);
-            rt.pivot = new Vector2(0.5f, anchor.y);
-            rt.sizeDelta = new Vector2(0f, 0f);
-            var img = go.AddComponent<Image>(); img.color = Color.black; img.raycastTarget = false;
-            return rt;
-        }
-
-        Text MakeText(string name, Font font, int size, Vector2 anchor, Color color, float spacing)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.sizeDelta = new Vector2(1700f, size * 1.6f);
-            var t = go.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.color = new Color(color.r, color.g, color.b, 0f);
-            t.alignment = TextAnchor.MiddleCenter; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            var sh = go.AddComponent<Shadow>(); sh.effectColor = new Color(0f, 0f, 0f, 0.85f); sh.effectDistance = new Vector2(0f, -4f);
-            return t;
+            foreach (var c in FindObjectsByType<Canvas>())
+                if (c != own && c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
+            title = overlay.title; caption = overlay.caption; orders = overlay.orders; ordersSub = overlay.ordersSub; skipHint = overlay.skipHint;
+            overlay.Begin(GameSettings.UseTouchControls ? "TAP TO SKIP" : "PRESS ANY KEY TO SKIP");
         }
 
         void Shoot(Vector3 pos, Vector3 look, float fov, float smooth)
@@ -729,7 +926,7 @@ namespace ZombieRush.Effects
             if (!camSet || smooth <= 0f) { camPos = pos; camLook = look; camSet = true; }
             else
             {
-                float k = 1f - Mathf.Exp(-smooth * Time.deltaTime);
+                float k = 1f - Mathf.Exp(-smooth * frameStep);
                 camPos = Vector3.Lerp(camPos, pos, k);
                 camLook = Vector3.Lerp(camLook, look, k);
             }
@@ -751,13 +948,16 @@ namespace ZombieRush.Effects
 
         int shot = -1;
         // the fly-by: where the camera waits, and where it is looking (eased after the helicopter)
-        Vector3 flyBy, flyLook, flyLookVel; bool flyBySet;
+        Vector3 flyBy, flyLook, flyLookVel; bool flyBySet; int flyByBlocked;
 
         void Update()
         {
             if (finished || heli == null) return;
-            clock += Time.deltaTime;
             var cfg = Config;
+            // the first frames after the level loads are long: hold the clock, then never step more than maxClockStep
+            frameStep = warmup < cfg.warmupFrames ? 0f : Mathf.Min(Time.deltaTime, cfg.maxClockStep);
+            if (warmup < cfg.warmupFrames) warmup++;
+            clock += frameStep;
 
             if (clock > 0.5f && SkipPressed()) { Debug.Log($"[Intro] skipped at {clock:0.0} s by {SkipCause()}; {Wobble()}"); Finish(); return; }
 
@@ -773,13 +973,13 @@ namespace ZombieRush.Effects
             float side = Mathf.Sign(playerSeat.x);
             Vector3 outward = new Vector3(side, 0f, 0f);
             // what the cabin shots look at: the player, or the two on the door side in a squad
-            Vector3 focus = playerSeat + new Vector3(0f, 0.5f, squad && sitters.Count > 1 ? -0.8f : -0.3f);
+            Vector3 focus = playerSeat + new Vector3(-side * cfg.riderFocus.x, cfg.riderFocus.y, cfg.riderFocus.z - (squad && sitters.Count > 1 ? cfg.squadFocusShift : 0f));
             switch (now)
             {
                 case 0:   // a fly-by: the camera waits high over the streets just inside the zone; the helicopter comes at it out of the haze, passes close by and flies on toward the base
                 {
                     if (!flyBySet) { flyBySet = true; flyLook = hp; flyLookVel = Vector3.zero; }
-                    flyLook = Vector3.SmoothDamp(flyLook, hp + Vector3.up * 0.6f, ref flyLookVel, 0.35f);
+                    if (frameStep > 0f) flyLook = Vector3.SmoothDamp(flyLook, hp + Vector3.up * 0.6f, ref flyLookVel, 0.35f, Mathf.Infinity, frameStep);
                     camSet = false;
                     cam.transform.SetPositionAndRotation(flyBy, Quaternion.LookRotation(flyLook - flyBy, Vector3.up));
                     cam.fieldOfView = 46f;
@@ -789,7 +989,7 @@ namespace ZombieRush.Effects
                 {
                     if (!seated) { Chase(hp, hf); break; }
                     float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(cfg.shotCabin, cfg.shotOverShoulder, clock));   // a slow push in
-                    Vector3 at = heli.TransformPoint(focus + outward * Mathf.Lerp(4.4f, 3.6f, k) + new Vector3(0f, 0.15f, 1.4f));
+                    Vector3 at = heli.TransformPoint(focus + outward * Mathf.Lerp(4.4f, 3.6f, k) + new Vector3(0f, 0.15f, cfg.cabinShotAhead));
                     Ride(at, heli.TransformPoint(focus), 44f, 0.5f);
                     break;
                 }
@@ -807,6 +1007,14 @@ namespace ZombieRush.Effects
                     Vector3 at = pad + padFwd * 11f + sideDir * 9f + Vector3.up * 7f;
                     at -= Flat(at - pad).normalized * Mathf.InverseLerp(cfg.shotLanding, cfg.fadeOut, clock) * 3f;   // slow push in
                     Shoot(Clear(pad + Vector3.up * 1.5f, InsideZone(at, 3f)), hp + Vector3.up * 0.8f, 50f, 2.5f);
+                    if (frameStep > 0f && clock <= cfg.heliTouchdown)
+                    {
+                        var cv = (cam.transform.position - lastCamPos) / frameStep;
+                        if (camFrames > 1) camJump = Mathf.Max(camJump, (cv - lastCamVel).magnitude);
+                        lastCamVel = cv; camFrames++;
+                        longestFrame = Mathf.Max(longestFrame, Time.deltaTime);
+                    }
+                    lastCamPos = cam.transform.position;
                     break;
                 }
             }
@@ -828,8 +1036,30 @@ namespace ZombieRush.Effects
             var zm = ZoneManager.Instance;
             Vector3 middle = zm != null ? zm.center : pad;
             if (Vector3.Dot(Flat(middle - p), side) < 0f) side = -side;
-            flyBy = InsideZone(p + side * Config.flyByDistance + dir * 4f, 4f);
-            flyBy.y = p.y + 3f;
+            // a spot beside the pass with a clear view of the helicopter for the whole shot, not inside or behind a
+            // building: the zone side first, then further out, higher, the other side
+            Vector3 best = p + side * Config.flyByDistance + dir * 4f + Vector3.up * 3f; int bestBlocked = int.MaxValue; float bestSide = 1f, bestScore = float.MinValue;
+            for (int i = 0; i < Mathf.Max(1, Config.flyByTries); i++)
+            {
+                float sd = i % 2 == 0 ? 1f : -1f, far = 1f + (i / 2 % 3) * 0.5f, up = 3f + (i / 6) * 6f;
+                Vector3 c = p + side * sd * Config.flyByDistance * far + dir * 4f + Vector3.up * up;
+                if (Physics.CheckSphere(c, 1.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                int blocked = 0;
+                for (float t = 0f; t <= Config.shotCabin; t += 0.5f)
+                {
+                    // a wide tube, not a thin line: a ruined frame with gaps in it still fills the picture
+                    Vector3 h = HeliAt(t) + Vector3.up * 0.6f, dv = h - c;
+                    if (Physics.SphereCast(c, Config.flyByClearRadius, dv.normalized, out _, Mathf.Max(0f, dv.magnitude - 6f), ~0, QueryTriggerInteraction.Ignore)) blocked++;
+                }
+                // open space round the camera: a spot hemmed in by a building fills the picture with it
+                float free = 0f;
+                for (float r = 3f; r <= 15f; r += 3f) { if (Physics.CheckSphere(c, r, ~0, QueryTriggerInteraction.Ignore)) break; free = r; }
+                float score = free - blocked * 100f;
+                if (score > bestScore) { bestScore = score; bestBlocked = blocked; best = c; bestSide = sd; }
+            }
+            side *= bestSide;
+            flyBy = best;
+            flyByBlocked = bestBlocked;
             // the player sits on the side that passes the camera: seen from the first shot, not hidden behind the cabin
             doorSign = Mathf.Sign(Vector3.Dot(side, Vector3.Cross(Vector3.up, dir)));
         }
@@ -875,8 +1105,8 @@ namespace ZombieRush.Effects
             return target + d * Mathf.Max(1.2f, best - 0.3f);
         }
 
-        /// Seats everyone who rides, for the whole flight: the player on the front seat of their door side; in a squad
-        /// match the other seats (up to squadSeats) get stand-in operatives (the teammate prefab), and the real teammate
+        /// Seats everyone who rides, for the whole flight: the player in the front of the door on their side; in a squad
+        /// match the other door spots (up to squadSeats) get stand-in operatives (the teammate prefab), and the real teammate
         /// copies are hidden until the end. Each plays the seated clip over their own Animator (its controller is left
         /// alone and takes over again when the graph goes), gun on the animated right hand, CharacterController off
         /// (the helicopter carries them). Without the clip the player waits where play starts.
@@ -914,7 +1144,8 @@ namespace ZombieRush.Effects
             var bodyAnim = who.GetComponentInChildren<CharacterBodyAnimator>();
             var anim = bodyAnim != null ? bodyAnim.Animator : null;
             if (anim == null) { if (standIn) Destroy(who.gameObject); return false; }
-            var s = new Sitter { who = who, body = who.GetComponent<CharacterController>(), gun = who.GetComponentInChildren<BodyGunPose>(), seat = seat, standIn = standIn };
+            var s = new Sitter { who = who, body = who.GetComponent<CharacterController>(), gun = who.GetComponentInChildren<BodyGunPose>(), seat = seat, standIn = standIn,
+                                 spine = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Spine) : null };
             s.graph = PlayableGraph.Create("IntroSit");
             s.graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
             var output = AnimationPlayableOutput.Create(s.graph, "IntroSit", anim);
@@ -923,26 +1154,50 @@ namespace ZombieRush.Effects
             sit.SetTime(clipStart);
             output.SetSourcePlayable(sit);
             s.graph.Play();
-            if (s.gun != null) s.gun.HandsFromBody = true;
+            if (s.gun != null) { s.gun.HandsFromBody = true; s.gun.WristBendLimit = Config.seatedWristBend; }
             if (s.body != null) s.body.enabled = false;
             sitters.Add(s);
             PlaceSitter(s);
             return true;
         }
 
-        /// Everyone on their troop seat, facing the cockpit, riding every tilt of the helicopter.
+        /// After the seated clip has posed everyone: each spine leans with the helicopter's acceleration (the body's
+        /// weight carries on when it brakes, swings out in a turn), smoothed, so the riders aren't bolted to the cabin.
+        /// Runs before BodyGunPose (order 1000), which then puts the gun back in the hands.
+        void LateUpdate()
+        {
+            if (finished || heli == null || sitters.Count == 0) return;
+            var cfg = Config;
+            float dt = frameStep;
+            if (dt <= 0f) return;
+            // the first frame has no last position and the second no last speed: no acceleration until the third
+            Vector3 v = riderFrames > 0 ? (heli.position - riderLastPos) / dt : Vector3.zero;
+            Vector3 a = riderFrames > 1 ? (v - riderVel) / dt : Vector3.zero;
+            riderLastPos = heli.position; riderVel = v; riderFrames++;
+            float fwd = Vector3.Dot(a, Flat(heli.forward).normalized), side = Vector3.Dot(a, Flat(heli.right).normalized);
+            var target = new Vector2(Mathf.Clamp(-fwd * cfg.riderLeanPerAccel, -cfg.riderLeanMax, cfg.riderLeanMax),
+                                     Mathf.Clamp(side * cfg.riderLeanPerAccel, -cfg.riderLeanMax, cfg.riderLeanMax));
+            riderLean = Vector2.SmoothDamp(riderLean, target, ref riderLeanVel, cfg.riderLeanSmooth, Mathf.Infinity, dt);
+            var turn = Quaternion.AngleAxis(riderLean.x, heli.right) * Quaternion.AngleAxis(riderLean.y, heli.forward);
+            foreach (var s in sitters)
+                if (s.spine != null) s.spine.rotation = turn * s.spine.rotation;
+        }
+
+        /// Everyone in their door, facing out, riding every tilt of the helicopter.
         void Seat()
         {
             if (heli == null) return;
             foreach (var s in sitters) PlaceSitter(s);
         }
 
-        /// The clip sits on a seat `seatHeight` above the body's origin with its front edge `seatEdge` ahead of it.
+        /// The clip sits on a ledge `seatHeight` above the body's origin with its edge `seatEdge` ahead of it (the door
+        /// clip: both 0, the origin is on the sill); the body faces out of its door.
         void PlaceSitter(Sitter s)
         {
             if (s.who == null || heli == null) return;
-            Vector3 local = s.seat - Vector3.forward * moves.seatEdge - Vector3.up * moves.seatHeight;   // facing the cockpit
-            s.who.SetPositionAndRotation(heli.TransformPoint(local), heli.rotation);
+            Vector3 outward = new Vector3(Mathf.Sign(s.seat.x), 0f, 0f);
+            Vector3 local = s.seat - outward * moves.seatEdge - Vector3.up * moves.seatHeight;
+            s.who.SetPositionAndRotation(heli.TransformPoint(local), heli.rotation * Quaternion.LookRotation(outward, Vector3.up));
         }
 
         /// The real teammates' copies stand wherever their players are: out of the intro's shots until it ends.
@@ -960,7 +1215,7 @@ namespace ZombieRush.Effects
             foreach (var s in sitters)
             {
                 if (s.graph.IsValid()) s.graph.Destroy();
-                if (s.gun != null) s.gun.HandsFromBody = false;
+                if (s.gun != null) { s.gun.HandsFromBody = false; s.gun.WristBendLimit = 0f; }
                 if (s.standIn && s.who != null) Destroy(s.who.gameObject);
             }
             sitters.Clear();
@@ -1001,9 +1256,8 @@ namespace ZombieRush.Effects
             var cfg = Config;
             float black = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((clock - cfg.fadeOut) / Mathf.Max(0.01f, cfg.fadeOutTime)));
             float bars = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(clock / 1.2f));
-            float h = 1080f * 0.115f * bars;
-            barTop.sizeDelta = new Vector2(0f, h); barBottom.sizeDelta = new Vector2(0f, h);
-            fader.color = new Color(0f, 0f, 0f, Mathf.Max(1f - Mathf.SmoothStep(0f, 1f, (clock - cfg.holdBlack) / 1.4f), black));
+            overlay.SetBars(bars);
+            overlay.fader.color = new Color(0f, 0f, 0f, Mathf.Max(1f - Mathf.SmoothStep(0f, 1f, (clock - cfg.holdBlack) / 1.4f), black));
             if (rotorSound != null) rotorSound.volume = cfg.rotorVolume * GameSettings.SfxVolume * Mathf.Lerp(1f, cfg.rotorVolumeOnBlack, black);
 
             var texts = styleTexts ??= new[] { caption, title, orders, ordersSub };   // by IntroConfig.Style
@@ -1011,21 +1265,38 @@ namespace ZombieRush.Effects
             foreach (var line in cfg.lines)
             {
                 if (clock < line.at || clock > line.until) continue;
+                bool crew = squad && sitters.Count > 1;   // a squad match with no stand-ins aboard reads as solo
+                if (line.who == IntroConfig.Who.Solo && crew || line.who == IntroConfig.Who.Squad && !crew) continue;
                 int i = (int)line.style;
-                words[i] = line.text;
                 alpha[i] = Mathf.Clamp01((clock - line.at) / 0.6f) * Mathf.Clamp01((line.until - clock) / 0.6f);
+                // the speaker's name carries its own colour, so it gets the line's fade in its alpha too
+                var sc = cfg.speakerColor; sc.a *= alpha[i];
+                words[i] = string.IsNullOrEmpty(line.speaker) ? Fill(line.text)
+                         : $"<color=#{ColorUtility.ToHtmlStringRGBA(sc)}>{line.speaker}:</color>  {Fill(line.text)}";
             }
             for (int i = 0; i < texts.Length; i++) { texts[i].text = words[i] ?? ""; SetAlpha(texts[i], alpha[i]); }
             title.rectTransform.localScale = Vector3.one * (1f + 0.04f * (1f - alpha[(int)IntroConfig.Style.Title]));   // settles in as it fades up
             SetAlpha(skipHint, Mathf.Clamp01((clock - 1.5f) / 1f) * 0.75f * bars);
 
             // the landing thump
-            if (!touched && clock >= cfg.heliTouchdown) { touched = true; CameraShake.AddAt(pad, 0.25f, 40f); }
+            if (!touched && clock >= cfg.heliTouchdown) { touched = true; CameraShake.AddAt(pad, cfg.touchdownShake, 40f); }
         }
 
         static void SetAlpha(Text t, float a) { var c = t.color; c.a = a; t.color = c; }
 
-        string Wobble() => $"flight wobble {(wobbleFrames > 0 ? wobbleSum / wobbleFrames : 0f):0.00} deg/s per frame over {wobbleFrames} frames";
+        /// A line's text with {riders} (how many ride, as a word) and {waves} (waves per zone expansion) filled in.
+        string Fill(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text;
+            var names = Config.numberWords;
+            int n = Mathf.Max(1, sitters.Count);
+            string riders = names != null && n < names.Length ? names[n] : n.ToString();
+            var zm = ZoneManager.Instance;
+            int waves = zm != null ? zm.Config.wavesPerExpand : ZoneExpandConfig.Defaults.wavesPerExpand;
+            return text.Replace("{riders}", riders).Replace("{waves}", waves.ToString());
+        }
+
+        string Wobble() => $"flight wobble {(wobbleFrames > 0 ? wobbleSum / wobbleFrames : 0f):0.00} deg/s per frame over {wobbleFrames} frames; landing: biggest frame-to-frame change in vertical acceleration {landAccelJump:0.00} m/s2, in pitch rate {landPitchJump:0.00} deg/s; turning: fastest {landYawRate:0.0} deg/s, biggest frame-to-frame change {landYawJump:0.00} deg/s, most bank {landRoll:0.0} deg ({landFrames} frames); landing camera: biggest frame-to-frame change in speed {camJump:0.00} m/s, longest frame {longestFrame:0.000} s; lowest gap over a roof {(roofGap < 1e6f ? roofGap.ToString("0.0") : "-")} m; fly-by view blocked {flyByBlocked} of {Mathf.FloorToInt(Config.shotCabin / 0.5f) + 1} checks; path {pathTotal:0} m";
 
         /// What skipped the intro (for the log): the keys typed, mouse buttons, touches.
         static string SkipCause()
@@ -1061,42 +1332,11 @@ namespace ZombieRush.Effects
             foreach (var c in hiddenCanvases) if (c != null) c.enabled = true;
             hiddenCanvases.Clear();
             if (heli != null) Destroy(heli.gameObject);
-            IntroFadeIn.Play(Config.fadeInTime);
+            if (overlay != null) overlay.End(Config.fadeInTime);
             Playing = false;
             var cb = done; done = null;
             Destroy(gameObject);
             cb?.Invoke();
-        }
-    }
-
-    /// Play fading in from black after the intro: a black screen over everything that clears, then removes itself.
-    public class IntroFadeIn : MonoBehaviour
-    {
-        Image img;
-        float seconds, t;
-
-        public static void Play(float seconds)
-        {
-            if (seconds <= 0f) return;
-            var go = new GameObject("IntroFadeIn", typeof(RectTransform));
-            var c = go.AddComponent<Canvas>();
-            c.renderMode = RenderMode.ScreenSpaceOverlay;
-            c.sortingOrder = 600;
-            var f = new GameObject("Fader", typeof(RectTransform));
-            f.transform.SetParent(go.transform, false);
-            var rt = (RectTransform)f.transform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-            var fade = go.AddComponent<IntroFadeIn>();
-            fade.img = f.AddComponent<Image>();
-            fade.img.color = Color.black;
-            fade.img.raycastTarget = false;
-            fade.seconds = seconds;
-        }
-
-        void Update()
-        {
-            t += Time.unscaledDeltaTime;
-            img.color = new Color(0f, 0f, 0f, 1f - Mathf.SmoothStep(0f, 1f, t / seconds));
-            if (t >= seconds) Destroy(gameObject);
         }
     }
 }

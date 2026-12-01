@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5f52526f64f4bb43b43018e29b55091, type: 3}
+  m_Name: PerformanceConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.PerformanceConfig
+  zombieLayer: Zombie
+  colliderLod: 1
+  colliderMinTriangles: 3000
+  colliderMaxShare: 0.6
+  colliderConvexAboveGround: 5
+  androidTextureMax: 1024
+  androidPropTextureMax: 512
+  propTextureFolders:
+  - /2026-11-28_Loot/
+  - /2026-11-16_Chest/
+  - /2026-11-09_CityProps/
+  - /2026-11-15_BaseProps/
+  textureSkipFolders:
+  - /_Archive/
+  - /Editor/
+  - /2026-11-09_Guns/
+  - /2026-11-10_FPArms/
+  - /2026-11-18_Grenade/
+  - /2026-11-08_Shotgun/
+  - /DelthorGames/
+  - /Nokobot/
+  - /Sci-fi turrets/
+  - /Environment/Sky/
+  farClip: 250
+  lodBias: 0.7
+  noShadowPrefixes:
+  - ZR_WildGrass
+  - ZR_DryWeeds
+  - ZR_IvyCard
+  - ZR_LeafyBush
+  - ZR_DeadShrub
+  - ZR_TireStack
+  thinPrefixes:
+  - ZR_WildGrass
+  - ZR_DryWeeds
+  smallPropShadowSize: 1.2
+  bloomHighQuality: 0
+  bloomDownscale: 1
+  bloomMaxIterations: 4
+  maxLights: 8
+  lightRange: 45
+  lightInterval: 0.25
+  zombieMidLodRatio: 0.5
+  zombieMidLodScreenHeight: 0.45
+  zombieShadows: 0
+  zombieDetailScreenHeight: 0.4

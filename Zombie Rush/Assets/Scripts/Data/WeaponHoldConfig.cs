@@ -124,6 +124,33 @@ namespace ZombieRush.Data
         [Tooltip("Furthest the arms move the gun to keep it steady, metres.")]
         public float holdSteadyMax = 0.15f;
 
+        [Header("Body animation only (third person)")]
+        [Tooltip("Third person: the body animation set (Mixamo) moves legs, hips, torso, head and collarbones untouched; the " +
+                 "gun's own grip clips hold the arms, hands and fingers. No torso aim bend, spine/head look-at, chest/neck " +
+                 "changes or hip bounce damping. First person and scopes are unchanged.")]
+        public bool bodyAnimationOnly = true;
+        [Tooltip("Body animation only: furthest the arms turn at the shoulders (deg) to line the gun up with the aim.")]
+        public float armAimMax = 35f;
+        [Tooltip("Body animation only: the arms are solved onto the gun (placed off the upper chest as in the grip clip), " +
+                 "elbows where the grip clip has them. Off: the older copy-and-turn hold.")]
+        public bool armIk = true;
+        [Tooltip("Arm IK: share of the wrist's twist (against the grip clip's) moved into the forearm, so the sleeve does not wring at the wrist.")]
+        [Range(0f, 1f)] public float forearmTwistShare = 0.5f;
+
+        [Header("Mixamo upper body (third person, long guns)")]
+        [Tooltip("Third person with a rifle or shotgun: the body's RifleHold Animator layer (Mixamo rifle idle / aim clips) moves the " +
+                 "torso and arms, the gun rides the animated right hand and the left hand is pulled onto the gun. Reload and weapon " +
+                 "change still use the Blender body clips.")]
+        public bool mixamoLongGuns = true;
+        [Tooltip("Pistols too (the Mixamo clips are rifle holds, so normally off).")]
+        public bool mixamoPistol;
+        [Tooltip("Seconds to blend between the Mixamo hold and the Blender clips (into a reload, out of it).")]
+        public float mixamoBlendTime = 0.2f;
+        [Tooltip("Animator layer that plays the Mixamo hold.")]
+        public string mixamoLayer = "RifleHold";
+        [Tooltip("Animator bool that switches that layer between the low-ready hold and aiming.")]
+        public string mixamoAimParam = "RifleAim";
+
         [Header("First-person arms (Blender/fp_viewmodel.py: arms and gun posed against the camera)")]
         [Tooltip("First person: the camera stays at the player's fixed eye spot (crouch included) instead of following the animated head.")]
         public bool eyeFromPivot = true;
@@ -135,6 +162,10 @@ namespace ZombieRush.Data
         public float vmSwayMax = 3f;
         [Tooltip("How quickly the arms catch up with the view (higher = snappier).")]
         public float vmSwayFollow = 10f;
+        [Tooltip("Aiming at the eye (iron sights, red dot): share of the look sway kept (0 = the gun stays locked to the eye, so the sight never drifts off the eye line).")]
+        [Range(0f, 1f)] public float aimSwayKeep = 0.1f;
+        [Tooltip("Aiming at the eye: share of the walk bob kept.")]
+        [Range(0f, 1f)] public float aimBobKeep = 0.15f;
         [Tooltip("Arms bob while walking (side, up), metres at full walk speed.")]
         public Vector2 vmBob = new Vector2(0.003f, 0.002f);
         [Tooltip("Arms drop back and down while running, metres at full speed.")]

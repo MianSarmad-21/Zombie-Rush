@@ -1,0 +1,20 @@
+{
+ "name": "Worn Gold",
+ "rarity": "Legendary",
+ "coins": 10000,
+ "gems": 450,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "shotgun",
+ "skin": "WornGold",
+ "parts": [
+  {
+   "name": "Remington",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Shotgun_Own/FP3_Remington.mat"
+  },
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Shotgun/Materials/Shotgun.mat"
+  }
+ ]
+}

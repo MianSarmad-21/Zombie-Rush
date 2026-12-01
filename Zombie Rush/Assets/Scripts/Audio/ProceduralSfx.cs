@@ -102,6 +102,20 @@ namespace ZombieRush.Audio
             return (seed & 0xFFFFFF) / (float)0x7FFFFF - 1f;
         }
 
+        static AudioClip thunder;
+        /// Distant thunder, 5 s: a short crackle, then a deep rolling rumble that swells and fades (heavily
+        /// low-passed noise with a slow, uneven roll).
+        public static AudioClip Thunder => thunder != null ? thunder : thunder = Make("ZR_Thunder", 5f, ThunderSample);
+
+        static float ThunderSample(float t, ref float state, ref uint seed)
+        {
+            state += (Noise(ref seed) - state) * 0.03f;   // deep rumble: one-pole low-pass
+            float roll = 0.55f + 0.45f * Mathf.Sin(t * 5.3f) * Mathf.Sin(t * 2.1f + 1f);
+            float env = (1f - Mathf.Exp(-t * 16f)) * Mathf.Exp(-t * 0.8f);
+            float crack = Noise(ref seed) * Mathf.Exp(-t * 12f) * 0.08f;
+            return state * 7f * roll * env + crack;
+        }
+
         // two bright tones with a very fast decay plus a breath of noise: the classic hit marker "tick"
         static AudioClip grenadeTick;
         /// The cooked grenade's fuse tick: a dry metal click with a short ring.

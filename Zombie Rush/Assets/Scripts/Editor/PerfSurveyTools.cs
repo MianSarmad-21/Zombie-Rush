@@ -36,7 +36,7 @@ namespace ZombieRush.EditorTools
         static string Survey()
         {
             var sb = new StringBuilder();
-            var rends = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+            var rends = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude)
                               .Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
             long tris = 0, staticTris = 0; int staticCount = 0, shadowCasters = 0, multiMat = 0;
             var meshUse = new System.Collections.Generic.Dictionary<Mesh, (int copies, long tris, int staticCopies)>();
@@ -62,9 +62,9 @@ namespace ZombieRush.EditorTools
             sb.AppendLine($"Mesh renderers: {rends.Length} ({multiMat} with several materials), {tris / 1000}k triangles in all");
             sb.AppendLine($"Batching static: {staticCount} renderers, {staticTris / 1000}k triangles ({100f * staticCount / Mathf.Max(1, rends.Length):0}% of renderers)");
             sb.AppendLine($"Shadow casters: {shadowCasters}; materials: {mats.Count}, without GPU instancing: {noInst}");
-            sb.AppendLine($"Skinned meshes: {Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None).Length}, LOD groups: {Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Length}, mesh colliders: {Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Length}");
-            sb.AppendLine($"Lights: {string.Join(", ", Object.FindObjectsByType<Light>(FindObjectsSortMode.None).GroupBy(l => l.type + (l.shadows != LightShadows.None ? " (shadows)" : "")).Select(g => g.Count() + " " + g.Key))}");
-            foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+            sb.AppendLine($"Skinned meshes: {Object.FindObjectsByType<SkinnedMeshRenderer>().Length}, LOD groups: {Object.FindObjectsByType<LODGroup>().Length}, mesh colliders: {Object.FindObjectsByType<MeshCollider>().Length}");
+            sb.AppendLine($"Lights: {string.Join(", ", Object.FindObjectsByType<Light>().GroupBy(l => l.type + (l.shadows != LightShadows.None ? " (shadows)" : "")).Select(g => g.Count() + " " + g.Key))}");
+            foreach (var c in Object.FindObjectsByType<Camera>())
                 sb.AppendLine($"Camera '{c.name}': far {c.farClipPlane:0} m, near {c.nearClipPlane:0.00}, occlusion culling {(c.useOcclusionCulling ? "on" : "off")}");
             sb.AppendLine($"Occlusion data baked: {(StaticOcclusionCulling.umbraDataSize > 0 ? StaticOcclusionCulling.umbraDataSize / 1024 + " KB" : "no")}; fog: {(RenderSettings.fog ? RenderSettings.fogMode + " " + RenderSettings.fogStartDistance + "-" + RenderSettings.fogEndDistance + " density " + RenderSettings.fogDensity : "off")}");
             sb.AppendLine("Heaviest meshes (triangles x copies):");

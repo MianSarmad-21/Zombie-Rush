@@ -15,6 +15,10 @@ namespace ZombieRush.Net
         readonly NetworkVariable<int> remaining = new NetworkVariable<int>();
         readonly NetworkVariable<bool> battleStarted = new NetworkVariable<bool>();
         readonly NetworkVariable<float> zoneRadius = new NetworkVariable<float>();
+        // base gates (World.BaseGates): phase, power down, server time the open window ends; late joiners start from these
+        readonly NetworkVariable<byte> gatePhase = new NetworkVariable<byte>();
+        readonly NetworkVariable<bool> gatePowerDown = new NetworkVariable<bool>();
+        readonly NetworkVariable<double> gateCloseAt = new NetworkVariable<double>();
         bool over;
 
         public override void OnNetworkSpawn()
@@ -28,19 +32,19 @@ namespace ZombieRush.Net
                 GameEvents.OnZombiesRemainingChanged += ServerRemaining;
                 GameEvents.OnBattleStarted += ServerBattleStarted;
                 GameEvents.OnZoneChanged += ServerZoneChanged;
+                World.BaseGates.OnServerStateChanged += ServerGates;
                 var zm = World.ZoneManager.Instance;
-                if (zm != null) zoneRadius.Value = zm.CurrentRadius;
+                if (zm != null) zoneRadius.Value = zm.TargetRadius;
             }
             else
             {
-                zoneRadius.OnValueChanged += (_, r) => ApplyZone(r);
-                zoneFund.OnValueChanged += (_, f) => { var z = World.ZoneManager.Instance; if (z != null) z.SetNetFund(f); };
-                { var z0 = World.ZoneManager.Instance; if (z0 != null) z0.SetNetFund(zoneFund.Value); }
-                ApplyZone(zoneRadius.Value);
+                zoneRadius.OnValueChanged += (_, r) => ApplyZone(r, false);
+                ApplyZone(zoneRadius.Value, true);   // joining mid-match: straight to the host's size
                 takenPickups.OnListChanged += OnTakenPickupsChanged;
                 foreach (int id in takenPickups) World.BasePickup.MarkTaken(id);   // guns already gone from the tables
                 // late join: catch up with the match
                 if (battleStarted.Value) GameEvents.RaiseBattleStarted();
+                if (gatePhase.Value != 0) ApplyGates(gatePhase.Value, gatePowerDown.Value, gateCloseAt.Value);
                 if (wave.Value > 0)
                 {
                     GameEvents.RaiseWaveAnnounced(wave.Value);
@@ -60,19 +64,33 @@ namespace ZombieRush.Net
             GameEvents.OnZombiesRemainingChanged -= ServerRemaining;
             GameEvents.OnBattleStarted -= ServerBattleStarted;
             GameEvents.OnZoneChanged -= ServerZoneChanged;
+            World.BaseGates.OnServerStateChanged -= ServerGates;
         }
 
-        void ServerZoneChanged(float radius, float max, int cost)
+        void ServerGates(World.GatePhase phase, bool powerDown, float seconds)
+        {
+            double closeAt = NetworkManager.ServerTime.Time + seconds;
+            gatePhase.Value = (byte)phase; gatePowerDown.Value = powerDown; gateCloseAt.Value = closeAt;
+            GatesRpc((byte)phase, powerDown, closeAt);
+        }
+
+        [Rpc(SendTo.NotServer)] void GatesRpc(byte phase, bool powerDown, double closeAt) => ApplyGates(phase, powerDown, closeAt);
+
+        void ApplyGates(byte phase, bool powerDown, double closeAt)
+        {
+            var g = World.BaseGates.Instance;
+            if (g != null) g.Apply((World.GatePhase)phase, powerDown, (float)(closeAt - NetworkManager.ServerTime.Time));
+        }
+
+        void ServerZoneChanged(float radius, float max, int nextExpandWave)
         {
             zoneRadius.Value = radius;
-            var zm = World.ZoneManager.Instance;
-            if (zm != null) zoneFund.Value = zm.Fund;
         }
 
-        static void ApplyZone(float r)
+        static void ApplyZone(float r, bool snap)
         {
             var zm = World.ZoneManager.Instance;
-            if (zm != null && r > 0f) zm.SetNetRadius(r);
+            if (zm != null && r > 0f) zm.SetNetRadius(r, snap);
         }
 
         readonly System.Collections.Generic.Dictionary<ulong, System.Collections.Generic.List<Weapons.Turret>> turrets =
@@ -124,18 +142,6 @@ namespace ZombieRush.Net
             if (e.Type == NetworkListEvent<int>.EventType.Add) World.BasePickup.MarkTaken(e.Value);
         }
 
-        /// The shared zone fund (coins paid in toward the next expansion), kept by the host.
-        readonly NetworkVariable<int> zoneFund = new NetworkVariable<int>();
-
-        /// A joined player paid coins into the zone fund: the host adds them and grows the zone for everyone.
-        public void RequestContribute(int coins) => ContributeRpc(coins);
-
-        [Rpc(SendTo.Server)]
-        void ContributeRpc(int coins)
-        {
-            var zm = World.ZoneManager.Instance;
-            if (zm != null) zm.Contribute(Mathf.Clamp(coins, 0, 100000));
-        }
 
         void Update()
         {

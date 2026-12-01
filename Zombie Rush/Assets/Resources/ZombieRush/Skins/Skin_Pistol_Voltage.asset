@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d8c3cef899a9924c91880fc84bf41cd, type: 3}
+  m_Name: Skin_Pistol_Voltage
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
+  id: pistol.voltage
+  displayName: Voltage
+  weaponKey: pistol
+  icon: {fileID: 21300000, guid: c579a5a262301ac43802556983e40f32, type: 3}
+  rarity: 3
+  coinPrice: 15000
+  gemPrice: 800
+  productId: 
+  unlockLevel: 0
+  swaps:
+  - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
+    to: {fileID: 2100000, guid: ad0c30c6c36a1ac42850fc82391848ed, type: 2}
+  - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
+    to: {fileID: 2100000, guid: da11945efc705d34094f843203b86893, type: 2}
+  fx:
+    enabled: 1
+    glow: 2
+    glowMin: 0.35
+    glowMax: 1.5
+    glowSpeed: 1.2
+    particles: 2
+    particleColor: {r: 0.8, g: 1.6, b: 3, a: 1}
+    particleRate: 14
+    particleSize: 0.006
+    particleLife: 1
+    particleSpeed: 0.12
+    muzzleColor: {r: 0.6, g: 1.3, b: 3, a: 1}
+    muzzleCount: 18
+    muzzleSize: 0.05
+    tracerColor: {r: 0.5, g: 1.1, b: 2.4, a: 1}
+    kill: 2
+    killColor: {r: 0.6, g: 1.3, b: 3, a: 1}
+    killTint: {r: 0.25, g: 0.27, b: 0.32, a: 1}
+    killTime: 1.1
+    killLight: 4

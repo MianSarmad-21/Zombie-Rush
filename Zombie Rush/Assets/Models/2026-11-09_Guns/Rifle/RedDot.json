@@ -1,0 +1,30 @@
+{
+ "sightHeight": 0.1147,
+ "sightPitch": -5.01,
+ "sightForward": -0.08,
+ "sightBack": 0.565,
+ "albedo": "MeshySight_Albedo.png",
+ "normal": "MeshySight_Normal.png",
+ "metalSmooth": "MeshySight_MetalSmooth.png",
+ "bodyMaterial": "MS_Body",
+ "sleeveMaterial": "MS_Sleeve",
+ "glassMaterial": "MS_Glass",
+ "dotMaterial": "MS_Dot",
+ "sleeve": [
+  0.012,
+  0.012,
+  0.013
+ ],
+ "glass": [
+  0.86,
+  0.92,
+  0.92
+ ],
+ "glassAlpha": 0.05,
+ "dot": [
+  1.0,
+  0.06,
+  0.04
+ ],
+ "dotGlow": 6.0
+}

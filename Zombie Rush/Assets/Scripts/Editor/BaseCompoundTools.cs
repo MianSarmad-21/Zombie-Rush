@@ -49,7 +49,7 @@ namespace ZombieRush.EditorTools
                 var bb = WorldBounds(safe.building.gameObject);
                 sb.AppendLine($"HQ building '{safe.building.name}' bounds centre {bb.center:F1} size {bb.size:F1} (from base centre {Flat(bb.center - c).magnitude:0.0} m)");
             }
-            foreach (var p in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var p in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include))
             {
                 var pos = p.transform.position;
                 sb.AppendLine($"player '{p.name}' at {pos:F1}: {Flat(pos - c).magnitude:0.0} m from centre, angle {Angle(Flat(pos - c)):0}, inside safe {safe.Contains(pos)}");
@@ -394,7 +394,7 @@ namespace ZombieRush.EditorTools
                 EditorUtility.SetDirty(safe);
                 sb.AppendLine($"  PlayerStart at {best:F1} ({(found ? "clear" : "NOT CLEAR - fallback hall centre")}), {Flat(best - c).magnitude:0.0} m from base centre, facing the door at {door:F1}; inside safe {safe.Contains(best)}");
                 // the scene's player stands there too
-                foreach (var ph in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var ph in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include))
                 {
                     Undo.RecordObject(ph.transform, "Player start");
                     ph.transform.SetPositionAndRotation(best + Vector3.up * 0.05f, st.rotation);
@@ -402,7 +402,7 @@ namespace ZombieRush.EditorTools
             }
 
             // 5. the view kick timing on the scene's player (new fields saved with older defaults)
-            foreach (var pc in Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var pc in Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include))
             {
                 Undo.RecordObject(pc, "Recoil");
                 pc.recoilRise = 0.04f; pc.recoilSettle = 0.3f; pc.recoilMax = 5f;
@@ -558,7 +558,7 @@ namespace ZombieRush.EditorTools
         static List<Transform> SceneRoots()
         {
             var set = new HashSet<Transform>();
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var r in Object.FindObjectsByType<Renderer>())
             {
                 var root = PrefabUtility.GetOutermostPrefabInstanceRoot(r.gameObject);
                 set.Add(root != null ? root.transform : r.transform);
@@ -794,7 +794,7 @@ namespace ZombieRush.EditorTools
                     Undo.RecordObject(st, "Start");
                     st.SetPositionAndRotation(best, Quaternion.LookRotation(toGate, Vector3.up));
                     safe.playerStart = st; EditorUtility.SetDirty(safe);
-                    foreach (var ph in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    foreach (var ph in Object.FindObjectsByType<PlayerHealth>(FindObjectsInactive.Include))
                     { Undo.RecordObject(ph.transform, "Start"); ph.transform.SetPositionAndRotation(best + Vector3.up * 0.05f, st.rotation); }
                     sb.AppendLine($"  PlayerStart {best:F1} facing the main entrance ({entrance:0} deg)");
                 }

@@ -102,22 +102,22 @@ namespace ZombieRush.EditorTools
             // zone starts well outside it so zombies have room to spawn and approach.
             var safeBase = SetUpSafeBase(baseT, out int gearCount);
             Undo.RecordObject(zone, "Set up zone");
-            zone.startRadius = Mathf.Max(zone.startRadius, safeBase.radius + ArenaSpawn.BaseMargin + 10f);
+            zone.minRadius = Mathf.Max(zone.minRadius, safeBase.radius + ArenaSpawn.BaseMargin + 10f);
 
             float needed = MapInstaller.FarthestCorner(basePos, city);
-            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.startRadius) / Mathf.Max(1f, zone.expandStep)), 1, MaxExpansions);
+            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.minRadius) / Mathf.Max(1f, zone.ExpandStep)), 1, MaxExpansions);
 
             Undo.RecordObject(zone, "Set up zone");
             zone.playerBase = baseT;
             zone.center = basePos;
-            zone.maxRadius = zone.startRadius + steps * zone.expandStep;
+            zone.maxRadius = zone.minRadius + steps * zone.ExpandStep;
             zone.deployPlayerAtCenter = true;
             EditorUtility.SetDirty(zone);
 
             // 2. Zone wall.
             var fx = SetUpWall(zone, scene);
             fx.SetShape(zone.Forward, true);
-            fx.SetZone(zone.ArcCenter, zone.startRadius, false);
+            fx.SetZone(zone.ArcCenter, zone.minRadius, false);
 
             // 3. Zombie walk map, covering everything the zone can ever reach.
             var nav = BakeNavMesh(map, basePos, zone.maxRadius + 15f, out string navNote);
@@ -132,7 +132,7 @@ namespace ZombieRush.EditorTools
 
             // Player at the base; spawn pads around the starting zone.
             var player = Object.FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
-            if (player != null && ArenaGround.TryFindClearSpot(basePos, basePos.y, zone.startRadius * 0.8f, out var deploy))
+            if (player != null && ArenaGround.TryFindClearSpot(basePos, basePos.y, zone.minRadius * 0.8f, out var deploy))
             {
                 Undo.RecordObject(player.transform, "Set up zone");
                 player.transform.position = deploy + Vector3.up * 0.05f;
@@ -141,22 +141,22 @@ namespace ZombieRush.EditorTools
             if (waves != null && waves.spawnPoints != null)
             {
                 foreach (var pad in waves.spawnPoints) if (pad != null) Undo.RecordObject(pad, "Set up zone");
-                waves.ArrangeSpawnPoints(zone.ArcCenter, zone.startRadius * waves.edgeRadiusFactor, zone.Forward);
+                waves.ArrangeSpawnPoints(zone.ArcCenter, zone.minRadius * waves.edgeRadiusFactor, zone.Forward);
             }
 
             Undo.CollapseUndoOperations(undoGroup);
             EditorSceneManager.MarkSceneDirty(scene);
             Selection.activeGameObject = baseT.gameObject;
             if (SceneView.lastActiveSceneView != null)
-                SceneView.lastActiveSceneView.Frame(new Bounds(basePos, Vector3.one * zone.startRadius * 2.5f), false);
+                SceneView.lastActiveSceneView.Frame(new Bounds(basePos, Vector3.one * zone.minRadius * 2.5f), false);
 
             string where = keep ? "kept where you placed it" : centre ? "at the city centre" : "on the side of the city";
             string summary =
                 $"Player base {where} ({basePos.x:0}, {basePos.z:0}){(clearance > 0f ? $", ~{clearance:0} m of open ground" : "")}.\n" +
                 $"Safe base: {safeBase.radius:0} m, zombies can't enter; {gearCount} gear pickups (weapons, armor, ammo, medkit). " +
                 "Waves start when a player steps out.\n" +
-                $"Fight zone starts {zone.startRadius:0} m, +{zone.expandStep:0} m per expansion ({zone.ExpandCost} coins), " +
-                $"{steps} expansions to {zone.maxRadius:0} m - covers the whole city.\n" +
+                $"Fight zone starts {zone.minRadius:0} m and grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, " +
+                $"{steps} expansions up to {zone.maxRadius:0} m - covers the whole city.\n" +
                 navNote;
             Debug.Log("Zombie Rush: " + summary);
             EditorUtility.DisplayDialog("Base, zone and zombie paths ready", summary +

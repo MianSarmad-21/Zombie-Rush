@@ -1,0 +1,16 @@
+{
+ "name": "Desert Camo",
+ "rarity": "Rare",
+ "coins": 2500,
+ "gems": 0,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "rifle",
+ "skin": "DesertCamo",
+ "parts": [
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Rifle/Materials/Rifle.mat"
+  }
+ ]
+}

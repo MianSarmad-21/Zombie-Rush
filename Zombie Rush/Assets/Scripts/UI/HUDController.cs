@@ -182,10 +182,9 @@ namespace ZombieRush.UI
             lastCoins = total;
         }
 
-        void HandleZoneChanged(float radius, float max, int cost)
+        void HandleZoneChanged(float radius, float max, int nextExpandWave)
         {
-            bool full = radius >= max - 0.01f;
-            if (zoneText != null) zoneText.text = full ? $"ZONE  {radius:0}m  ·  MAX" : $"ZONE  {radius:0}m / {max:0}m";
+            if (zoneText != null) zoneText.text = nextExpandWave > 0 ? $"ZONE  {radius:0}m  ·  GROWS AFTER WAVE {nextExpandWave}" : $"ZONE  {radius:0}m  ·  MAX";
             UITheme.SetBarFill(zoneFill, max > 0f ? radius / max : 1f);
         }
 

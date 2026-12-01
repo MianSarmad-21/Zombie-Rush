@@ -21,7 +21,7 @@ namespace ZombieRush.EditorTools
     ///      light and post FX are switched off and Map gets KeepSceneEnvironment, so
     ///      the pack's look is what you see in play,
     ///   3. picks the most open street spot near the city centre for the safe zone
-    ///      (GDD rules kept: start 30 m, +15 m per expansion, 20 coins each),
+    ///      (the zone starts small and grows every 5 waves, ZoneExpandConfig),
     ///   4. puts the player there; spawn pads follow the zone edge.
     /// Undoable with Ctrl+Z until the scene is saved.
     ///
@@ -116,8 +116,8 @@ namespace ZombieRush.EditorTools
             var cityBounds = CityBounds(map);
             var spot = FindOpenSpot(cityBounds, terrain, out float clearance);
             float needed = FarthestCorner(spot, cityBounds);
-            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.startRadius) / Mathf.Max(1f, zone.expandStep)), 1, MaxExpansions);
-            float maxRadius = zone.startRadius + steps * zone.expandStep;
+            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.minRadius) / Mathf.Max(1f, zone.ExpandStep)), 1, MaxExpansions);
+            float maxRadius = zone.minRadius + steps * zone.ExpandStep;
 
             float oldCenterY = zone.center.y;
             Undo.RecordObject(zone, "Install final map");
@@ -137,7 +137,7 @@ namespace ZombieRush.EditorTools
                 var p = zone.boundaryVisual.position;
                 zone.boundaryVisual.position = new Vector3(spot.x, spot.y + (p.y - oldCenterY), spot.z);
                 var s = zone.boundaryVisual.localScale;
-                zone.boundaryVisual.localScale = new Vector3(zone.startRadius * 2f, s.y, zone.startRadius * 2f);
+                zone.boundaryVisual.localScale = new Vector3(zone.minRadius * 2f, s.y, zone.minRadius * 2f);
             }
 
             // 4. Player at the centre, spawn pads on the zone edge.
@@ -145,7 +145,7 @@ namespace ZombieRush.EditorTools
             var player = Object.FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
             if (player != null)
             {
-                if (ArenaGround.TryFindClearSpot(spot, spot.y, zone.startRadius * 0.8f, out var deploy))
+                if (ArenaGround.TryFindClearSpot(spot, spot.y, zone.minRadius * 0.8f, out var deploy))
                 {
                     Undo.RecordObject(player.transform, "Install final map");
                     player.transform.position = deploy + Vector3.up * 0.05f;
@@ -163,7 +163,7 @@ namespace ZombieRush.EditorTools
                 if (waves.spawnPoints != null)
                 {
                     foreach (var pad in waves.spawnPoints) if (pad != null) Undo.RecordObject(pad, "Install final map");
-                    waves.ArrangeSpawnPoints(spot, zone.startRadius * waves.edgeRadiusFactor);
+                    waves.ArrangeSpawnPoints(spot, zone.minRadius * waves.edgeRadiusFactor);
                 }
             }
 
@@ -171,7 +171,7 @@ namespace ZombieRush.EditorTools
             EditorSceneManager.MarkSceneDirty(mainScene);
             Selection.activeGameObject = map;
             if (SceneView.lastActiveSceneView != null)
-                SceneView.lastActiveSceneView.Frame(new Bounds(spot, Vector3.one * zone.startRadius * 2f), false);
+                SceneView.lastActiveSceneView.Frame(new Bounds(spot, Vector3.one * zone.minRadius * 2f), false);
 
             string summary =
                 $"Removed the old map ({removedOld} object(s)). Copied {copied} objects from the pack's demo into '{MapName}' " +
@@ -180,7 +180,7 @@ namespace ZombieRush.EditorTools
                 $"switched off {disabled} of the game's own light/post FX object(s).\n" +
                 $"City {cityBounds.size.x:0} x {cityBounds.size.z:0} m{(terrain != null ? " on terrain" : "")}.\n" +
                 $"Safe zone centre ({spot.x:0}, {spot.y:0.0}, {spot.z:0}), open space ~{clearance:0} m around it. " +
-                $"Starts {zone.startRadius:0} m, +{zone.expandStep:0} m per expansion ({zone.ExpandCost} coins), max {maxRadius:0} m.\n" +
+                $"Starts {zone.minRadius:0} m, grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, up to {maxRadius:0} m.\n" +
                 playerNote + (waves != null ? "\nSpawn pads move to the zone edge before every wave." : "");
             Debug.Log("Zombie Rush: " + summary);
             EditorUtility.DisplayDialog("Final map installed", summary +

@@ -56,7 +56,7 @@ namespace ZombieRush.EditorTools
         static string Apply()
         {
             var sb = new StringBuilder();
-            foreach (var w in Object.FindObjectsByType<ZoneBoundaryFX>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var w in Object.FindObjectsByType<ZoneBoundaryFX>(FindObjectsInactive.Include))
             {
                 if (w.fogMaterial == null && w.transform.Find("ZoneFog") == null) continue;
                 Undo.RecordObject(w, "City edge: mist wall off");
@@ -93,11 +93,11 @@ namespace ZombieRush.EditorTools
             if (zm == null) return "FAILED: no ZoneManager in the open scene.";
             Vector3 c = zm.playerBase != null ? zm.playerBase.position : zm.center;
             c.y = 0f;
-            float r0 = zm.startRadius;
-            sb.AppendLine($"Zone centre {c:F0}, start radius {r0:0}, max {zm.maxRadius:0}, step {zm.expandStep:0}, half circle {zm.halfCircle}.");
+            float r0 = zm.minRadius;
+            sb.AppendLine($"Zone centre {c:F0}, start radius {r0:0}, max {zm.maxRadius:0}, step {zm.ExpandStep:0}, half circle {zm.halfCircle}.");
             sb.AppendLine($"Fog: {RenderSettings.fog} {RenderSettings.fogMode} density {RenderSettings.fogDensity} colour {RenderSettings.fogColor}.");
 
-            var walls = Object.FindObjectsByType<ZoneBoundaryFX>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var walls = Object.FindObjectsByType<ZoneBoundaryFX>(FindObjectsInactive.Include);
             foreach (var w in walls)
                 sb.AppendLine($"  ZoneBoundaryFX '{w.name}' fixedRadius {w.fixedRadius} fog {(w.fogMaterial != null ? w.fogMaterial.name : "none")} height {w.fogHeight}");
 
@@ -113,7 +113,7 @@ namespace ZombieRush.EditorTools
             float[] bands = { 50f, 100f, 150f, 200f, 300f, 400f, 1e9f };
             var count = new int[bands.Length]; var tris = new long[bands.Length];
             float tallest = 0f; string tallestName = "";
-            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var mr in Object.FindObjectsByType<MeshRenderer>())
             {
                 if (!mr.enabled || !mr.gameObject.activeInHierarchy) continue;
                 var b = mr.bounds;

@@ -18,8 +18,8 @@ namespace ZombieRush.Effects
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
 
-        /// A tracer from `from` to `to`.
-        public static void Fire(Vector3 from, Vector3 to)
+        /// A tracer from `from` to `to`, in FeelConfig.tracerColor or `color` (alpha 0 = the config colour).
+        public static void Fire(Vector3 from, Vector3 to, Color color = default)
         {
             Vector3 d = to - from;
             float length = d.magnitude;
@@ -30,16 +30,19 @@ namespace ZombieRush.Effects
                 DontDestroyOnLoad(go);
                 instance = go.AddComponent<TracerEffect>();
             }
-            instance.Launch(from, d / length, length);
+            instance.Launch(from, d / length, length, color);
         }
 
-        void Launch(Vector3 from, Vector3 dir, float length)
+        void Launch(Vector3 from, Vector3 dir, float length, Color color)
         {
             var s = streaks[next];
             if (s == null) streaks[next] = s = Create();
             next = (next + 1) % PoolSize;
             s.from = from; s.dir = dir; s.length = length; s.travelled = 0f; s.live = true;
             s.line.enabled = true;
+            var c = color.a > 0f ? color : FeelConfig.Current.tracerColor;
+            s.line.startColor = new Color(c.r, c.g, c.b, 0f);   // tail fades out
+            s.line.endColor = c;
             Place(s, FeelConfig.Current);
             enabled = true;
         }

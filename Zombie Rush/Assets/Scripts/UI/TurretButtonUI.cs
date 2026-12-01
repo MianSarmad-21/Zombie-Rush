@@ -20,6 +20,12 @@ namespace ZombieRush.UI
         public Text label;           // "TURRET" / "$1.99" / "12s"
         public Graphic frame;
         public string readyText = "TURRET";
+        [Tooltip("Label, frame and icon colour when the turret is ready.")]
+        public Color readyColor = new Color(1f, 0.78f, 0.55f);
+        [Tooltip("Colour while the turret still has to be bought.")]
+        public Color lockedColor = new Color(0.95f, 0.92f, 0.86f);
+        [Tooltip("Colour while the turret recharges.")]
+        public Color coolingColor = new Color(0.6f, 0.6f, 0.6f);
 
         int lastSeconds = -1;
         bool lastOwned, lastReady, first = true;
@@ -54,10 +60,10 @@ namespace ZombieRush.UI
 
             if (lockBadge != null) lockBadge.SetActive(!owned);
             if (label != null) label.text = !owned ? readyText + " · " + d.Price : ready ? readyText : seconds + "s";
-            Color c = !owned ? UITheme.Bone : ready ? UITheme.Gold : UITheme.Muted;
+            Color c = !owned ? lockedColor : ready ? readyColor : coolingColor;
             if (label != null) label.color = c;
             if (frame != null) frame.color = c;
-            if (icon != null) icon.color = ready || !owned ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            if (icon != null) icon.color = c;
         }
     }
 }

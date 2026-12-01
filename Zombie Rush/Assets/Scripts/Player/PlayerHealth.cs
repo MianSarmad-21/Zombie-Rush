@@ -31,8 +31,13 @@ namespace ZombieRush.Player
         public bool InSafeBase => SafeBase.Instance != null && SafeBase.Instance.Contains(transform.position);
 
         /// Inside the safe base for at least its reentryGrace: zombies can't hurt or target this player.
-        /// Right after stepping back in the player is still fair game (no doorway peeking).
-        public bool Protected => InSafeBase && Time.time - enteredBaseAt >= (SafeBase.Instance != null ? SafeBase.Instance.reentryGrace : 0f);
+        /// Right after stepping back in the player is still fair game (no doorway peeking). Never while the UV power
+        /// is down or while this player is locked out by the sealed gates (BaseGates).
+        public bool Protected => InSafeBase && !LockedOut && SafeBase.Instance.Powered
+                                 && Time.time - enteredBaseAt >= SafeBase.Instance.reentryGrace;
+
+        /// Outside the base when the gates sealed: kept out (and never protected) until the wave is cleared. Set by BaseGates.
+        public bool LockedOut { get; set; }
 
         float enteredBaseAt = float.NegativeInfinity;   // the match starts inside: protected at once
         bool wasInBase = true;
@@ -95,6 +100,7 @@ namespace ZombieRush.Player
             Life++;
             CurrentHealth = maxHealth;
             enteredBaseAt = float.NegativeInfinity; wasInBase = true;   // back at the start point: protected at once
+            LockedOut = false;
             var sb = SafeBase.Instance;
             if (sb != null)
             {

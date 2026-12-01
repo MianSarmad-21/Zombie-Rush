@@ -100,7 +100,7 @@ namespace ZombieRush.EditorTools
             link.viewMode = viewMode;
 
             EditorSceneManager.MarkSceneDirty(player.gameObject.scene);
-            string ui = ZombieRushUIBuilder.AddViewButtons();
+            const string ui = "view buttons are hand-built in the HUD";
             EditorSceneManager.SaveScene(player.gameObject.scene);
 
             var b = new Bounds(body.transform.position, Vector3.zero);

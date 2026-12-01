@@ -55,6 +55,7 @@ namespace ZombieRush.EditorTools
             if (mode == "mobileforwardplus") return NightLookTools.MobileForwardPlus();
             if (mode == "survival") return SurvivalLayoutTools.Build();
             if (mode == "guns") return GunSetupTools.Run();
+            if (mode == "skins") return SkinSetupTools.Run();
             if (mode == "basesurvey") return BaseFurnishTools.Survey();
             if (mode == "compound") return BaseCompoundTools.Survey();
             if (mode == "compound fix") return BaseCompoundTools.Fix();
@@ -69,8 +70,9 @@ namespace ZombieRush.EditorTools
             if (mode == "chests") return LootChestTools.Build();
             if (mode == "balance") return WaveBalance();
             if (mode == "fx") return ZombieRush.EditorTools.FxSetupTools.Run();
+            if (mode == "hudcentre") return ZombieRush.EditorTools.HudCentreTools.Run();
+            if (mode == "uvperimeter") return ZombieRush.EditorTools.SafeZoneUVTools.Run();
             if (mode == "net") return ZombieRush.EditorTools.NetSetupTools.Run();
-            if (mode == "kitui") return ZombieRush.EditorTools.KitUIBuilder.Run();
             if (mode == "buildwin") return ZombieRush.EditorTools.BuildTools.Windows();
             if (mode == "buildandroid") return ZombieRush.EditorTools.BuildTools.Android();
             if (mode == "buildsizes") return ZombieRush.EditorTools.BuildTools.LastBuildSizes();
@@ -99,22 +101,22 @@ namespace ZombieRush.EditorTools
             {
                 string P(Component c) { if (c == null) return "null"; var t = c.transform; string s = t.name; while (t.parent != null) { t = t.parent; s = t.name + "/" + s; } return s + (c.gameObject.activeInHierarchy ? "" : " (inactive)"); }
                 var sbr = new System.Text.StringBuilder();
-                foreach (var r in Object.FindObjectsByType<ZombieRush.Player.WeaponAimRig>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var r in Object.FindObjectsByType<ZombieRush.Player.WeaponAimRig>(FindObjectsInactive.Include))
                     sbr.AppendLine($"aim rig {P(r)} enabled {r.enabled} hold {P(r.hold)} config {(r.config != null ? r.config.name : "null")} animator ctrl {(r.GetComponent<Animator>()?.runtimeAnimatorController?.name ?? "null")}");
-                foreach (var l in Object.FindObjectsByType<ZombieRush.Player.PlayerBodyLink>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var l in Object.FindObjectsByType<ZombieRush.Player.PlayerBodyLink>(FindObjectsInactive.Include))
                     sbr.AppendLine($"body link {P(l)} aimRig {P(l.aimRig)} bodyAnimator {P(l.bodyAnimator)} viewMode {P(l.viewMode)}");
-                foreach (var v in Object.FindObjectsByType<ZombieRush.Player.CharacterViewMode>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var v in Object.FindObjectsByType<ZombieRush.Player.CharacterViewMode>(FindObjectsInactive.Include))
                     sbr.AppendLine($"view mode {P(v)} firstPersonOnly [{string.Join(", ", (v.firstPersonOnly ?? new Renderer[0]).Select(r => r == null ? "null" : $"{P(r)} mesh {((r as SkinnedMeshRenderer)?.sharedMesh != null ? (r as SkinnedMeshRenderer).sharedMesh.name : "NULL")}"))}]");
-                foreach (var g in Object.FindObjectsByType<ZombieRush.Player.BodyGunPose>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var g in Object.FindObjectsByType<ZombieRush.Player.BodyGunPose>(FindObjectsInactive.Include))
                     sbr.AppendLine($"body gun pose {P(g)} aimRig {P(g.aimRig)}");
-                foreach (var a in Object.FindObjectsByType<Animator>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var a in Object.FindObjectsByType<Animator>(FindObjectsInactive.Include))
                     if (a.isHuman) sbr.AppendLine($"humanoid animator {P(a)} ctrl {(a.runtimeAnimatorController != null ? a.runtimeAnimatorController.name : "null")} avatar {(a.avatar != null ? a.avatar.name : "null")}");
                 return sbr.ToString();
             }
             if (mode.StartsWith("eye ")) return GunSetupTools.SetEye(mode.Substring(4).Trim());
             if (mode.StartsWith("lift ")) return GunSetupTools.SetLift(mode.Substring(5).Trim());
             if (mode.StartsWith("gundump ")) return GunSetupTools.Dump(mode.Substring(8).Trim());
-            if (mode == "gunctl") return string.Join(System.Environment.NewLine, Object.FindObjectsByType<ZombieRush.Weapons.GunRig>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            if (mode == "gunctl") return string.Join(System.Environment.NewLine, Object.FindObjectsByType<ZombieRush.Weapons.GunRig>(FindObjectsInactive.Include)
                 .Select(r => { var an = r.GetComponent<Animator>(); return $"{r.name} under {r.transform.parent?.parent?.name}: ctrl {(an != null && an.runtimeAnimatorController != null ? an.runtimeAnimatorController.name : "NULL")}, prefab ctrl {(PrefabUtility.GetCorrespondingObjectFromSource(an) is Animator pa && pa.runtimeAnimatorController != null ? pa.runtimeAnimatorController.name : "NULL")}"; }));
             if (mode == "floatcheck") return FloatCheck();
             if (mode == "antennas") return AntennaCheck(false);
@@ -127,7 +129,7 @@ namespace ZombieRush.EditorTools
             if (mode == "props place") return CityPropsTools.Place();
             if (mode.StartsWith("mounds")) return RemoveNearMounds();
             var zone = Object.FindAnyObjectByType<ZoneManager>(FindObjectsInactive.Include);
-            var map = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var map = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == MapRoot);
             if (zone == null || map == null) return "FAILED: open MainLevel first (needs ZoneManager and a root object named Map).";
             Vector3 centre = zone.ArcCenter;
@@ -209,7 +211,7 @@ namespace ZombieRush.EditorTools
         static string Clear()
         {
             var zone = Object.FindAnyObjectByType<ZoneManager>(FindObjectsInactive.Include);
-            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == MapRoot);
             if (zone == null || mapT == null) return "FAILED: open MainLevel first.";
             Vector3 centre = zone.ArcCenter;
@@ -312,7 +314,7 @@ namespace ZombieRush.EditorTools
         /// cleaned copy, after checking the copy lines up with the original.
         internal static string SwapCleanBuildings(bool bake = true)
         {
-            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == MapRoot);
             if (mapT == null) return "FAILED: no Map in the open scene.";
             var sb = new StringBuilder();
@@ -390,7 +392,7 @@ namespace ZombieRush.EditorTools
             float r = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 5f;
             var p = new Vector3(x, 0f, z);
             var sb = new StringBuilder($"Within {r} m of ({x}, {z}):\n");
-            foreach (var rend in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            foreach (var rend in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
             {
                 var b = rend.bounds;
                 float dx = Mathf.Max(0f, Mathf.Max(b.min.x - x, x - b.max.x)), dz = Mathf.Max(0f, Mathf.Max(b.min.z - z, z - b.max.z));
@@ -398,7 +400,7 @@ namespace ZombieRush.EditorTools
                 string path = rend.name; for (var t = rend.transform.parent; t != null; t = t.parent) path = t.name + "/" + path;
                 sb.AppendLine($"  {path}  size {b.size.x:0.0}x{b.size.y:0.0}x{b.size.z:0.0} centre ({b.center.x:0.0}, {b.center.y:0.0}, {b.center.z:0.0})");
             }
-            foreach (var terrain in Object.FindObjectsByType<Terrain>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            foreach (var terrain in Object.FindObjectsByType<Terrain>(FindObjectsInactive.Exclude))
             {
                 var td = terrain.terrainData;
                 foreach (var inst in td.treeInstances)
@@ -423,7 +425,7 @@ namespace ZombieRush.EditorTools
         static string RemoveNearMounds()
         {
             var zone = Object.FindAnyObjectByType<ZoneManager>(FindObjectsInactive.Include);
-            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == MapRoot);
             if (zone == null || mapT == null) return "FAILED: open MainLevel first.";
             Vector3 centre = zone.ArcCenter;
@@ -473,12 +475,12 @@ namespace ZombieRush.EditorTools
         /// another renderer's top. "antennas fix" sets each floating mast down on it and saves the scene.
         static string AntennaCheck(bool fix)
         {
-            var masts = Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+            var masts = Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude)
                 .Where(t => t.name.StartsWith("antenna", System.StringComparison.OrdinalIgnoreCase)
                             || (t.parent != null && t.parent.name == "Towers"))
                 .Where(t => t.parent == null || !t.parent.name.StartsWith("antenna", System.StringComparison.OrdinalIgnoreCase))
                 .Distinct().ToList();
-            var others = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            var others = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
             var sb = new StringBuilder();
             int floating = 0, moved = 0;
             foreach (var m in masts)
@@ -835,7 +837,7 @@ namespace ZombieRush.EditorTools
                 AssetDatabase.CreateAsset(cfg, WaveBalancePath);
                 AssetDatabase.SaveAssets();
             }
-            var wm = Object.FindFirstObjectByType<ZombieRush.Waves.WaveManager>(FindObjectsInactive.Include);
+            var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(FindObjectsInactive.Include);
             if (wm == null) return "Wave balance: NO WaveManager in the open scene.";
             wm.balance = cfg;
             EditorUtility.SetDirty(wm);

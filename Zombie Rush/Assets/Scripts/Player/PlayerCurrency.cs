@@ -3,7 +3,7 @@ using ZombieRush.Core;
 
 namespace ZombieRush.Player
 {
-    /// Coins earned from (some) zombie kills, spent on zone expansions.
+    /// Scrap earned from zombie kills, spent on opening loot chests (ChestConfig sets the price).
     public class PlayerCurrency : MonoBehaviour
     {
         public static PlayerCurrency Instance { get; private set; }

@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53e83eaf9f52b2e49a44758f38459a83, type: 3}
+  m_Name: ZoneExpandConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.ZoneExpandConfig
+  wavesPerExpand: 5
+  expansionsToFull: 6
+  expandSpeed: 5
+  expandDelay: 1.5
+  warnMessage: ZONE EXPANDS AFTER THIS WAVE
+  expandMessage: "ZONE EXPANDING  \xB7  {0:0} M"

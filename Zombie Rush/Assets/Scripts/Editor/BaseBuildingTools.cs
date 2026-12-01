@@ -243,11 +243,11 @@ namespace ZombieRush.EditorTools
             Undo.RecordObject(zone, "Fit zones");
             zone.halfCircle = true;
             zone.backOffset = backOffset;
-            zone.startRadius = Mathf.Max(safeRadius + ArenaSpawn.BaseMargin + 12f, 35f);
+            zone.minRadius = Mathf.Max(safeRadius + ArenaSpawn.BaseMargin + 12f, 35f);
             var arc = zone.ArcCenter;
             float needed = MapInstaller.FarthestCorner(arc, city);
-            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.startRadius) / Mathf.Max(1f, zone.expandStep)), 1, 16);
-            zone.maxRadius = zone.startRadius + steps * zone.expandStep;
+            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.minRadius) / Mathf.Max(1f, zone.ExpandStep)), 1, 16);
+            zone.maxRadius = zone.minRadius + steps * zone.ExpandStep;
             zone.center = arc;
             zone.deployPlayerAtCenter = true;
             EditorUtility.SetDirty(zone);
@@ -260,7 +260,7 @@ namespace ZombieRush.EditorTools
                 fx.enabled = false;
                 fx.enabled = true;
                 fx.SetShape(zone.Forward, true);
-                fx.SetZone(arc, zone.startRadius, false);
+                fx.SetZone(arc, zone.minRadius, false);
                 EditorUtility.SetDirty(fx);
             }
 
@@ -281,7 +281,7 @@ namespace ZombieRush.EditorTools
             if (waves != null && waves.spawnPoints != null)
             {
                 foreach (var pad in waves.spawnPoints) if (pad != null) Undo.RecordObject(pad, "Fit zones");
-                waves.ArrangeSpawnPoints(arc, zone.startRadius * waves.edgeRadiusFactor, zone.Forward);
+                waves.ArrangeSpawnPoints(arc, zone.minRadius * waves.edgeRadiusFactor, zone.Forward);
             }
 
             // Zombies must route around the building.
@@ -297,11 +297,11 @@ namespace ZombieRush.EditorTools
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (SceneView.lastActiveSceneView != null)
-                SceneView.lastActiveSceneView.Frame(new Bounds(arc, Vector3.one * zone.startRadius * 2.2f), false);
+                SceneView.lastActiveSceneView.Frame(new Bounds(arc, Vector3.one * zone.minRadius * 2.2f), false);
 
             return seated + $"Building {width:0} x {depth:0} m. Safe base: half circle {safeRadius:0} m - covers the back of the building and {front:0} m in front of it.\n" +
-                   $"Fight zone: half circle opening into the city, starts {zone.startRadius:0} m, +{zone.expandStep:0} m per expansion, " +
-                   $"{steps} expansions to {zone.maxRadius:0} m. Glowing edge like the safe base; the back of the map stays open to view.\n" +
+                   $"Fight zone: half circle opening into the city, starts {zone.minRadius:0} m, grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, " +
+                   $"{steps} expansions up to {zone.maxRadius:0} m. Glowing edge like the safe base; the back of the map stays open to view.\n" +
                    (lamps > 0 ? $"{lamps} ceiling lamps added. " : "") + $"{gearCount} gear pickups inside, player starts inside.\n" + navNote;
         }
 
@@ -390,10 +390,10 @@ namespace ZombieRush.EditorTools
             Undo.RecordObject(zone, "Base at city centre");
             zone.halfCircle = false;
             zone.center = baseT.position;
-            zone.startRadius = Mathf.Max(safeRadius + ArenaSpawn.BaseMargin + 12f, 45f);
+            zone.minRadius = Mathf.Max(safeRadius + ArenaSpawn.BaseMargin + 12f, 45f);
             float needed = CityReach(map, baseT.position);
-            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.startRadius) / Mathf.Max(1f, zone.expandStep)), 1, 20);
-            zone.maxRadius = zone.startRadius + steps * zone.expandStep;
+            int steps = Mathf.Clamp(Mathf.CeilToInt((needed - zone.minRadius) / Mathf.Max(1f, zone.ExpandStep)), 1, 20);
+            zone.maxRadius = zone.minRadius + steps * zone.ExpandStep;
             zone.deployPlayerAtCenter = true;
             EditorUtility.SetDirty(zone);
 
@@ -404,7 +404,7 @@ namespace ZombieRush.EditorTools
                 fx.enabled = false;
                 fx.enabled = true;
                 fx.SetShape(Vector3.zero, true);
-                fx.SetZone(baseT.position, zone.startRadius, false);
+                fx.SetZone(baseT.position, zone.minRadius, false);
                 EditorUtility.SetDirty(fx);
             }
 
@@ -425,7 +425,7 @@ namespace ZombieRush.EditorTools
             if (waves != null && waves.spawnPoints != null)
             {
                 foreach (var pad in waves.spawnPoints) if (pad != null) Undo.RecordObject(pad, "Base at city centre");
-                waves.ArrangeSpawnPoints(baseT.position, zone.startRadius * waves.edgeRadiusFactor, Vector3.zero);
+                waves.ArrangeSpawnPoints(baseT.position, zone.minRadius * waves.edgeRadiusFactor, Vector3.zero);
             }
 
             var nav = ZoneTools.BakeNavMesh(map, baseT.position, zone.maxRadius + 15f, out string navNote);
@@ -444,8 +444,8 @@ namespace ZombieRush.EditorTools
 
             string msg = $"Base: '{building.name}' at the city centre ({centre.x:0}, {centre.z:0}), {size.x:0} x {size.z:0} m" +
                          $"{(hidden > 0 ? $", {hidden} props inside it hidden" : "")}{(oldCopy != null ? ", old edge base removed" : "")}.\n" +
-                         $"Safe base: circle {safeRadius:0} m. Fight zone: full circle, starts {zone.startRadius:0} m, +{zone.expandStep:0} m per expansion " +
-                         $"({zone.ExpandCost} coins), {steps} expansions to {zone.maxRadius:0} m (city reach {needed:0} m).\n" +
+                         $"Safe base: circle {safeRadius:0} m. Fight zone: full circle, starts {zone.minRadius:0} m, grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, " +
+                         $"{steps} expansions up to {zone.maxRadius:0} m (city reach {needed:0} m).\n" +
                          (lamps > 0 ? $"{lamps} lamps added. " : "") + $"{gearCount} gear pickups inside, player starts inside.\n" + navNote;
             Debug.Log("Zombie Rush: " + msg);
             return msg;

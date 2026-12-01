@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Weapon_Pistol
   m_EditorClassIdentifier: 
   weaponName: Pistol
-  icon: {fileID: 21300000, guid: e6c453c3e0f85a04382f23e8014c15bc, type: 3}
+  icon: {fileID: 21300000, guid: 9a0bc0bd228af6f4e807184632fc89a5, type: 3}
   damage: 25
   fireRate: 6
   range: 100
@@ -41,7 +41,7 @@ MonoBehaviour:
   scopeEyeHeight: 0.075
   scopeEyeBack: 0.02
   ironSights: 1
-  sightHeight: 0.021
+  sightHeight: 0.008
   sightForward: 0
   recoilUp: 1.8
   recoilSide: 0.5

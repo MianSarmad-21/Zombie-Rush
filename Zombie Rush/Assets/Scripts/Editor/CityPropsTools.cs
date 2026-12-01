@@ -20,7 +20,7 @@ namespace ZombieRush.EditorTools
     static class CityPropsTools
     {
         const string ModelDir = "Assets/Models/2026-11-09_CityProps";
-        static readonly string[] ModelDirs = { ModelDir, "Assets/Models/2026-11-09_SurvivalProps", "Assets/Models/2026-11-09_OvergrowthProps" };
+        static readonly string[] ModelDirs = { ModelDir, "Assets/Models/2026-11-09_SurvivalProps", "Assets/Models/2026-11-09_OvergrowthProps", "Assets/Models/2026-11-24_StreetProps" };
         const string TexDir = ModelDir + "/Textures";
         const string MatDir = ModelDir + "/Materials";
         const string PrefabDir = "Assets/Prefabs/CityProps";
@@ -89,6 +89,18 @@ namespace ZombieRush.EditorTools
             { "ZR_LeafC", new MatSpec(new Color(0.36f, 0.44f, 0.15f), 0f, 0.2f, "ZR_LeafNoise", default, false, true) },
             { "ZR_LeafCore", new MatSpec(new Color(0.06f, 0.11f, 0.04f), 0f, 0.05f, "ZR_LeafNoise") },
             { "ZR_DryGrassDark", new MatSpec(Color.white, 0f, 0.05f, "ZR_StalkStraw", default, false, true) },
+            // street and outpost set (Blender/build_street_props.py)
+            { "ZR_HydrantRed", new MatSpec(new Color(0.55f, 0.12f, 0.07f), 0.3f, 0.3f) },
+            { "ZR_SignRed", new MatSpec(new Color(0.62f, 0.08f, 0.06f), 0.2f, 0.4f) },
+            { "ZR_SignWhite", new MatSpec(new Color(0.82f, 0.82f, 0.78f), 0.1f, 0.35f) },
+            { "ZR_ContainerRed", new MatSpec(new Color(0.44f, 0.14f, 0.09f), 0.4f, 0.25f) },
+            { "ZR_ContainerBlue", new MatSpec(new Color(0.13f, 0.22f, 0.34f), 0.4f, 0.25f) },
+            { "ZR_TrashBag", new MatSpec(new Color(0.05f, 0.05f, 0.06f), 0f, 0.6f, null) },
+            { "ZR_Poster", new MatSpec(Color.white, 0f, 0.15f, "ZR_Poster") },
+            { "ZR_ChainLink", new MatSpec(new Color(0.55f, 0.56f, 0.57f), 0.7f, 0.4f, "ZR_ChainLink", default, true) },
+            { "ZR_CamoNet", new MatSpec(new Color(0.9f, 0.95f, 0.85f), 0f, 0.05f, "ZR_CamoNet", default, true) },
+            { "ZR_Plywood", new MatSpec(new Color(0.58f, 0.44f, 0.28f), 0f, 0.1f, "ZR_WoodGrain") },
+            { "ZR_SprayRed", new MatSpec(new Color(0.65f, 0.05f, 0.03f), 0f, 0.3f, null) },
         };
 
         internal static Material EnsureMaterial(string name)
@@ -257,8 +269,10 @@ namespace ZombieRush.EditorTools
             return b;
         }
 
-        static readonly string[] Climbable = { "ScaffoldTower", "SniperNest", "PlankBridge", "PlankRamp", "SearchlightTower" };
-        static readonly string[] WalkThrough = { "GrassTuft", "GrassClump", "Ivy", "Bush", "Campfire", "DryWeeds", "DeadShrub", "WildGrass" };
+        // exact shape: walked on (towers, nests, bridges) or open frames you pass under and between (billboard, shelter, poles)
+        static readonly string[] Climbable = { "ScaffoldTower", "SniperNest", "PlankBridge", "PlankRamp", "SearchlightTower",
+                                               "Billboard", "BusShelter", "PowerPole", "StreetSign", "StopSign", "HavenSign", "BoomBarrier" };
+        static readonly string[] WalkThrough = { "GrassTuft", "GrassClump", "Ivy", "Bush", "Campfire", "DryWeeds", "DeadShrub", "WildGrass", "CamoNet" };
         /// Small plants vanish when they get this small on screen (share of screen height): saves phones a lot.
         static readonly (string name, float cull)[] CullSmall = { ("WildGrass", 0.025f), ("DryWeeds", 0.025f), ("LeafyBush", 0.02f), ("DeadShrub", 0.02f), ("IvyCard", 0.015f) };
         /// Cheap flat foliage: no shadows (they cost a lot for very little on cards).
@@ -546,7 +560,7 @@ namespace ZombieRush.EditorTools
             var cfg = Config();
             var zone = Object.FindAnyObjectByType<ZoneManager>(FindObjectsInactive.Include);
             var safe = Object.FindAnyObjectByType<SafeBase>(FindObjectsInactive.Include);
-            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var mapT = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .FirstOrDefault(t => t.parent == null && t.name == "Map");
             if (zone == null || safe == null || mapT == null) return "FAILED: open MainLevel first (needs ZoneManager, SafeBase and Map).";
             if (Prefab("ZR_Car_Sedan_Blue") == null) return "FAILED: build the prefabs first (props build).";

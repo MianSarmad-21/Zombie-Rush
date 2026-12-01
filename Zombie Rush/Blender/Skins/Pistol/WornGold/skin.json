@@ -1,0 +1,20 @@
+{
+ "name": "Worn Gold",
+ "rarity": "Legendary",
+ "coins": 10000,
+ "gems": 450,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "pistol",
+ "skin": "WornGold",
+ "parts": [
+  {
+   "name": "Frame",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunFrame.mat"
+  },
+  {
+   "name": "Slide",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunSlide.mat"
+  }
+ ]
+}

@@ -92,7 +92,7 @@ namespace ZombieRush.Zombie
             Vector3 up = transform.up;
             float reach = maxBodyShift * height + plantRange * height;
             Vector3 origin = foot + up * reach;
-            int n = Physics.RaycastNonAlloc(origin, -up, hits, reach * 2f + 0.5f, groundMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(origin, -up, hits, reach * 2f + 0.5f, groundMask & ZombieRush.Core.GameLayers.WorldMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             Transform self = health != null ? health.transform : transform.root;
             for (int i = 0; i < n; i++)

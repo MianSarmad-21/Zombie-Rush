@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d8c3cef899a9924c91880fc84bf41cd, type: 3}
+  m_Name: Skin_Shotgun_WornGold
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
+  id: shotgun.worngold
+  displayName: Worn Gold
+  weaponKey: shotgun
+  icon: {fileID: 21300000, guid: dd2752fc2219a5e46aa470d364344515, type: 3}
+  rarity: 3
+  coinPrice: 10000
+  gemPrice: 450
+  productId: 
+  unlockLevel: 0
+  swaps:
+  - from: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
+    to: {fileID: 2100000, guid: 177f0f1071a55824782fa0579d58de4c, type: 2}
+  - from: {fileID: 2100000, guid: f2d4891900645fc458d586195ce3c8b8, type: 2}
+    to: {fileID: 2100000, guid: c874619f3fa99cc4e8a9fd08d651e020, type: 2}
+  fx:
+    enabled: 0
+    glow: 0
+    glowMin: 0.5
+    glowMax: 1.4
+    glowSpeed: 1.5
+    particles: 0
+    particleColor: {r: 1, g: 1, b: 1, a: 1}
+    particleRate: 10
+    particleSize: 0.008
+    particleLife: 0.9
+    particleSpeed: 0.12
+    muzzleColor: {r: 0, g: 0, b: 0, a: 0}
+    muzzleCount: 10
+    muzzleSize: 0.04
+    tracerColor: {r: 0, g: 0, b: 0, a: 0}
+    kill: 0
+    killColor: {r: 1, g: 1, b: 1, a: 1}
+    killTint: {r: 0.12, g: 0.1, b: 0.09, a: 1}
+    killTime: 1.4
+    killLight: 3

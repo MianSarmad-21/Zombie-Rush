@@ -15,9 +15,9 @@ MonoBehaviour:
   seed: 2611
   edgeMargin: 10
   walkGap: 2.2
-  cars: 34
-  policeCars: 4
-  buses: 3
+  cars: 0
+  policeCars: 0
+  buses: 0
   parkedShare: 0.6
   vehicleSpacing: 9
   vehicleMinFromBase: 40
@@ -26,11 +26,11 @@ MonoBehaviour:
   barrierRuns: 8
   barrierRingOffset: 11
   burningBarrelsAtBase: 4
-  streetLamps: 34
+  streetLamps: 0
   lampsWorkingShare: 0.35
   workingLampsFlickerShare: 0.3
   lampSpacing: 22
-  trafficLights: 8
+  trafficLights: 0
   wallDistance: {x: 2, y: 5}
   dumpsters: 14
   barrelClusters: 16
@@ -42,3 +42,13 @@ MonoBehaviour:
   fireColor: {r: 1, g: 0.5, b: 0.15, a: 1}
   fireIntensity: 2.2
   fireRange: 9
+  bonfireScale: 1.7
+  searchlightColor: {r: 0.9, g: 0.95, b: 1, a: 1}
+  searchlightIntensity: 9
+  searchlightRange: 55
+  searchlightAngle: 26
+  searchlightTilt: 14
+  floodlightColor: {r: 1, g: 0.92, b: 0.78, a: 1}
+  floodlightIntensity: 4
+  floodlightRange: 24
+  floodlightAngle: 105

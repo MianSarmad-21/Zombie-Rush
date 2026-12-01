@@ -23,6 +23,12 @@ namespace ZombieRush.Data
         public float attackCooldown = 1.1f;
         [Tooltip("Seconds from the start of the swing until the damage lands (0 = at once). The player can still step out of reach meanwhile.")]
         public float attackHitDelay = 0f;
+        [Tooltip("When every attack slot on its target is taken, the chance each retry that it claws at the air instead of standing still (no damage).")]
+        [Range(0f, 1f)] public float feintChance = 0.35f;
+        [Tooltip("After a feint it waits this many attack cooldowns before trying again (random in this range).")]
+        public Vector2 feintCooldownScale = new Vector2(0.9f, 1.4f);
+        [Tooltip("Seconds before it tries for an attack slot again when it did not feint (random in this range).")]
+        public Vector2 slotRetryDelay = new Vector2(0.25f, 0.5f);
         [Tooltip("A giant's swing goes over a crouched player's head: crouching when the hit lands dodges it.")]
         public bool highSwing = false;
 

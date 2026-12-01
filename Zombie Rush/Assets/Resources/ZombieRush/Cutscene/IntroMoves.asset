@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b7eebf01583db74196d8d9a5952fbf4, type: 3}
   m_Name: IntroMoves
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.IntroMoveClips
-  sit: {fileID: -9053841249232068234, guid: ace1fe95796794e48869d4e09103e37e, type: 3}
-  seatHeight: 0.33979604
-  seatEdge: 0.21040002
+  sit: {fileID: -9132196489174856116, guid: a054d36432c61eb498e22cfc4b9fa672, type: 3}
+  seatHeight: 0
+  seatEdge: 0

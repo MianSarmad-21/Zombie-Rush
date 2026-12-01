@@ -175,7 +175,7 @@ namespace ZombieRush.UI
         /// True when something solid (not a zombie, not the player) sits between the camera and the head.
         static bool Blocked(Vector3 from, Vector3 to, ZombieHealth zombie)
         {
-            if (!Physics.Linecast(from, to, out var hit, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (!Physics.Linecast(from, to, out var hit, GameLayers.WorldMask, QueryTriggerInteraction.Ignore)) return false;
             if (hit.collider.CompareTag(GameTags.Player) || ZombieRush.World.ShootThrough.Is(hit.collider)) return false;
             return hit.collider.GetComponentInParent<ZombieHealth>() == null;
         }

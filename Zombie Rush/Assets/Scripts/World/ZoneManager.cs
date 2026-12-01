@@ -1,12 +1,14 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using ZombieRush.Core;
+using ZombieRush.Data;
 using ZombieRush.Player;
 
 namespace ZombieRush.World
 {
-    /// The playable area starts small and grows as the player expands it by
-    /// spending coins. The boundary is a hard wall - you physically cannot walk
-    /// past it until it's expanded.
+    /// The playable area. It starts small and opens up on its own as the match goes on: one step after
+    /// every few cleared waves (ZoneExpandConfig), up to maxRadius. Nobody pays for it. The boundary is a
+    /// hard wall: nobody can walk past it.
     /// Half circle mode: the base backs onto a straight edge just behind it and the zone
     /// opens toward the PlayerBase marker's forward (blue arrow) - rotate the marker to aim it.
     public class ZoneManager : MonoBehaviour
@@ -15,51 +17,22 @@ namespace ZombieRush.World
 
         [Header("Zone")]
         public Vector3 center = new Vector3(500f, 0f, 500f);
-        [Tooltip("Optional: the player's base. Drag it anywhere on the map - the safe zone starts there and grows outward from it.")]
+        [Tooltip("Optional: the player's base. Drag it anywhere on the map - the zone is centred there.")]
         public Transform playerBase;
-        public float startRadius = 30f;
+        [Tooltip("The zone's size at the start of a match (keep it well clear of the safe base).")]
+        [FormerlySerializedAs("startRadius")] public float minRadius = 30f;
+        [Tooltip("The zone's full size, reached after the last expansion.")]
         public float maxRadius = 90f;
-        public float expandStep = 15f;
+
+        [Header("Expanding")]
+        [Tooltip("When and how fast the zone opens up. Empty = the config's defaults.")]
+        [FormerlySerializedAs("shrink")] public ZoneExpandConfig expand;
 
         [Header("Half circle")]
         [Tooltip("Zone is a half circle opening toward the PlayerBase's forward, with its straight edge behind the base.")]
         public bool halfCircle;
         [Tooltip("Metres from the PlayerBase back to the straight edge.")]
         public float backOffset = 10f;
-
-        [Header("Cost (a shared fund)")]
-        [Tooltip("Each expansion costs about the coins the whole team earns over this many waves.")]
-        public int wavesPerExpansion = 5;
-        [Tooltip("Share of those coins it costs (0.9 = a team that collects most of its coins can expand right after the 5th wave).")]
-        [Range(0.3f, 1.5f)] public float costShare = 0.9f;
-        [Tooltip("Average coins a zombie kill gives (ZombieHealth min/max coins, 5-15).")]
-        public float coinsPerKill = 10f;
-
-        /// Coins paid into the next expansion so far (every player pays in with P; the zone grows when it is full).
-        public int Fund { get; private set; }
-        /// Expansions bought so far.
-        public int Expansions => Mathf.Max(0, Mathf.RoundToInt((CurrentRadius - startRadius) / Mathf.Max(0.01f, expandStep)));
-
-        /// Price of the next expansion: the coins the squad's zombies are worth over the next `wavesPerExpansion`
-        /// waves (expansion k pays for waves 5k+1..5k+5), times costShare. More players = more zombies = a bigger
-        /// price, so a squad of four pays it together in the same ~5 waves a solo player does alone.
-        public int ExpandCost
-        {
-            get
-            {
-                var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>();
-                int baseN = wm != null ? wm.baseZombiesPerWave : 5, extra = wm != null ? wm.extraZombiesPerWave : 2;
-                int players = Mathf.Max(1, PlayerHealth.All.Count);
-                float mult = Difficulty.ZombieCountMultiplier(players);
-                int first = Expansions * wavesPerExpansion + 1;
-                float zombies = 0f;
-                for (int w = first; w < first + wavesPerExpansion; w++) zombies += Mathf.Ceil((baseN + (w - 1) * extra) * mult);
-                return Mathf.Max(10, Mathf.RoundToInt(zombies * coinsPerKill * costShare / 10f) * 10);
-            }
-        }
-
-        /// Coins still needed for the next expansion.
-        public int Remaining => Mathf.Max(0, ExpandCost - Fund);
 
         [Header("Visual")]
         public Transform boundaryVisual; // ZoneBoundaryFX wall, or a plain cylinder scaled to match the current radius
@@ -68,8 +41,17 @@ namespace ZombieRush.World
         [Tooltip("Place the player on clear ground at the base (or zone centre) when the level starts.")]
         public bool deployPlayerAtCenter = true;
 
+        public ZoneExpandConfig Config => expand != null ? expand : ZoneExpandConfig.Defaults;
+        /// Metres gained per expansion.
+        public float ExpandStep => Mathf.Max(0.5f, (maxRadius - minRadius) / Mathf.Max(1, Config.expansionsToFull));
+
+        /// The wall's radius this frame (it moves toward TargetRadius while expanding).
         public float CurrentRadius { get; private set; }
-        public bool CanExpand => CurrentRadius < maxRadius;
+        /// Where the wall is heading: the zone's size once the current expansion is done.
+        public float TargetRadius { get; private set; }
+        public bool CanExpand => TargetRadius < maxRadius - 0.01f;
+        /// The wave after which the zone expands next (0 = it is already full size).
+        public int NextExpandWave => CanExpand ? (lastCleared / Mathf.Max(1, Config.wavesPerExpand) + 1) * Mathf.Max(1, Config.wavesPerExpand) : 0;
 
         /// Flat direction the half circle opens toward (zero for a full circle).
         public Vector3 Forward
@@ -91,18 +73,36 @@ namespace ZombieRush.World
 
         CharacterController playerController;
         Transform player;
+        int lastCleared;          // the last wave cleared (every machine hears the wave events)
+        float expandAt = -1f;     // host / solo: when the pending expansion starts (Time.time), -1 = none
+
+        /// Solo or the host decides when the zone expands; a joined player follows the host's radius.
+        static bool HasAuthority => !ZombieRush.Net.NetSession.IsRunning || ZombieRush.Net.NetSession.IsServer;
 
         void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            CurrentRadius = startRadius;
+            maxRadius = Mathf.Max(maxRadius, minRadius);
+            CurrentRadius = TargetRadius = minRadius;
             if (playerBase != null) center = ArcCenter;
         }
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        void OnEnable()
+        {
+            GameEvents.OnWaveAnnounced += HandleWaveAnnounced;
+            GameEvents.OnWaveCompleted += HandleWaveCompleted;
+        }
+
+        void OnDisable()
+        {
+            GameEvents.OnWaveAnnounced -= HandleWaveAnnounced;
+            GameEvents.OnWaveCompleted -= HandleWaveCompleted;
         }
 
         void Start()
@@ -131,7 +131,7 @@ namespace ZombieRush.World
                 return;
             }
             var at = playerBase != null ? playerBase.position : center;
-            if (!ArenaGround.TryFindClearSpot(at, at.y, startRadius * 0.8f, out var spot))
+            if (!ArenaGround.TryFindClearSpot(at, at.y, minRadius * 0.8f, out var spot))
             {
                 Debug.LogWarning("ZoneManager: no clear ground near the zone centre; leaving the player where it is.", this);
                 return;
@@ -141,10 +141,33 @@ namespace ZombieRush.World
             if (playerController != null) playerController.enabled = true;
         }
 
+        void HandleWaveAnnounced(int wave)
+        {
+            lastCleared = Mathf.Max(lastCleared, wave - 1);   // a late joiner catches up here
+            if (CanExpand && wave == NextExpandWave) UI.PickupToast.Show(Config.warnMessage, UI.UITheme.Gold);
+            RaiseChanged();
+        }
+
+        void HandleWaveCompleted(int wave, float breather)
+        {
+            lastCleared = Mathf.Max(lastCleared, wave);
+            if (HasAuthority && CanExpand && wave % Mathf.Max(1, Config.wavesPerExpand) == 0)
+                expandAt = Time.time + Config.expandDelay;
+            RaiseChanged();
+        }
+
         void Update()
         {
-            if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
-            if (GameInput.ConsumeExpandZone()) ExpandZone();
+            if (expandAt >= 0f && Time.time >= expandAt)
+            {
+                expandAt = -1f;
+                Expand();
+            }
+            if (!Mathf.Approximately(CurrentRadius, TargetRadius))
+            {
+                CurrentRadius = Mathf.MoveTowards(CurrentRadius, TargetRadius, Config.expandSpeed * Time.deltaTime);
+                ApplyVisual();
+            }
         }
 
         // LateUpdate so this clamps after PlayerController has already moved the
@@ -152,91 +175,64 @@ namespace ZombieRush.World
         void LateUpdate()
         {
             if (player == null) return;
+            // the match intro carries the player in the helicopter from outside the zone: no wall until it ends
+            if (ZombieRush.Effects.IntroCutscene.Playing) return;
 
             var shape = Shape;
             if (shape.Contains(player.position)) return;
 
             Vector3 clamped = shape.ClampInside(player.position);
 
+            // put the controller back as it was (something else may have it off on purpose)
+            bool controllerWasOn = playerController != null && playerController.enabled;
             if (playerController != null) playerController.enabled = false;
             player.position = clamped;
-            if (playerController != null) playerController.enabled = true;
+            if (playerController != null) playerController.enabled = controllerWasOn;
         }
 
-        /// P: this player pays all their coins (up to what is still needed) into the zone fund.
-        public void ExpandZone()
+        /// Host / solo: the zone opens up one step (the wall then moves there over a few seconds).
+        public void Expand()
         {
             if (!CanExpand) return;
-            var wallet = PlayerCurrency.Instance;
-            int give = wallet != null ? Mathf.Min(wallet.Coins, Remaining) : 0;
-            if (give <= 0 || !wallet.TrySpendCoins(give))
+            MoveTo(Mathf.Min(maxRadius, TargetRadius + ExpandStep));
+        }
+
+        /// A joined player's machine: the zone size the host has. `snap` jumps straight there (joining mid-match).
+        public void SetNetRadius(float radius, bool snap = false)
+        {
+            radius = Mathf.Clamp(radius, minRadius, maxRadius);
+            if (snap)
             {
-                GameEvents.RaiseZoneExpandFailed();
+                CurrentRadius = TargetRadius = radius;
+                ApplyVisual();
+                RaiseChanged();
                 return;
             }
-            int left = Remaining - give;
-            if (left > 0) UI.PickupToast.Show($"+{give} TO THE ZONE  ·  {left} LEFT", new Color(1f, 0.82f, 0.35f));
-
-            // a joined player: the host holds the fund and grows the zone for everyone
-            if (ZombieRush.Net.NetSession.IsRunning && !ZombieRush.Net.NetSession.IsServer)
-            {
-                if (ZombieRush.Net.MatchNet.Instance != null) ZombieRush.Net.MatchNet.Instance.RequestContribute(give);
-                return;
-            }
-            Contribute(give);
+            if (!Mathf.Approximately(radius, TargetRadius)) MoveTo(radius);
         }
 
-        /// Host / solo: coins paid into the fund; the zone grows each time the fund covers the price.
-        public void Contribute(int coins)
+        void MoveTo(float radius)
         {
-            Fund += Mathf.Max(0, coins);
-            while (CanExpand && Fund >= ExpandCost)
+            bool growing = radius > TargetRadius + 0.01f;
+            TargetRadius = radius;
+            if (growing)
             {
-                Fund -= ExpandCost;
-                ExpandPaid();
+                UI.PickupToast.Show(string.Format(Config.expandMessage, radius), UI.UITheme.Gold);
+                GameEvents.RaiseZoneExpanding(radius);
+                if (boundaryVisual != null && boundaryVisual.TryGetComponent<ZoneBoundaryFX>(out var fx)) fx.Flash();
             }
             RaiseChanged();
         }
 
-        /// Grows the zone one step (already paid for).
-        public void ExpandPaid()
-        {
-            if (!CanExpand) return;
-            CurrentRadius = Mathf.Min(maxRadius, CurrentRadius + expandStep);
-            ApplyVisual(animate: true);
-            RaiseChanged();
-        }
+        void RaiseChanged() => GameEvents.RaiseZoneChanged(TargetRadius, maxRadius, NextExpandWave);
 
-        /// A joined player's machine: the host's fund.
-        public void SetNetFund(int fund)
-        {
-            if (fund == Fund) return;
-            Fund = fund;
-            RaiseChanged();
-        }
-
-        void OnEnable() => GameEvents.OnWaveAnnounced += HandleWave;
-        void OnDisable() => GameEvents.OnWaveAnnounced -= HandleWave;
-        void HandleWave(int wave) => RaiseChanged();   // squad size may have changed the price
-
-        /// A joined player's machine: the zone size the host has.
-        public void SetNetRadius(float radius)
-        {
-            if (Mathf.Approximately(radius, CurrentRadius)) return;
-            CurrentRadius = Mathf.Clamp(radius, startRadius, maxRadius);
-            ApplyVisual(animate: true);
-            RaiseChanged();
-        }
-
-        void RaiseChanged() => GameEvents.RaiseZoneChanged(CurrentRadius, maxRadius, Remaining);   // the HUD shows what is still needed
-
-        void ApplyVisual(bool animate = false)
+        void ApplyVisual()
         {
             if (boundaryVisual == null) return;
             if (boundaryVisual.TryGetComponent<ZoneBoundaryFX>(out var fx))
             {
                 fx.SetShape(Forward, straightEdge: true);
-                fx.SetZone(center, CurrentRadius, animate);
+                fx.SetZone(center, CurrentRadius, animate: false);
                 return;
             }
             boundaryVisual.position = new Vector3(center.x, boundaryVisual.position.y, center.z);

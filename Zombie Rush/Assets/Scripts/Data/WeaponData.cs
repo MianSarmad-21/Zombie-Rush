@@ -73,6 +73,11 @@ namespace ZombieRush.Data
         public float sightHeight = 0.02f;
         [Tooltip("Iron sights: the gun this far ahead of the eye, metres (arms' length; the scope's eye-back is not used).")]
         public float sightForward = 0.0f;
+        [Tooltip("Iron sights: the muzzle tipped up by this much, degrees, so the eye looks over a tall receiver to a low " +
+                 "front sight (a shotgun's bead); 0 keeps the gun parallel to the view.")]
+        public float sightPitch = 0.0f;
+        [Tooltip("The gun carries a red dot sight: aiming shows the HUD's red dot at the screen centre (set by the gun install).")]
+        public bool redDotReticle = false;
 
         /// Aiming brings the gun to the eye (a scope, or iron sights).
         public bool AimsAtEye => hasScope || ironSights;

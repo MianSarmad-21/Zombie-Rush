@@ -16,8 +16,18 @@ namespace ZombieRush.Weapons
         public virtual GunStyle Style => GunStyle.Rifle;
 
         /// 0..1 through the current reload, 0 when not reloading.
-        public float ReloadProgress => reloading && data != null && data.reloadTime > 0f
-            ? Mathf.Clamp01(1f - (reloadEndTime - Time.time) / data.reloadTime) : 0f;
+        public float ReloadProgress => reloading && data != null && ReloadTime > 0f
+            ? Mathf.Clamp01(1f - (reloadEndTime - Time.time) / ReloadTime) : 0f;
+
+        WeaponUpgrades upgrades;   // this player's workbench upgrades (none on a bare test rig)
+
+        /// Rounds per magazine, with the workbench upgrade.
+        public int MagazineSize => data == null ? 0 : upgrades != null ? upgrades.MagazineSize(data) : data.magazineSize;
+        /// Reload time in seconds, with the workbench upgrade.
+        public float ReloadTime => data == null ? 0f : upgrades != null ? upgrades.ReloadTime(data) : data.reloadTime;
+        /// Damage of one shot (one pellet): the gun's damage, grown by the wave and the workbench upgrade.
+        protected float ShotDamage => data == null ? 0f
+            : data.damage * WaveScaling.PlayerDamage * (upgrades != null ? upgrades.DamageScale(data) : 1f);
 
         public WeaponData data;
         public LayerMask hitMask = ~0;
@@ -66,7 +76,8 @@ namespace ZombieRush.Weapons
             inventory = inv;
             viewSwitcher = inv != null ? inv.GetComponent<PlayerViewSwitcher>() : null;
             mover = inv != null ? inv.GetComponent<CharacterController>() : null;
-            magazine = data != null ? data.magazineSize : 0;
+            upgrades = inv != null ? inv.GetComponent<WeaponUpgrades>() : null;
+            magazine = MagazineSize;
         }
 
         /// Returns true if the weapon actually fired (had ammo/wasn't on cooldown).
@@ -122,7 +133,7 @@ namespace ZombieRush.Weapons
                 var t = playerCamera.transform;
                 from = t.position + t.forward * 0.7f + t.right * 0.09f - t.up * 0.08f;
             }
-            ZombieRush.Effects.TracerEffect.Fire(from, end);
+            ZombieRush.Effects.TracerEffect.Fire(from, end, ZombieRush.Cosmetics.GunSkinFx.TracerColor(data));   // a skin may colour it
         }
 
         /// Sparks, dust and a bullet hole where a shot hit the world (a shotgun blast shows only a few).
@@ -148,17 +159,17 @@ namespace ZombieRush.Weapons
         {
             if (on == reloading || data == null) return;
             reloading = on;
-            if (on) { reloadEndTime = Time.time + data.reloadTime; ReloadStarted?.Invoke(); }
+            if (on) { reloadEndTime = Time.time + ReloadTime; ReloadStarted?.Invoke(); }
         }
 
         public void TryReload()
         {
             if (reloading || data == null || data.unlimitedUses) return;
-            if (magazine >= data.magazineSize) return;
+            if (magazine >= MagazineSize) return;
             if (inventory != null && inventory.GetReserveAmmo(data) <= 0) return; // nothing to load
 
             reloading = true;
-            reloadEndTime = Time.time + data.reloadTime;
+            reloadEndTime = Time.time + ReloadTime;
             var lib = SoundManager.Library;
             SoundManager.Play(data.reloadSound != null ? data.reloadSound : lib != null ? lib.reload : null, 0.8f, 0f);
             ReloadStarted?.Invoke();
@@ -171,7 +182,7 @@ namespace ZombieRush.Weapons
             if (data != null) bloom = Mathf.MoveTowards(bloom, 0f, data.spreadRecovery * Time.deltaTime);
             if (!reloading || Time.time < reloadEndTime) return;
 
-            int needed = data.magazineSize - magazine;
+            int needed = MagazineSize - magazine;
             magazine += inventory != null ? inventory.TakeReserveAmmo(data, needed) : needed;
             reloading = false;
         }
@@ -209,7 +220,7 @@ namespace ZombieRush.Weapons
                 Vector3 at = origin + direction * headDistance;
                 Tracer(origin, direction, at);
                 if (inVolley) AddToVolley(headZombie, headDamage, at, direction, true);
-                else headZombie.TakeHit(headDamage, true, at, direction, true);
+                else { ZombieRush.Cosmetics.GunSkinFx.MarkHit(headZombie, data); headZombie.TakeHit(headDamage, true, at, direction, true); }
                 return;
             }
             Tracer(origin, direction, origin + direction * solidDistance);
@@ -221,7 +232,7 @@ namespace ZombieRush.Weapons
                 bool head = zombie.IsHeadshot(origin, direction);
                 if (head) damage *= Mathf.Max(1f, data.headshotMultiplier);
                 if (inVolley) AddToVolley(zombie, damage, hit.point, direction, head);
-                else zombie.TakeHit(damage, true, hit.point, direction, head);
+                else { ZombieRush.Cosmetics.GunSkinFx.MarkHit(zombie, data); zombie.TakeHit(damage, true, hit.point, direction, head); }
                 return;
             }
             var target = hit.collider.GetComponentInParent<IDamageable>();
@@ -253,7 +264,7 @@ namespace ZombieRush.Weapons
             foreach (var kv in volley) volleyApply.Add((kv.Key, kv.Value));
             volley.Clear();
             foreach (var (zombie, v) in volleyApply)
-                if (zombie != null) zombie.TakeHit(v.damage, true, v.point, v.direction, v.head);
+                if (zombie != null) { ZombieRush.Cosmetics.GunSkinFx.MarkHit(zombie, data); zombie.TakeHit(v.damage, true, v.point, v.direction, v.head); }
             volleyApply.Clear();
         }
     }

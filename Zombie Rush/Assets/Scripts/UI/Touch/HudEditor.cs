@@ -8,35 +8,54 @@ namespace ZombieRush.UI
     /// Phone HUD editor (Pause > CUSTOMIZE HUD, touch controls only): drag any on-screen button or the move
     /// stick to a new spot; tap one to select it and use - / + to make it smaller or bigger (limited to
     /// TouchControlsUI.MinSize..MaxSize of its normal size). With nothing selected, - / + change every
-    /// button at once. RESET puts everything back; DONE saves. Built from code on its own canvas, above the HUD.
+    /// button at once. RESET puts everything back; DONE saves.
+    /// Hand-built: HudEditorCanvas in the scene (kept off), a full-screen catcher with this script, a toolbar
+    /// with the buttons, and a Frame template inside Frames, cloned once per control to outline it.
     public class HudEditor : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         static HudEditor instance;
         public static bool IsOpen => instance != null;
 
-        const float Step = 0.1f;
-        static readonly Color Accent = new Color(0.55f, 1f, 0.35f), Faint = new Color(1f, 1f, 1f, 0.35f);
+        [Tooltip("The editor's canvas object: switched on while editing.")]
+        public GameObject root;
+        public Button minusButton, plusButton, resetButton, doneButton;
+        [Tooltip("Shows what - / + will change.")]
+        public Text sizeLabel;
+        [Tooltip("Holds the outline frames, one per control.")]
+        public RectTransform frames;
+        [Tooltip("One outline, kept off inside Frames and cloned per control.")]
+        public Image frameTemplate;
+        [Tooltip("How much one press of - / + changes a button's size.")]
+        public float step = 0.1f;
+        [Tooltip("Size label with nothing selected.")]
+        public string allButtonsText = "ALL BUTTONS";
+        [Tooltip("Size label for a selected control: {0} its name, {1} its size in percent.")]
+        public string sizeFormat = "{0}  {1}%";
+        [Tooltip("Name shown for the move stick.")]
+        public string stickName = "MOVE STICK";
+        [Tooltip("Opacity of the outline round a control that is not selected.")]
+        [Range(0f, 1f)] public float idleFrameAlpha = 0.55f;
 
         System.Action onClose;
         TouchControlsUI tc;
         TouchControlsUI.Ctl selected, dragging;
         Vector2 grabLocal, grabPos;
-        Text sizeLabel;
-        Font font;
-        readonly List<RectTransform[]> frames = new List<RectTransform[]>();
-        RectTransform canvasRt;
+        readonly List<Image> outlines = new List<Image>();
+        bool wired;
 
         public static void Open(System.Action onClose)
         {
             if (instance != null) return;
             var tc = TouchControlsUI.Instance;
-            if (tc == null || tc.Controls.Count == 0) { PickupToast.Show("HUD EDITING NEEDS THE TOUCH CONTROLS", Color.white); onClose?.Invoke(); return; }
+            var ed = FindAnyObjectByType<HudEditor>(FindObjectsInactive.Include);
+            if (tc == null || tc.Controls.Count == 0 || ed == null) { PickupToast.Show("HUD EDITING NEEDS THE TOUCH CONTROLS", Color.white); onClose?.Invoke(); return; }
             TouchControlsUI.Editing = true;
-            var go = new GameObject("HudEditor");
-            instance = go.AddComponent<HudEditor>();
-            instance.tc = tc;
-            instance.onClose = onClose;
-            instance.Build();
+            instance = ed;
+            ed.tc = tc;
+            ed.onClose = onClose;
+            ed.selected = ed.dragging = null;
+            ed.Wire();
+            ed.root.SetActive(true);
         }
 
         void Close(bool save)
@@ -44,84 +63,19 @@ namespace ZombieRush.UI
             if (save) tc.Save();
             TouchControlsUI.Editing = false;
             instance = null;
-            Destroy(gameObject);
+            root.SetActive(false);
             onClose?.Invoke();
         }
 
-        // ---------------------------------------------------------------- UI
-
-        void Build()
+        void Wire()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 500;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f;
-            gameObject.AddComponent<GraphicRaycaster>();
-            canvasRt = (RectTransform)transform;
-            var anyText = FindAnyObjectByType<WaveBannerUI>(FindObjectsInactive.Include);
-            font = anyText != null && anyText.detailText != null ? anyText.detailText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-            // the whole screen catches the fingers (the real buttons underneath don't fire while editing)
-            var catcher = gameObject.AddComponent<Image>();
-            catcher.color = new Color(0f, 0f, 0f, 0.2f);
-            catcher.raycastTarget = true;
-
-            // a thin frame round every control; the selected one in green
-            foreach (var c in tc.Controls) frames.Add(Frame());
-
-            // the bar at the top
-            var bar = MakeRect("Bar", transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1500f, 150f));
-            var barBg = bar.gameObject.AddComponent<Image>(); barBg.color = new Color(0.04f, 0.05f, 0.04f, 0.88f); barBg.raycastTarget = true;
-            Label(bar, "CUSTOMIZE HUD  ·  DRAG A BUTTON TO MOVE IT  ·  TAP ONE, THEN - / + TO RESIZE", new Vector2(0f, 38f), 30, new Color(0.9f, 0.88f, 0.82f));
-            Button(bar, "-", new Vector2(-560f, -32f), new Vector2(110f, 70f), () => Resize(-Step));
-            sizeLabel = Label(bar, "", new Vector2(-300f, -32f), 30, Accent);
-            Button(bar, "+", new Vector2(-40f, -32f), new Vector2(110f, 70f), () => Resize(+Step));
-            Button(bar, "RESET", new Vector2(250f, -32f), new Vector2(220f, 70f), () => { tc.ResetAll(); selected = null; });
-            Button(bar, "DONE", new Vector2(530f, -32f), new Vector2(240f, 70f), () => Close(true), true);
-        }
-
-        RectTransform MakeRect(string name, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = pivot; rt.anchoredPosition = pos; rt.sizeDelta = size;
-            return rt;
-        }
-
-        Text Label(Transform parent, string text, Vector2 pos, int size, Color color)
-        {
-            var rt = MakeRect("Label", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(1400f, 50f));
-            var t = rt.gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.color = color; t.text = text; t.raycastTarget = false;
-            t.alignment = TextAnchor.MiddleCenter; t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            return t;
-        }
-
-        void Button(Transform parent, string text, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction act, bool main = false)
-        {
-            var rt = MakeRect("Btn_" + text, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = main ? new Color(0.62f, 0.08f, 0.06f) : new Color(0.2f, 0.21f, 0.2f);
-            var b = rt.gameObject.AddComponent<Button>(); b.targetGraphic = img; b.onClick.AddListener(act);
-            var t = Label(rt, text, Vector2.zero, 34, Color.white);
-            t.rectTransform.sizeDelta = size;
-        }
-
-        RectTransform[] Frame()
-        {
-            var f = new RectTransform[4];
-            for (int i = 0; i < 4; i++)
-            {
-                var rt = MakeRect("Edge", transform, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one);
-                rt.anchorMin = rt.anchorMax = Vector2.zero;
-                var img = rt.gameObject.AddComponent<Image>(); img.color = Faint; img.raycastTarget = false;
-                f[i] = rt;
-            }
-            return f;
+            if (wired) return;
+            wired = true;
+            frameTemplate.gameObject.SetActive(false);
+            minusButton.onClick.AddListener(() => Resize(-step));
+            plusButton.onClick.AddListener(() => Resize(+step));
+            resetButton.onClick.AddListener(() => { tc.ResetAll(); selected = null; });
+            doneButton.onClick.AddListener(() => Close(true));
         }
 
         // ---------------------------------------------------------------- editing
@@ -195,34 +149,38 @@ namespace ZombieRush.UI
 
         void LateUpdate()
         {
-            // the frames follow the controls (in this canvas' units)
-            float k = canvasRt.lossyScale.x;
-            for (int i = 0; i < tc.Controls.Count && i < frames.Count; i++)
+            if (tc == null) return;
+            while (outlines.Count < tc.Controls.Count)
             {
+                var o = Instantiate(frameTemplate, frames);
+                o.name = "Frame";
+                o.gameObject.SetActive(true);
+                outlines.Add(o);
+            }
+            // each outline covers its control, placed by anchors (screen share), so it fits any screen
+            Vector2 screen = new Vector2(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+            for (int i = 0; i < outlines.Count; i++)
+            {
+                var o = outlines[i];
+                bool on = i < tc.Controls.Count && tc.Controls[i].rt.gameObject.activeInHierarchy;
+                if (o.gameObject.activeSelf != on) o.gameObject.SetActive(on);
+                if (!on) continue;
                 var c = tc.Controls[i];
-                bool on = c.rt.gameObject.activeInHierarchy;
                 var r = ScreenRect(c.rt);
-                Color col = c == selected ? Accent : Faint;
-                float th = c == selected ? 5f : 2.5f;
-                var f = frames[i];
-                Edge(f[0], new Vector2(r.xMin, r.yMin) / k, new Vector2(r.width / k, th), col, on);
-                Edge(f[1], new Vector2(r.xMin, r.yMax) / k - new Vector2(0, th), new Vector2(r.width / k, th), col, on);
-                Edge(f[2], new Vector2(r.xMin, r.yMin) / k, new Vector2(th, r.height / k), col, on);
-                Edge(f[3], new Vector2(r.xMax, r.yMin) / k - new Vector2(th, 0), new Vector2(th, r.height / k), col, on);
+                var rt = o.rectTransform;
+                rt.anchorMin = new Vector2(r.xMin / screen.x, r.yMin / screen.y);
+                rt.anchorMax = new Vector2(r.xMax / screen.x, r.yMax / screen.y);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var col = c == selected ? UITheme.Gold : UITheme.Bone;
+                if (c != selected) col.a = idleFrameAlpha;
+                o.color = col;
             }
             if (sizeLabel != null)
-                sizeLabel.text = selected != null ? $"{Nice(selected.key)}  {Mathf.RoundToInt(selected.size * 100f)}%" : "ALL BUTTONS";
+                sizeLabel.text = selected != null ? string.Format(sizeFormat, Nice(selected.key), Mathf.RoundToInt(selected.size * 100f)) : allButtonsText;
         }
 
-        static void Edge(RectTransform e, Vector2 at, Vector2 size, Color col, bool on)
-        {
-            if (e.gameObject.activeSelf != on) e.gameObject.SetActive(on);
-            e.pivot = Vector2.zero; e.anchoredPosition = at; e.sizeDelta = size;
-            e.GetComponent<Image>().color = col;
-        }
+        string Nice(string key) => key == "MoveStick" ? stickName : key.ToUpperInvariant();
 
-        static string Nice(string key) => key == "MoveStick" ? "MOVE STICK" : key.ToUpperInvariant();
-
-        void OnDestroy() { if (instance == this) { instance = null; TouchControlsUI.Editing = false; } }
+        void OnDisable() { if (instance == this) { instance = null; TouchControlsUI.Editing = false; } }
     }
 }

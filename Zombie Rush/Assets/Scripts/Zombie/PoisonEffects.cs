@@ -160,7 +160,7 @@ namespace ZombieRush.Zombie
             {
                 playersAt = Time.time;
                 players.Clear();
-                foreach (var p in Object.FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None))
+                foreach (var p in Object.FindObjectsByType<PlayerHealth>())
                     if (!p.IsDead) players.Add(p);
             }
             players.RemoveAll(p => p == null || p.IsDead);

@@ -54,7 +54,7 @@ namespace ZombieRush.Audio
         bool OnTerrain()
         {
             Vector3 from = transform.position + Vector3.up * 0.3f;
-            return Physics.Raycast(from, Vector3.down, out var hit, 0.3f + GroundProbe, ~0, QueryTriggerInteraction.Ignore)
+            return Physics.Raycast(from, Vector3.down, out var hit, 0.3f + GroundProbe, ZombieRush.Core.GameLayers.WorldMask, QueryTriggerInteraction.Ignore)
                    && hit.collider is TerrainCollider;
         }
     }

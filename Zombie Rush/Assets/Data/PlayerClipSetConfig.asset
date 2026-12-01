@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02d99febfeab1554499158823b4382c7, type: 3}
+  m_Name: PlayerClipSetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.PlayerClipSetConfig
+  rifle: {fileID: 9100000, guid: e24a5d5c484bd4041ba48daa8d8f6c6e, type: 2}
+  pistol: {fileID: 9100000, guid: 2d0ad03896828fa4abd35c390926176c, type: 2}
+  shotgun: {fileID: 0}
+  torsoLayer: TorsoSteady
+  torsoSteady: 0.5

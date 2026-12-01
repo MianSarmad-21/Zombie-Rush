@@ -23,6 +23,10 @@ namespace ZombieRush.Core
         public Vector3 Position;
         public int Coins;
         public int Ammo;
+        /// The zombie's type name (ZombieConfigData.zombieName), for the kill feed.
+        public string ZombieName;
+        /// The killing shot hit the head.
+        public bool Headshot;
     }
 
     /// Central event bus. UI and gameplay systems subscribe here instead of
@@ -51,8 +55,8 @@ namespace ZombieRush.Core
         public static event Action<int> OnZombiesRemainingChanged;
 
         // Zone
-        public static event Action<float, float, int> OnZoneChanged; // radius, max radius, expand cost
-        public static event Action OnZoneExpandFailed;
+        public static event Action<float, float, int> OnZoneChanged; // radius, max radius, wave after which it expands next (0 = full size)
+        public static event Action<float> OnZoneExpanding;           // the wall starts moving out to this radius
 
         // Safe base
         public static event Action<bool> OnSafeBaseChanged; // local player is inside the base
@@ -61,6 +65,10 @@ namespace ZombieRush.Core
 
         // Flow
         public static event Action<GameState> OnGameStateChanged;
+
+        // Score and profile
+        public static event Action<int, int> OnScoreChanged; // this run's score, this run's kills
+        public static event Action OnTurretDeployed;         // the local player put a turret down
 
         public static void RaisePlayerHealthChanged(float current, float max) => OnPlayerHealthChanged?.Invoke(current, max);
         public static void RaisePlayerDied() => OnPlayerDied?.Invoke();
@@ -79,13 +87,15 @@ namespace ZombieRush.Core
         public static void RaiseWaveCompleted(int wave, float breather) => OnWaveCompleted?.Invoke(wave, breather);
         public static void RaiseZombiesRemainingChanged(int remaining) => OnZombiesRemainingChanged?.Invoke(remaining);
 
-        public static void RaiseZoneChanged(float radius, float max, int cost) => OnZoneChanged?.Invoke(radius, max, cost);
-        public static void RaiseZoneExpandFailed() => OnZoneExpandFailed?.Invoke();
+        public static void RaiseZoneChanged(float radius, float max, int nextExpandWave) => OnZoneChanged?.Invoke(radius, max, nextExpandWave);
+        public static void RaiseZoneExpanding(float radius) => OnZoneExpanding?.Invoke(radius);
 
         public static void RaiseSafeBaseChanged(bool inside) => OnSafeBaseChanged?.Invoke(inside);
         public static void RaiseBattleStarted() => OnBattleStarted?.Invoke();
         public static void RaiseNotice(string title, string subtitle) => OnNotice?.Invoke(title, subtitle);
 
         public static void RaiseGameStateChanged(GameState state) => OnGameStateChanged?.Invoke(state);
+        public static void RaiseScoreChanged(int score, int kills) => OnScoreChanged?.Invoke(score, kills);
+        public static void RaiseTurretDeployed() => OnTurretDeployed?.Invoke();
     }
 }

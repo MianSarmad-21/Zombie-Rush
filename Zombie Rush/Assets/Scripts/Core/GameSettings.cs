@@ -39,6 +39,11 @@ namespace ZombieRush.Core
         static bool invertY, vibration, muted;
         static TimeOfDay timeOfDay;
         static ControlScheme controls;
+        static ControlScheme? controlsOverride;
+
+        /// Clears the tool override on every play start, even with domain reload off.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSession() => controlsOverride = null;
 
         static void EnsureLoaded()
         {
@@ -86,6 +91,14 @@ namespace ZombieRush.Core
         {
             get { EnsureLoaded(); return controls; }
             set { EnsureLoaded(); controls = value; PlayerPrefs.SetInt(KeyControls, (int)value); Notify(); }
+        }
+
+        /// Session-only scheme for editor captures and tests. Never saved, so a stopped
+        /// capture cannot leave the touch buttons on for the next play.
+        public static ControlScheme? ControlsOverride
+        {
+            get => controlsOverride;
+            set { controlsOverride = value; Notify(); }
         }
 
         public static float MasterVolume
@@ -141,7 +154,8 @@ namespace ZombieRush.Core
             get
             {
                 EnsureLoaded();
-                return controls == ControlScheme.Touch || (controls == ControlScheme.Auto && Application.isMobilePlatform);
+                var scheme = controlsOverride ?? controls;
+                return scheme == ControlScheme.Touch || (scheme == ControlScheme.Auto && Application.isMobilePlatform);
             }
         }
 

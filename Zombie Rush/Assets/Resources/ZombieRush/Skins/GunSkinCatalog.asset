@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad5326c726b4f144993cbdae7683b11c, type: 3}
+  m_Name: GunSkinCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkinCatalog
+  skins:
+  - {fileID: 11400000, guid: c5fe75c2e3896bf4d940cb518521ce0f, type: 2}
+  - {fileID: 11400000, guid: a784ba7ee9f48cd4b92cd51388575fdc, type: 2}
+  - {fileID: 11400000, guid: 5c8c97cfa14d6ca489cf4fd94d3a96da, type: 2}
+  - {fileID: 11400000, guid: a3f7c4eeb26c2544a84cf132d298ea1a, type: 2}
+  - {fileID: 11400000, guid: 6cf7f4a11d7789147b3fa2c869e5c5b2, type: 2}
+  - {fileID: 11400000, guid: 7039b24cff631b54ca8b392085ee744c, type: 2}
+  - {fileID: 11400000, guid: d49d3a8c35377824b97591cae4c53f53, type: 2}
+  - {fileID: 11400000, guid: a9c7e254a3a0c7144b0e8e031f9e82ef, type: 2}
+  - {fileID: 11400000, guid: f50539f1985a95b4fbdda2adf9f5e2a4, type: 2}
+  - {fileID: 11400000, guid: 2c5505d3100c0aa40b47b1fc60dcd606, type: 2}
+  - {fileID: 11400000, guid: 8022fc1ea823a974486992cf69fa0e8d, type: 2}
+  - {fileID: 11400000, guid: 3fce432480319e743a4d3b5f51f81356, type: 2}
+  - {fileID: 11400000, guid: 5dab7b20f032da146aa284c0e3c5f8d2, type: 2}
+  - {fileID: 11400000, guid: 8c166b3b4e6baed4390cf3e03dc64177, type: 2}
+  - {fileID: 11400000, guid: a7e0998013f4d624086efd538deb77d9, type: 2}
+  rarityColors:
+  - {r: 0.72, g: 0.72, b: 0.7, a: 1}
+  - {r: 0.3, g: 0.62, b: 1, a: 1}
+  - {r: 0.72, g: 0.36, b: 1, a: 1}
+  - {r: 1, g: 0.72, b: 0.18, a: 1}

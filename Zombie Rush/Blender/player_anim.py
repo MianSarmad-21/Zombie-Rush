@@ -23,9 +23,13 @@ from mathutils import Matrix, Quaternion, Vector
 PROJECT = "C:/Mian Sarmad/Unity/Zombie-Rush/Zombie Rush"
 BODY = PROJECT + "/Assets/Models/2026-11-14_ShadowOperative_Final/ShadowOperative.fbx"
 OUT = PROJECT + "/Assets/Models/2026-11-14_ShadowOperative_Final/ShadowOperative_Anims.fbx"
+# --out PATH writes the export somewhere else (the seated intro clip goes to its own file: ShadowOperative_Anims.fbx
+# also carries the refined locomotion from player_anim_refine.py, which a fresh export here would undo)
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 RENDER = argv[argv.index("--render") + 1] if "--render" in argv else None
 ONLY = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
+if "--out" in argv:
+    OUT = argv[argv.index("--out") + 1]
 FPS = 30
 GAME_SCALE = 1.052                            # the prefab's scale (ZR_MeshyBody.log: "1.81 m as exported, scaled x1.052 to 1.9 m")
 
@@ -137,7 +141,7 @@ ANKLE_H = ANKLE_REST["Right"].z
 # foot landmarks relative to the point on the ground under the ankle (rest, armature axes)
 HEEL = Vector((0, 0.075, 0))
 BALL = Vector((0, HEAD["RightToes"].y - ANKLE_REST["Right"].y, 0))
-log(f"legs {L_UP:.3f} + {L_LO:.3f} m, hip joint {HEAD['RightUpperLeg'].z:.3f} m, ankle {ANKLE_H:.3f} m, ball {BALL.y:.3f} m ahead of the ankle")
+log(f"arms {(HEAD['LeftLowerArm'] - HEAD['LeftUpperArm']).length:.3f} + {(HEAD['LeftHand'] - HEAD['LeftLowerArm']).length:.3f} m, shoulder {HEAD['LeftUpperArm'].z:.3f} m; legs {L_UP:.3f} + {L_LO:.3f} m, hip joint {HEAD['RightUpperLeg'].z:.3f} m, ankle {ANKLE_H:.3f} m, ball {BALL.y:.3f} m ahead of the ankle")
 
 
 # ------------------------------------------------------------------ the legs
@@ -369,6 +373,67 @@ def pistol_body(P, t, g, duty):
     pistol_hold(P, step=step, stride=2 * math.pi * (t - duty / 2), amp=1.0)
 
 
+def run_body(P, t, g, duty, sgn_d, arm):
+    """Upper body of a gait (2026-11-25, replaces a chest and head bolted square to the aim): the mid-spine turns
+    against the hips' twist (`counter` share, a beat late), leans into the travel and gives a little after each
+    landing, the upper chest stays square to the aim, the head level and facing it, the shoulders lift with each
+    forward arm, the arms swing opposite the legs."""
+    tw, rl, counter = g.get("pelvis_twist", 6.0), g.get("pelvis_roll", 4.0), g.get("counter", 0.6)
+    psi = g.get("hip_yaw", 0.0)
+    def hyaw(tt): return sgn_d * tw * math.sin(2 * math.pi * (tt - duty / 2) + math.pi / 2)
+    def hroll(tt): return rl * math.sin(2 * math.pi * (tt - duty / 2))
+    step = 4 * math.pi * (t - duty / 2)                 # two landings per cycle
+    # all the body's twist, give and roll live in the lower spine (Chest): the game holds the upper chest square to the
+    # aim for the gun, and a head keyed against an upper-chest twist would swing by that twist in play (it did: 7 deg)
+    hy = psi + hyaw(t)
+    mid_yaw = 0.5 * hy - counter * hyaw(t - 0.05)
+    give = g.get("lean_give", 1.2) * math.sin(step - 1.0)
+    for n, yaw, ln, rl in (("Chest", mid_yaw, 0.5 * g["lean"] + give, -0.5 * hroll(t - 0.06)), ("UpperChest", 0.0, g["lean"], 0.0)):
+        face = Rz(yaw)
+        P.set_world_rot(n, Rax(ln, face @ LEFT) @ Rax(rl, face @ FWD) @ face @ REST[n].to_3x3())
+    # a runner's head is the steadiest part of them: it faces the aim, nods a touch after each landing, barely rolls
+    head_follow(P, 0.0, 0.0, g.get("look_down", 2.0) + g.get("head_nod", 0.4) * math.sin(step - 2.0), -0.1 * hroll(t - 0.12))
+    for side, sg in (("Left", 1.0), ("Right", -1.0)):
+        W = P.world()
+        P.set_world_rot(side + "Shoulder", Rax(g.get("shoulder_lift", 2.0) * sg * math.sin(2 * math.pi * (t - duty / 2)), FWD) @ W[side + "Shoulder"].to_3x3())
+    arms(P, arm, -arm, g.get("elbow", 70.0), out=g.get("arm_out", 12.0))
+    hands_relaxed(P, g.get("grip", 0.3))
+
+
+# ------------------------------------------------------------------ swing leg from joint curves (2026-11-25)
+# A swinging leg moves by its joints, not along a drawn foot path: the thigh swings from behind the body to in front
+# while the knee folds (the heel comes up behind) and opens again to reach for the ground. `swing` keys give, through
+# the swing (0 = toe-off, 1 = touch-down), the thigh's angle from straight down (deg, + = forward) and the knee's bend
+# (deg); the ankle follows from the leg lengths. The ends are pulled onto the stance's own toe-off and touch-down ankle
+# positions, so the swing joins the planted foot without a jump.
+def _curve(keys, s, i):
+    """Value i of keys [(s, a, b), ...] at s, through every key on a smooth curve (Catmull-Rom, ends held)."""
+    s = max(keys[0][0], min(keys[-1][0], s))
+    for k in range(len(keys) - 1):
+        if keys[k][0] <= s <= keys[k + 1][0]:
+            break
+    x0, x1 = keys[k][0], keys[k + 1][0]
+    p1, p2 = keys[k][i], keys[k + 1][i]
+    p0 = keys[k - 1][i] if k > 0 else p1 - (p2 - p1)
+    p3 = keys[k + 2][i] if k + 2 < len(keys) else p2 + (p2 - p1)
+    u = (s - x0) / max(1e-6, x1 - x0)
+    # tangents scaled to the key spacing (keys need not be evenly spaced)
+    xa = keys[k - 1][0] if k > 0 else x0 - (x1 - x0)
+    xb = keys[k + 2][0] if k + 2 < len(keys) else x1 + (x1 - x0)
+    m1 = (p2 - p0) / max(1e-6, x1 - xa) * (x1 - x0)
+    m2 = (p3 - p1) / max(1e-6, xb - x0) * (x1 - x0)
+    u2, u3 = u * u, u * u * u
+    return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2
+
+
+def swing_fk(hip, Dw, thigh, knee):
+    """Ankle position of a leg hanging from `hip`, thigh `thigh` deg forward of straight down along Dw, knee bent
+    `knee` deg (the shin swings back by that much from the thigh's line)."""
+    a, b = math.radians(thigh), math.radians(thigh - knee)
+    kn = hip + (-UP * math.cos(a) + Dw * math.sin(a)) * L_UP
+    return kn + (-UP * math.cos(b) + Dw * math.sin(b)) * L_LO, b
+
+
 # ------------------------------------------------------------------ locomotion
 def gait_pose(t, g):
     """One frame of a gait. t in [0, 1): left foot touches down at t = 0, right at t = 0.5."""
@@ -391,7 +456,8 @@ def gait_pose(t, g):
     hips_R = Rz(hip_yaw) @ Rax(hip_roll, Rz(hip_yaw) @ FWD) @ Rax(hip_pitch, Rz(hip_yaw) @ LEFT) @ REST["Hips"].to_3x3()
     hips_pos = Vector((0, HEAD["Hips"].y, zc)) + LEFT * sway
     P.set_hips_world(hips_pos, hips_R)
-    feet = gait_feet(t, g)
+    W0 = P.world()
+    feet = gait_feet(t, g, {s_: W0[s_ + "UpperLeg"].translation.copy() for s_ in ("Left", "Right")})
     # the hips sink as far as a planted foot needs (a knee never locks straight on the ground)
     reach = (L_UP + L_LO) * 0.975
     for _ in range(3):
@@ -416,14 +482,13 @@ def gait_pose(t, g):
     if g.get("pistol"):
         pistol_body(P, t, g, duty)
     else:
-        upper_body(P, hips_R, 0.0, g["lean"], roll=-hip_roll * 0.6, breathe=0.0, head_pitch=-g["lean"] * 0.8)
-        arms(P, a, -a, g.get("elbow", 70.0), out=g.get("arm_out", 12.0))
-        hands_relaxed(P, g.get("grip", 0.3))
+        run_body(P, t, g, duty, 1.0 if D.y >= -0.3 else -1.0, a)
     return P, max(shorts)
 
 
-def gait_feet(t, g):
-    """Foot targets for one frame: side -> (ankle, foot rotation, toes rotation, knee direction, planted)."""
+def gait_feet(t, g, hipj=None):
+    """Foot targets for one frame: side -> (ankle, foot rotation, toes rotation, knee direction, planted).
+    hipj: the hip joints (side -> position) for a gait with `swing` joint curves."""
     T = g["frames"] / FPS
     v = g["speed"]
     D = Vector(g["dir"]).normalized()
@@ -471,7 +536,26 @@ def gait_feet(t, g):
             ground = ground + UP * (-g["slope"] * (ground - Vector((0, HEAD["Hips"].y, 0))).dot(Dw))
         ankle, foot_R, toes_R = foot_pose(side, ground, yaw, pitch, pivot)
         leg_fwd = Rz(yaw - g.get("toe_out", 7.0) * sgn) @ FWD        # where the knee points (the hips' facing)
-        if u >= duty:
+        if u >= duty and g.get("swing") and hipj is not None:
+            # swing by the joint curves, ends pulled onto the stance's toe-off and touch-down ankles
+            keys = g["swing"]
+            hp = hipj[side].copy()
+            hp = hp + perp * perp.dot(base - hp)                 # in the plane of this foot's line
+            F, shin = swing_fk(hp, Dw, _curve(keys, s, 1), _curve(keys, s, 2))
+            F0, _ = swing_fk(hp, Dw, _curve(keys, 0.0, 1), _curve(keys, 0.0, 2))
+            F1, _ = swing_fk(hp, Dw, _curve(keys, 1.0, 1), _curve(keys, 1.0, 2))
+            A0, _, _ = foot_pose(side, base + Dw * (S * land - S), yaw, -g["toe_off"], "ball")
+            A1, _, _ = foot_pose(side, base + Dw * (S * land), yaw, g["strike"], "heel" if g["strike"] > 0 else "ball")
+            w = smooth(s)
+            ankle = F + (A0 - F0) * (1 - w) + (A1 - F1) * w
+            ankle.z = max(ankle.z, ANKLE_H + 0.01)
+            # the foot hangs off the shin (relaxed, toes a little down), opening up for the touch-down
+            pitch = 0.55 * math.degrees(shin) + _curve(keys, s, 3) if len(keys[0]) > 3 else pitch
+            Ry_ = Rz(yaw)
+            R = Rax(-pitch, Ry_ @ LEFT) @ Ry_
+            foot_R = R @ FOOT_REST_R[side]
+            toes_R = R @ TOES_REST_R[side]
+        elif u >= duty:
             # the heel kicks up behind the body on the way through (the knee folds backward whatever the travel:
             # behind the runner, behind a strafing leg, toward the travel when backpedalling)
             ankle = ankle + UP * lift + (-leg_fwd) * g.get("kick", 0.0) * math.sin(math.pi * min(1.0, s * 1.6)) ** 2 * (1 if s < 0.6 else 0.0)
@@ -490,7 +574,17 @@ CROUCH = 2.5 / GAME_SCALE
 # and heel flick cut (lift 0.16 -> 0.10, kick 0.07 -> 0.025), softer toe-off; stance sweep 3.8 x 0.23 x 0.667 = 0.58 m
 base_jog = dict(frames=20, speed=JOG, duty=0.23, land=0.42, bob=0.03, drop=0.03, lift=0.10, kick=0.025, strike=8.0, toe_off=24.0,
                 lean=8.0, arm_swing=30.0, elbow=88.0, pelvis_twist=2.5, pelvis_roll=1.2, pelvis_pitch=4.0, sway=0.004, lift_skew=1.0)
-GAITS["Run"] = dict(base_jog, dir=(0, 1))
+# 2026-11-25 rework: swing legs from joint curves (thigh from straight down, knee bend, foot pitch offset; after
+# Novacheck's running and Winter's walking gait data), steps sized to this body's short legs (0.77 m hip to ankle) so
+# the hips no longer sink into a lunge: a jog at 171 steps/min with a real flight phase, the knee folding to ~100 deg
+# as the heel comes up behind and driving forward before the foot reaches for the ground.
+RUN_SWING = [(0.0, -22, 26, -16), (0.22, -8, 92, -14), (0.46, 18, 114, -10), (0.70, 38, 76, -4), (0.88, 32, 36, 2), (1.0, 25, 14, 4)]
+SPRINT_SWING = [(0.0, -26, 30, -20), (0.20, -8, 102, -16), (0.45, 26, 122, -10), (0.70, 50, 82, -4), (0.88, 42, 40, 2), (1.0, 32, 18, 4)]
+WALK_SWING = [(0.0, -16, 36, -12), (0.33, 0, 60, -6), (0.62, 18, 40, 0), (0.85, 22, 12, 6), (1.0, 20, 3, 10)]
+CROUCH_SWING = [(0.0, -8, 72, -12), (0.35, 18, 104, -6), (0.68, 44, 96, 0), (1.0, 46, 62, 6)]
+run = dict(base_jog, frames=21, duty=0.30, land=0.42, drop=0.04, bob=0.03, lean=10.0, toe_off=22.0, swing=RUN_SWING,
+           pelvis_twist=7.0, pelvis_roll=3.5, pelvis_pitch=6.0, counter=0.7, lean_give=1.5, shoulder_lift=2.5, look_down=3.0)
+GAITS["Run"] = dict(run, dir=(0, 1))
 SIDE, BACK = 0.75, 0.75                     # PlayerController.strafeSpeedFactor / backSpeedFactor
 GAITS["Run_Back"] = dict(base_jog, dir=(0, -1), speed=JOG * BACK, land=0.45, duty=0.30, strike=-8.0, toe_off=16.0, lean=-2.0, kick=0.015, lift=0.07, arm_swing=12.0, pelvis_pitch=2.0)
 # A/D, shooter style (COD / IGI): chest, head and gun stay on the crosshair, only the legs travel sideways. Hips
@@ -502,18 +596,20 @@ GAITS["Run_Back"] = dict(base_jog, dir=(0, -1), speed=JOG * BACK, land=0.45, dut
 # width sideways (side_w) so the legs pass close instead of scissoring wide across each other.
 strafe = dict(base_jog, frames=16, speed=JOG * SIDE, duty=0.30, land=0.5, hip_yaw=22.0, toe_out=6.0, width=0.06, side_w=0.10, knee_travel=0.15, lean=4.0, drop=0.035, bob=0.012,
               lift=0.07, kick=0.015, strike=-4.0, toe_off=14.0, heel_off=0.5, arm_swing=5.0, elbow=80.0,
-              pelvis_twist=1.5, pelvis_roll=1.0, pelvis_pitch=3.0, sway=0.0, lift_skew=1.0)
+              pelvis_twist=1.5, pelvis_roll=1.0, pelvis_pitch=3.0, sway=0.0, lift_skew=1.0, counter=0.3, head_nod=0.2)
 GAITS["Strafe_Left"] = dict(strafe, dir=(1, 0))
 GAITS["Strafe_Right"] = dict(strafe, dir=(-1, 0), hip_yaw=-22.0)
-GAITS["Run_FwdLeft"] = dict(base_jog, speed=JOG * math.sqrt(0.5 + 0.5 * SIDE * SIDE), dir=(0.7071, 0.7071), hip_yaw=30.0, arm_swing=14.0)
-GAITS["Run_FwdRight"] = dict(base_jog, speed=JOG * math.sqrt(0.5 + 0.5 * SIDE * SIDE), dir=(-0.7071, 0.7071), hip_yaw=-30.0, arm_swing=14.0)
+GAITS["Run_FwdLeft"] = dict(run, speed=JOG * math.sqrt(0.5 + 0.5 * SIDE * SIDE), dir=(0.7071, 0.7071), hip_yaw=30.0, arm_swing=14.0)
+GAITS["Run_FwdRight"] = dict(run, speed=JOG * math.sqrt(0.5 + 0.5 * SIDE * SIDE), dir=(-0.7071, 0.7071), hip_yaw=-30.0, arm_swing=14.0)
 GAITS["Run_BackLeft"] = dict(GAITS["Run_Back"], speed=JOG * math.sqrt(0.5 * BACK * BACK + 0.5 * SIDE * SIDE), dir=(0.7071, -0.7071), hip_yaw=-30.0)
 GAITS["Run_BackRight"] = dict(GAITS["Run_Back"], speed=JOG * math.sqrt(0.5 * BACK * BACK + 0.5 * SIDE * SIDE), dir=(-0.7071, -0.7071), hip_yaw=30.0)
 # calm pass: 257 -> 225 steps/min (16 frames), knee lift 0.24 -> 0.15, heel kick 0.13 -> 0.05
-GAITS["Sprint"] = dict(frames=16, speed=SPRINT, dir=(0, 1), duty=0.20, land=0.40, bob=0.04, drop=0.04, lift=0.15, kick=0.05, strike=8.0, toe_off=30.0,
-                       lean=11.0, arm_swing=36.0, elbow=88.0, pelvis_twist=4.0, pelvis_roll=1.5, pelvis_pitch=6.0, sway=0.004, lift_skew=1.0)
-GAITS["Walk"] = dict(frames=32, speed=1.5 / GAME_SCALE, dir=(0, 1), duty=0.62, bob=0.015, drop=0.04, lift=0.06, kick=0.0, strike=16.0, toe_off=26.0,
-                     lean=3.0, arm_swing=14.0, elbow=25.0, pelvis_twist=3.0, pelvis_roll=2.0, pelvis_pitch=2.0, sway=0.012, heel_off=0.6)
+GAITS["Sprint"] = dict(frames=18, speed=SPRINT, dir=(0, 1), duty=0.25, land=0.40, bob=0.035, drop=0.05, lift=0.15, kick=0.05, strike=6.0, toe_off=28.0,
+                       lean=14.0, arm_swing=36.0, elbow=88.0, pelvis_twist=7.0, pelvis_roll=3.0, pelvis_pitch=8.0, sway=0.004, lift_skew=1.0,
+                       swing=SPRINT_SWING, counter=0.85, lean_give=1.8, shoulder_lift=3.0, look_down=3.0)
+GAITS["Walk"] = dict(frames=27, speed=1.5 / GAME_SCALE, dir=(0, 1), duty=0.60, land=0.47, bob=0.015, drop=0.03, lift=0.06, kick=0.0, strike=16.0,
+                     toe_off=24.0, lean=3.0, arm_swing=14.0, elbow=25.0, pelvis_twist=5.0, pelvis_roll=3.0, pelvis_pitch=3.0, sway=0.014, counter=0.5, lean_give=0.6, head_nod=0.2,
+                     heel_off=0.6, swing=WALK_SWING)
 # the match intro: a shooter's walk with the pistol at low ready. Knees kept bent (the hips ride low and level), short
 # heel-to-toe steps at 120/min, no arm swing (both hands on the gun), chest quiet over the hips.
 GAITS["Walk_Pistol"] = dict(frames=30, speed=1.4 / GAME_SCALE, dir=(0, 1), duty=0.60, bob=0.016, drop=0.055, lift=0.07, kick=0.0, strike=14.0,
@@ -529,8 +625,11 @@ GAITS["Stairs_Down_Pistol"] = dict(frames=30, speed=2 * STAIR_TREAD / 1.0 / GAME
                                    slope=STAIR_RISE / STAIR_TREAD, bob=0.012, drop=0.04, lift=0.10, kick=0.0, strike=-14.0, toe_off=14.0,
                                    lean=3.0, pelvis_twist=4.0, pelvis_roll=3.5, pelvis_pitch=2.0, sway=0.016, heel_off=0.65, width=0.11,
                                    toe_out=8.0, counter=0.6, gun_bob=1.2, pistol=True)
-GAITS["Crouch_Walk"] = dict(frames=24, speed=CROUCH, dir=(0, 1), duty=0.55, bob=0.012, drop=0.25, lift=0.07, kick=0.0, strike=10.0, toe_off=24.0,
-                            lean=20.0, arm_swing=8.0, elbow=60.0, pelvis_twist=2.0, pelvis_roll=1.5, pelvis_pitch=8.0, sway=0.008, width=0.13)
+# crouch idle and crouch walk share their height and lean (the game blends them by speed: a 14 cm gap between them
+# pumped the head up and down whenever the speed flickered); the walk's chest and head stay quiet (counter, nod)
+GAITS["Crouch_Walk"] = dict(frames=18, speed=CROUCH, dir=(0, 1), duty=0.58, land=0.45, bob=0.01, drop=0.22, lift=0.07, kick=0.0, strike=8.0,
+                            toe_off=22.0, lean=16.0, arm_swing=8.0, elbow=60.0, pelvis_twist=4.0, pelvis_roll=2.5, pelvis_pitch=12.0, sway=0.01,
+                            width=0.14, toe_out=10.0, swing=CROUCH_SWING, counter=0.35, lean_give=0.6, head_nod=0.15, shoulder_lift=1.0, look_down=1.0)
 
 
 # ------------------------------------------------------------------ stances
@@ -556,18 +655,25 @@ def stance_pose(t, s):
         head_follow(P, 0.0, look, s.get("look_down", 6.0) + 1.0 * math.sin(br - 0.8), 0.6 * math.sin(2 * math.pi * t + 2.0))
         pistol_hold(P, step=br, stride=2 * math.pi * t, amp=0.35)
     else:
-        upper_body(P, hips_R, 0.0, s["lean"], breathe=breathe, head_pitch=-s["lean"] * 0.7)
+        # the chest breathing over the hips, the head level and steady (only the breath moves it)
+        br = 2 * math.pi * t * s.get("breaths", 3)
+        torso_overlap(P, hip_yaw, 0.0, s["lean"] + 0.8 * math.sin(br), 0.0)
+        head_follow(P, 0.0, 0.0, s.get("look_down", 1.0) + 0.5 * math.sin(br - 0.8), 0.0)
         arms(P, 4 * math.sin(2 * math.pi * t), 4 * math.sin(2 * math.pi * t + 1), s.get("elbow", 30.0), out=s.get("arm_out", 10.0), fwd_bias=s.get("arm_fwd", 8.0))
         hands_relaxed(P, s.get("grip", 0.25))
     return P, 0.0
 
 
 STANCES = {
-    "Idle_Aim": dict(frames=120, shift=0.008, drop=0.018, width=0.12, stagger=0.06, lean=5.0, yaw=8.0, elbow=45.0, grip=0.45, arm_fwd=15.0),   # calm: shoulder-width, slight knee bend
+    # calm, ready: about shoulder width, the left foot a half step ahead (bladed a little), knees soft but not bent
+    "Idle_Aim": dict(frames=120, shift=0.008, drop=0.008, width=0.13, stagger=0.09, lean=4.0, yaw=14.0, elbow=45.0, grip=0.45, arm_fwd=15.0),
     "Idle_Pistol": dict(frames=120, shift=0.006, drop=0.05, width=0.13, stagger=0.09, lean=6.0, yaw=10.0, pistol=True),   # intro: stands at low ready
     "Idle": dict(frames=150, shift=0.018, drop=0.025, width=0.14, stagger=0.05, lean=2.0, yaw=8.0, elbow=20.0, grip=0.2, arm_fwd=4.0),
-    "Crouch_Idle": dict(frames=120, shift=0.008, drop=0.30, width=0.17, stagger=0.16, lean=18.0, yaw=16.0, elbow=60.0, grip=0.45, arm_fwd=20.0,
-                        pelvis_pitch=14.0, knee_out=0.3, heel={"Right": -18.0}),
+    # a shooter's low crouch: the left foot flat ahead, the right well back up on its toes (the right knee low, not on
+    # the ground), hips turned a little, the chest leaned over the front knee; never a knees-together squat
+    # (2026-11-25: raised to the crouch walk's height and lean, hips less bladed, so the two blend without the head moving)
+    "Crouch_Idle": dict(frames=120, shift=0.006, drop=0.22, width=0.15, stagger=0.18, lean=16.0, yaw=14.0, elbow=60.0, grip=0.45, arm_fwd=20.0,
+                        pelvis_pitch=14.0, knee_out=0.3, heel={"Right": -35.0}),
 }
 
 
@@ -579,34 +685,207 @@ STANCES = {
 SEAT_Z = 0.323
 SEAT_EDGE = 0.20
 SEATS = {
-    "Sit_Pistol": dict(frames=150, tilt=-6.0, lean=20.0, feet_fwd=0.43, feet_apart=0.16, toe_out=12.0, heel_lift=4.0,
-                       look_down=8.0, scan=10.0, dip=55.0, pull=0.04, lift=0.07),
+    # a 20 s loop: long enough that the glances, breaths and fidgets don't read as a repeat
+    "Sit_Pistol": dict(frames=600, tilt=-7.0, lean=23.0, toe_out=(18.0, 7.0), heel_lift=5.0,
+                       feet_fwd=(0.50, 0.36), feet_apart=(0.20, 0.15), dip=52.0, pull=0.04, lift=0.07),
 }
+
+# where the eyes go over the loop: (time 0..1, head yaw deg, head pitch deg + = down, gun check 0..1). Eased moves with
+# holds between them, like a real look-round: out one way, down at the pistol, across the cabin, back.
+SIT_LOOKS = [(0.00, 4.0, 9.0, 0.0), (0.06, 4.0, 9.0, 0.0), (0.13, -30.0, 3.0, 0.0), (0.27, -26.0, 5.0, 0.0),
+             (0.34, 3.0, 30.0, 1.0), (0.46, 0.0, 27.0, 1.0), (0.52, 8.0, 10.0, 0.0), (0.60, 24.0, 1.0, 0.0),
+             (0.70, 20.0, 4.0, 0.0), (0.77, -8.0, 12.0, 0.0), (0.90, -12.0, 8.0, 0.0)]
+
+
+def keyed(t, keys, i):
+    """Value i of a looping eased key list at time t (0..1): each move eases in and out, keys hold in between."""
+    t = t % 1.0
+    for k in range(len(keys)):
+        t0, t1 = keys[k][0], keys[(k + 1) % len(keys)][0] + (1.0 if k == len(keys) - 1 else 0.0)
+        if t0 <= t < t1 or (k == len(keys) - 1 and t >= t0):
+            u = smooth((t - t0) / max(1e-6, t1 - t0))
+            return keys[k][i] + (keys[(k + 1) % len(keys)][i] - keys[k][i]) * u
+    return keys[0][i]
 
 
 def sit_pose(t, s):
     P = Pose()
     w = 2 * math.pi * t
-    br = w * 2                                                    # two breaths per loop
-    # pelvis: the hip joints over the back half of the seat, the pelvis rolled back as a seated pelvis is, a slow sway
-    sway = 1.0 * math.sin(w + 0.4)
-    hips_R = Rax(sway, FWD) @ Rax(s["tilt"], LEFT) @ REST["Hips"].to_3x3()
+    br = w * 5                                                    # five breaths per loop, about one every 4 s
+    yaw, pitch, check = keyed(t, SIT_LOOKS, 1), keyed(t, SIT_LOOKS, 2), keyed(t, SIT_LOOKS, 3)
+    # the chest follows the head a beat later and only part of the way
+    chest_yaw = 0.3 * keyed(t - 0.02, SIT_LOOKS, 1)
+    # pelvis: rolled back as a seated pelvis is, a slow weight shift made of two rhythms (never quite repeats)
+    sway = 1.4 * math.sin(w + 0.4) + 0.7 * math.sin(3 * w + 1.1)
+    tilt = s["tilt"] + 1.0 * math.sin(2 * w + 0.7)
+    hips_R = Rz(0.25 * chest_yaw) @ Rax(sway, FWD) @ Rax(tilt, LEFT) @ REST["Hips"].to_3x3()
     hip_joint_z = SEAT_Z + 0.09
     hip_joint_y = -SEAT_EDGE + 0.31                               # 0.31 behind the front edge
     P.set_hips_world(Vector((0, hip_joint_y, hip_joint_z)) - hips_R @ (REST["Hips"].to_3x3().inverted() @ Vector((0, HIPJ["Right"].y, HIPJ["Right"].z))), hips_R)
-    # legs: feet flat on the floor ahead of the seat, knees up and a little apart; one heel lifts and settles now and then
-    for side, sgn in (("Left", 1.0), ("Right", -1.0)):
-        ground = Vector((sgn * s["feet_apart"], hip_joint_y, 0)) + FWD * s["feet_fwd"]
-        heel = s["heel_lift"] * max(0.0, math.sin(w + (0.0 if sgn > 0 else 2.6))) ** 3
-        ankle, foot_R, toes_R = foot_pose(side, ground, s["toe_out"] * sgn, -heel, "ball")
-        leg_ik(P, side, ankle, FWD + UP * 0.6 + LEFT * sgn * 0.25, foot_R)
+    # legs: not a mirror image: the left foot out ahead and turned out, the right tucked back; the left heel lifts
+    # now and then, the right heel taps a few times (nerves) while the eyes are across the cabin
+    tap = smooth((t - 0.58) / 0.04) * (1 - smooth((t - 0.72) / 0.04)) * max(0.0, math.sin(2 * math.pi * 14 * t)) ** 2
+    for k, (side, sgn) in enumerate((("Left", 1.0), ("Right", -1.0))):
+        ground = Vector((sgn * s["feet_apart"][k], hip_joint_y, 0)) + FWD * s["feet_fwd"][k]
+        heel = s["heel_lift"] * (max(0.0, math.sin(2 * w + 0.5)) ** 4 if k == 0 else 1.6 * tap)
+        ankle, foot_R, toes_R = foot_pose(side, ground, s["toe_out"][k] * sgn, -heel, "ball")
+        leg_ik(P, side, ankle, FWD + UP * 0.6 + LEFT * sgn * (0.3 if k == 0 else 0.2), foot_R)
         P.set_world_rot(side + "Toes", toes_R)
-    # upper body: leaned in over the knees, breathing; the head looks out and a little down, slowly scanning
-    torso_overlap(P, 0.0, 0.0, s["lean"] + 0.8 * math.sin(br), sway * 0.5)
-    look = s["scan"] * math.sin(w) + 3.0 * math.sin(2 * w + 1.0)
-    head_follow(P, 0.0, look, s["look_down"] + 1.5 * math.sin(w + 1.3) + 0.8 * math.sin(br - 0.8), 0.6 * math.sin(w + 2.0))
-    pistol_hold(P, step=br, stride=w, amp=0.3, dip=s["dip"], pull=s["pull"], lift=s["lift"])
+    # upper body: leaned in over the knees, breathing, leaning a little further in to look at the gun
+    torso_overlap(P, 0.25 * chest_yaw, chest_yaw, s["lean"] + 1.3 * math.sin(br) + 4.0 * check, sway * 0.5)
+    head_follow(P, chest_yaw, yaw, pitch + 1.0 * math.sin(br - 0.8), 1.5 * math.sin(w + 2.0) - 0.04 * yaw)
+    # the pistol low between the knees; raised and turned up a little when he checks it; shoulders rise on each breath
+    pistol_hold(P, step=br, stride=br, amp=0.6, dip=s["dip"] - 18.0 * check, pull=s["pull"] + 0.03 * check,
+                lift=s["lift"] + 0.06 * check)
     return P, 0.0
+
+
+# ------------------------------------------------------------------ the door (the match intro: sitting in the open cabin door)
+# Sits on the cabin floor in the open door, facing out, the classic door-of-the-Huey ride. The clip's origin is on the
+# floor right at the sill; the body faces out over it. The left leg hangs over the edge (the back of the knee on the
+# sill, the shin swinging loose with the ride, the foot relaxed above the skid). The right knee is drawn up with the
+# foot flat near the edge, the right forearm draped over it, the pistol hanging loose in that hand. The left hand
+# rests on the left thigh and slides onto the knee when he leans out to look down. The eyes roam: down at the streets,
+# along the flight either way, a look at the gun now and then.
+DOORS = {
+    # a 20 s loop, like the bench clip: long enough that nothing reads as a repeat
+    "Sit_Door": dict(frames=600, hip_back=0.44, hip_up=0.09, tilt=-12.0, lean=24.0, hips_yaw=-6.0, chest_yaw=-10.0,
+                     thigh_dip=8.0, shin_swing=14.0, foot_drop=38.0, right_foot=(-0.24, 0.12), right_toe_out=-14.0,
+                     skid_z=-0.60),
+}
+
+# the eyes over the loop: (time 0..1, head yaw deg + = to his left, head pitch deg + = down, gun check 0..1,
+# lean out 0..1). Eased moves with holds between them; the looks to either side are even, since the clip plays in
+# both doors (the nose is to his left in one and to his right in the other).
+DOOR_LOOKS = [(0.00, 0.0, 12.0, 0.0, 0.0), (0.07, 4.0, 14.0, 0.0, 0.0), (0.14, 38.0, 4.0, 0.0, 0.0), (0.25, 32.0, 7.0, 0.0, 0.0),
+              (0.31, 6.0, 32.0, 0.0, 1.0), (0.40, 10.0, 38.0, 0.0, 1.0), (0.46, 0.0, 28.0, 1.0, 0.0), (0.55, -4.0, 30.0, 1.0, 0.0),
+              (0.61, -8.0, 10.0, 0.0, 0.0), (0.69, -40.0, 4.0, 0.0, 0.0), (0.80, -34.0, 6.0, 0.0, 0.0), (0.88, -6.0, 12.0, 0.0, 0.0)]
+
+
+def arm_ik(P, side, wrist, pole):
+    """Shoulder -> elbow -> wrist onto `wrist`, the elbow bent toward `pole` (a direction): a rough arm that arm_to
+    then refines onto a full hand frame (arm_to keeps the elbow on the side this puts it)."""
+    W = P.world()
+    S = W[side + "UpperArm"].translation
+    a = (HEAD[side + "LowerArm"] - HEAD[side + "UpperArm"]).length
+    b = (HEAD[side + "Hand"] - HEAD[side + "LowerArm"]).length
+    d = wrist - S
+    dist = max(0.05, min(d.length, (a + b) * 0.995))
+    x = d.normalized()
+    cos_a = max(-1.0, min(1.0, (a * a + dist * dist - b * b) / (2 * a * dist)))
+    k = Vector(pole); k = k - x * k.dot(x)
+    k = k.normalized() if k.length > 1e-6 else -UP
+    E = S + x * (a * cos_a) + k * (a * math.sqrt(max(0.0, 1 - cos_a * cos_a)))
+    P.aim(side + "UpperArm", E)
+    P.aim(side + "LowerArm", S + x * dist)
+    return max(0.0, d.length - (a + b) * 0.995)
+
+
+def hand_frame(side, wrist, fingers, palm):
+    """A hand frame at `wrist`: the fingers pointing along `fingers`, the palm facing `palm`; built from the rest hand
+    (the rest pose's palms face down), so the hand keeps its own axes."""
+    R0 = REST[side + "Hand"].to_3x3()
+    rest_f = R0.col[1].normalized()
+    R = _basis(fingers, palm) @ _basis(rest_f, -UP).inverted() @ R0
+    return Matrix.Translation(wrist) @ R.to_4x4()
+
+
+def gun_frame(wrist, muzzle, top):
+    """The pistol's frame (origin on the grip, muzzle -Y, top +Z) placed so the right hand's wrist lands on `wrist`."""
+    m = muzzle.normalized(); tp = (top - m * top.dot(m)).normalized()
+    y = -m
+    R = Matrix((y.cross(tp), y, tp)).transposed()
+    G = R.to_4x4()
+    H = G @ HAND_IN_GUN["Right"]
+    G.translation = wrist - H.translation
+    return G
+
+
+DOOR_SHORT = {}                    # how far each limb fell short of its target over the clip (logged after the bake)
+
+
+def door_pose(t, s):
+    P = Pose()
+    w = 2 * math.pi * t
+    br = w * 5                                                    # five breaths per loop
+    yaw, pitch = keyed(t, DOOR_LOOKS, 1), keyed(t, DOOR_LOOKS, 2)
+    check, out = keyed(t, DOOR_LOOKS, 3), keyed(t, DOOR_LOOKS, 4)
+    chest_yaw = s["chest_yaw"] + 0.35 * keyed(t - 0.02, DOOR_LOOKS, 1)     # the chest follows the head a beat later
+    # pelvis rolled back (sitting on the floor), a slow weight shift that never quite repeats
+    sway = 1.6 * math.sin(w + 0.4) + 0.8 * math.sin(3 * w + 1.1)
+    tilt = s["tilt"] + 1.2 * math.sin(2 * w + 0.7)
+    hips_yaw = s["hips_yaw"] + 0.15 * chest_yaw
+    hips_R = Rz(hips_yaw) @ Rax(sway, FWD) @ Rax(tilt, LEFT) @ REST["Hips"].to_3x3()
+    hj = Vector((0, s["hip_back"], s["hip_up"]))                  # the hip joints' line: behind the sill, just off the floor
+    P.set_hips_world(hj - hips_R @ (REST["Hips"].to_3x3().inverted() @ Vector((0, HIPJ["Right"].y, HIPJ["Right"].z))), hips_R)
+
+    short = 0.0
+    # the left leg over the edge: the thigh along the floor and a little down over the sill, the shin hanging and
+    # swinging loose (two rhythms, so it never ticks like a pendulum), the foot dropped and relaxed
+    W = P.world()
+    H = W["LeftUpperLeg"].translation
+    toe_out = 8.0
+    d_t = Rz(toe_out) @ (FWD * math.cos(math.radians(s["thigh_dip"])) - UP * math.sin(math.radians(s["thigh_dip"])))
+    K = H + d_t * L_UP
+    phi = math.radians(s["shin_swing"] + 5.0 * math.sin(6 * w + 0.3) + 2.5 * math.sin(13 * w + 1.9) - 6.0 * out)
+    lat = math.radians(2.0 * math.sin(4 * w + 2.2))
+    d_s = (-UP * math.cos(phi) + (Rz(toe_out) @ FWD) * math.sin(phi) + LEFT * math.sin(lat)).normalized()
+    A = K + d_s * L_LO
+    drop = s["foot_drop"] + 6.0 * math.sin(6 * w - 0.6)          # the foot lags the swing a little
+    yawR = Rz(toe_out)
+    foot_R = Rax(drop, yawR @ LEFT) @ yawR @ FOOT_REST_R["Left"]
+    short = max(short, leg_ik(P, "Left", A, K - H, foot_R)); DOOR_SHORT["left leg"] = max(DOOR_SHORT.get("left leg", 0.0), short)
+    P.set_world_rot("LeftToes", Rax(8.0, yawR @ LEFT) @ foot_R @ FOOT_REST_R["Left"].inverted() @ TOES_REST_R["Left"])
+    # the right knee drawn up, the foot flat by the edge (the heel lifts now and then as he shifts)
+    rx, ry = s["right_foot"]
+    heel = 4.0 * max(0.0, math.sin(2 * w + 2.5)) ** 4
+    ankle, foot_R, toes_R = foot_pose("Right", Vector((rx, ry, 0)), s["right_toe_out"], -heel, "ball")
+    r = leg_ik(P, "Right", ankle, UP + FWD * 0.3 - LEFT * 0.35, foot_R); short = max(short, r); DOOR_SHORT["right leg"] = max(DOOR_SHORT.get("right leg", 0.0), r)
+    P.set_world_rot("RightToes", toes_R)
+
+    # upper body: leaned in over the raised knee, breathing, further in to look at the gun or to lean out and look down
+    torso_overlap(P, hips_yaw, chest_yaw, s["lean"] + 1.3 * math.sin(br) + 5.0 * check + 16.0 * out, sway * 0.5 + 3.0 * out)
+    head_follow(P, chest_yaw, yaw, pitch + 1.0 * math.sin(br - 0.8), 1.5 * math.sin(w + 2.0) - 0.04 * yaw)
+    for side, sgn in (("Left", 1.0), ("Right", -1.0)):
+        W = P.world()
+        P.set_world_rot(side + "Shoulder", Rax(1.5 * sgn * math.sin(br), FWD) @ W[side + "Shoulder"].to_3x3())
+    hands_relaxed(P, 0.3)
+
+    # the right arm draped over the knee, the pistol hanging loose from the hand, muzzle down and in; when he checks
+    # it, the gun comes up in front of the chest, turned so he sees its side
+    W = P.world()
+    knee = W["RightLowerLeg"].translation
+    rest_wrist = knee + FWD * 0.07 + UP * 0.05 - LEFT * 0.02 + UP * 0.006 * math.sin(br - 1.0)
+    chest = W["UpperChest"].translation
+    check_wrist = chest.lerp(knee, 0.45) + FWD * 0.20 + UP * 0.04 + LEFT * 0.06
+    wrist = rest_wrist.lerp(check_wrist, check)
+    muzzle = (-UP * 0.85 + FWD * 0.3 + LEFT * 0.35).lerp(FWD * 0.55 - UP * 0.35 + LEFT * 0.55, check)
+    muzzle = Rax(4.0 * math.sin(6 * w + 1.0), FWD) @ muzzle                 # it swings a little with the ride
+    top = (FWD * 0.9 + UP * 0.1).lerp(UP * 0.55 - FWD * 0.2 - LEFT * 0.5, check)
+    G = gun_frame(wrist, muzzle, top)
+    r = arm_ik(P, "Right", wrist, -LEFT * 0.7 - UP * 0.5 + FWD * 0.2); short = max(short, r); DOOR_SHORT["right arm"] = max(DOOR_SHORT.get("right arm", 0.0), r)
+    arm_to(P, "Right", G @ HAND_IN_GUN["Right"])
+    for n, q in GRIP_FINGERS["Right"].items():
+        P.q[n] = q.copy()
+    P.dirty()
+    P.gun = P.world()["RightHand"] @ HAND_IN_GUN["Right"].inverted()
+
+    # the left hand on the left thigh, sliding down onto the knee while he leans out
+    W = P.world()
+    lk = W["LeftLowerLeg"].translation
+    lh = W["LeftUpperLeg"].translation
+    thigh_wrist = lh.lerp(lk, 0.5) + UP * 0.10 + LEFT * 0.03 + UP * 0.005 * math.sin(br)
+    knee_wrist = lh.lerp(lk, 0.75) + UP * 0.09 + LEFT * 0.02
+    lw = thigh_wrist.lerp(knee_wrist, out)
+    fingers = ((lk - lh).normalized() * 0.8 - UP * 0.4).lerp(FWD * 0.7 - UP * 0.6 + LEFT * 0.1, out).normalized()
+    r = arm_ik(P, "Left", lw, LEFT * 0.8 + UP * 0.1 - FWD * 0.3); short = max(short, r); DOOR_SHORT["left arm"] = max(DOOR_SHORT.get("left arm", 0.0), r)
+    arm_to(P, "Left", hand_frame("Left", lw, fingers, -UP))
+    for k, f in enumerate(FINGERS):
+        base = 18 + 5 * k + 35 * out
+        for j, a in enumerate((base, base * 1.1, base * 0.7)):
+            P.q[f"LeftHand{f}{j + 1}"] = Quaternion((1, 0, 0), math.radians(a))
+    P.dirty()
+    return P, short
 
 
 # ------------------------------------------------------------------ one-shots
@@ -680,6 +959,8 @@ for n, s in STANCES.items():
     CLIPS.append((n, s["frames"], True, lambda t, s=s: stance_pose(t, s)))
 for n, s in SEATS.items():
     CLIPS.append((n, s["frames"], True, lambda t, s=s: sit_pose(t, s)))
+for n, s in DOORS.items():
+    CLIPS.append((n, s["frames"], True, lambda t, s=s: door_pose(t, s)))
 CLIPS.append(("Fall", 30, True, lambda t: fall_pose(t, None)))
 CLIPS.append(("Death", 75, False, lambda t: death_pose(t, None)))
 CLIPS.append(("Fire", 10, False, lambda t: upper_shot(t, "Fire")))
@@ -718,6 +999,8 @@ for name, frames, loop, fn in CLIPS:
     if name in GAITS:
         g = GAITS[name]
         extra = f", {g['speed']:.2f} m/s model = {g['speed'] * GAME_SCALE:.2f} m/s in game, cadence {120 * FPS / g['frames']:.0f} steps/min"
+    if name in DOORS:
+        extra += "; short by limb: " + ", ".join(f"{k} {v * 1000:.0f} mm" for k, v in DOOR_SHORT.items())
     log(f"{name}: {last} frames{extra}; feet short of their targets by up to {worst * 1000:.0f} mm")
 
 # ------------------------------------------------------------------ pictures
@@ -760,7 +1043,19 @@ if RENDER:
         for o in [o for o in bpy.data.objects if o.name.startswith("Flight")]:
             bpy.data.objects.remove(o)
         g = GAITS.get(act.name, {})
-        floor.hide_render = bool(g.get("slope"))
+        floor.hide_render = bool(g.get("slope")) or act.name in DOORS
+        if act.name in DOORS:
+            # the cabin floor behind the sill (the clip's origin), and the skid under the edge
+            import bmesh as _bm
+            for nm, lo, hi in (("FlightFloor", Vector((-0.7, 0.0, -0.06)), Vector((0.7, 1.4, 0.0))),
+                               ("FlightSkid", Vector((-0.9, -0.06, DOORS[act.name]["skid_z"] - 0.05)), Vector((0.9, 0.0, DOORS[act.name]["skid_z"])))):
+                lm = bpy.data.meshes.new(nm); bm = _bm.new()
+                r = _bm.ops.create_cube(bm, size=1.0)
+                for v in r["verts"]:
+                    v.co = Vector(tuple(lo[i] + (hi[i] - lo[i]) * (v.co[i] + 0.5) for i in range(3)))
+                bm.to_mesh(lm); bm.free()
+                ob = bpy.data.objects.new(nm, lm); sc.collection.objects.link(ob)
+                ob.color = (0.3, 0.33, 0.3, 1)
         if act.name in SEATS:
             # the ledge it sits on: top at SEAT_Z, front edge SEAT_EDGE ahead of the origin
             lm = bpy.data.meshes.new("FlightLedge"); bm = bmesh.new()
@@ -787,6 +1082,15 @@ if RENDER:
         # seated: the close-up looks at the lap from the side, lower down
         close.location = Vector((-1.25, -0.55, 0.95)) if act.name in SEATS else Vector((-0.75, -1.05, 1.45))
         close.rotation_euler = (Vector((0.0, -0.25, 0.75) if act.name in SEATS else (0.0, -0.2, 1.0)) - close.location).to_track_quat("-Z", "Y").to_euler()
+        # the door ride sits on the floor with a leg hanging below it: every camera looks lower, the close one from
+        # outside the door at the face and the gun
+        low = act.name in DOORS
+        side.location, front.location = (Vector((-3.6, 0.2, 0.3)), Vector((-1.4, -3.2, 0.6))) if low else (Vector((-4.2, -0.0, 0.95)), Vector((-1.6, -3.6, 1.3)))
+        for c, look in ((side, (0, 0.15, 0.15) if low else (0, 0, 0.85)), (front, (0, 0.1, 0.2) if low else (0, 0, 0.8))):
+            c.rotation_euler = (Vector(look) - c.location).to_track_quat("-Z", "Y").to_euler()
+        if low:
+            close.location = Vector((0.55, -1.25, 0.55))
+            close.rotation_euler = (Vector((-0.05, 0.2, 0.35)) - close.location).to_track_quat("-Z", "Y").to_euler()
         for c in ((side, front, close) if act.name in GUN_AT else (side, front)):
             row = []
             for f in frames:

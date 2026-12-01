@@ -1,0 +1,51 @@
+{
+ "fov": 0.0,
+ "fovHorizontal": 0.0,
+ "materials": [
+  {
+   "name": "FP2_Gloves",
+   "albedo": "FP2_Gloves_Albedo.png",
+   "normal": "FP2_Gloves_Normal.png",
+   "smoothness": 0.2,
+   "twoSided": true
+  },
+  {
+   "name": "FP2_Sleeve",
+   "albedo": "FP2_Sleeve_Albedo.png",
+   "normal": "FP2_Sleeve_Normal.png",
+   "smoothFromAlbedo": true,
+   "tiling": 2.0,
+   "twoSided": true
+  },
+  {
+   "name": "FP2_GunFrame",
+   "albedo": "FP2_GunFrame_Albedo.png",
+   "normal": "FP2_GunFrame_Normal.png",
+   "metalSmooth": "FP2_GunFrame_MetalSmooth.png"
+  },
+  {
+   "name": "FP2_GunSlide",
+   "albedo": "FP2_GunSlide_Albedo.png",
+   "normal": "FP2_GunSlide_Normal.png",
+   "metalSmooth": "FP2_GunSlide_MetalSmooth.png"
+  },
+  {
+   "name": "FP2_Shell",
+   "albedo": "FP2_Shell_Albedo.png",
+   "normal": "FP2_Shell_Normal.png",
+   "metalSmooth": "FP2_Shell_MetalSmooth.png"
+  },
+  {
+   "name": "FP2_Shell2",
+   "albedo": "FP2_Shell2_Albedo.png",
+   "normal": "FP2_Shell2_Normal.png",
+   "metalSmooth": "FP2_Shell2_MetalSmooth.png"
+  },
+  {
+   "name": "FP2_Bullet",
+   "albedo": "FP2_Bullet_Albedo.png",
+   "normal": "FP2_Bullet_Normal.png",
+   "metalSmooth": "FP2_Bullet_MetalSmooth.png"
+  }
+ ]
+}

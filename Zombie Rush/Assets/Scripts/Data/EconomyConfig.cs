@@ -1,0 +1,70 @@
+using System;
+using UnityEngine;
+
+namespace ZombieRush.Data
+{
+    /// The three things a gun can be upgraded in at the base workbench.
+    public enum UpgradeStat { Damage, Magazine, Reload }
+
+    /// One upgrade line on the workbench (damage, magazine or reload): its levels, prices and how much each level adds.
+    [Serializable]
+    public class UpgradeTrack
+    {
+        [Tooltip("Name on the workbench row.")]
+        public string label = "DAMAGE";
+        [Tooltip("Levels a gun can be raised to in this line.")]
+        [Min(1)] public int maxLevel = 5;
+        [Tooltip("Scrap for the first level.")]
+        [Min(0)] public int baseCost = 100;
+        [Tooltip("Extra scrap for each level after the first.")]
+        [Min(0)] public int costPerLevel = 80;
+        [Tooltip("What each level adds: +share of damage or magazine size, or -share of reload time (0.15 = 15%).")]
+        [Range(0f, 1f)] public float bonusPerLevel = 0.15f;
+
+        /// Scrap to go from `level` to level + 1.
+        public int CostFor(int level) => baseCost + costPerLevel * Mathf.Max(0, level);
+    }
+
+    /// What scrap buys during a match (Resources/ZombieRush/Economy/EconomyConfig): the turret and the gun upgrades
+    /// at the base workbench. Upgrades last for the match only.
+    [CreateAssetMenu(fileName = "EconomyConfig", menuName = "Zombie Rush/Economy Config")]
+    public class EconomyConfig : ScriptableObject
+    {
+        public const string ResourcePath = "ZombieRush/Economy/EconomyConfig";
+
+        [Header("Turret")]
+        [Tooltip("Scrap to unlock the turret for the rest of the match (an owned store purchase skips this).")]
+        [Min(0)] public int turretCost = 250;
+
+        [Header("Gun upgrades (workbench)")]
+        public UpgradeTrack damage = new UpgradeTrack { label = "DAMAGE", maxLevel = 5, baseCost = 100, costPerLevel = 80, bonusPerLevel = 0.15f };
+        public UpgradeTrack magazine = new UpgradeTrack { label = "MAGAZINE", maxLevel = 4, baseCost = 80, costPerLevel = 60, bonusPerLevel = 0.25f };
+        public UpgradeTrack reload = new UpgradeTrack { label = "RELOAD SPEED", maxLevel = 4, baseCost = 60, costPerLevel = 50, bonusPerLevel = 0.12f };
+        [Tooltip("Shortest reload, as a share of the gun's base reload time.")]
+        [Range(0.1f, 1f)] public float minReloadScale = 0.4f;
+
+        [Header("Match rewards (lasting coins, paid when a match ends: Core.MatchRewards)")]
+        [Tooltip("Coins for every wave the match cleared.")]
+        [Min(0)] public int coinsPerWave = 20;
+        [Tooltip("Extra coins per wave, times the wave's number (wave 5 pays coinsPerWave + 5 x this).")]
+        [Min(0)] public int coinsPerWaveNumber = 5;
+        [Tooltip("Coins for each zombie this player killed.")]
+        [Min(0)] public int coinsPerKill = 2;
+        [Tooltip("Extra coins for each of those kills that was a headshot.")]
+        [Min(0)] public int coinsPerHeadshot = 1;
+
+        public UpgradeTrack Track(UpgradeStat stat) => stat == UpgradeStat.Damage ? damage : stat == UpgradeStat.Magazine ? magazine : reload;
+
+        static EconomyConfig current;
+        public static EconomyConfig Current
+        {
+            get
+            {
+                if (current != null) return current;
+                current = Resources.Load<EconomyConfig>(ResourcePath);
+                if (current == null) { current = CreateInstance<EconomyConfig>(); current.hideFlags = HideFlags.HideAndDontSave; }
+                return current;
+            }
+        }
+    }
+}

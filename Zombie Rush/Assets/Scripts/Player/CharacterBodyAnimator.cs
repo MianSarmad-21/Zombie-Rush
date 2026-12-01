@@ -16,12 +16,18 @@ namespace ZombieRush.Player
         public float walkSpeed = 5f;
         [Tooltip("Ground speed that counts as running (blend 2). Taken from the PlayerController when there is one.")]
         public float runSpeed = 8f;
+        [Tooltip("Side-step and backpedal speeds as a share of walkSpeed (PlayerController's strafe/back factors when there is one): " +
+                 "the strafe and backpedal clips were made at those speeds, so at full side or back speed they play at full stride.")]
+        [Range(0.3f, 1f)] public float sideFactor = 1f, backFactor = 1f;
         [Tooltip("How much further out diagonal movement is pushed in the blend tree, so it mixes the two nearest clips without idle.")]
         public float diagonalPush = 0.15f;
         [Tooltip("Floor this close under the feet still counts as standing (bumpy ground), metres.")]
         public float groundProbe = 0.45f;
         [Tooltip("Smoothing of the movement blend, seconds.")]
         public float blendDamping = 0.12f;
+        [Tooltip("Slower than this (m/s) counts as standing still for the clips: the controller's leftover creep (ground " +
+                 "snapping, a nudge) no longer mixes a bit of the walk into the idle, which pumped the crouched head up and down.")]
+        public float moveDeadzone = 0.15f;
         [Tooltip("How fast the upper-body action layer fades in and out (weight per second).")]
         public float layerFade = 8f;
 
@@ -33,6 +39,10 @@ namespace ZombieRush.Player
         public Transform rightHandSocket, leftHandSocket;
         [Tooltip("Eye position for a first-person camera that follows the body.")]
         public Transform eyeAnchor;
+
+        [Header("Animation sets")]
+        [Tooltip("Body animation set per kind of gun. Empty = keep the Animator's own controller.")]
+        public ZombieRush.Data.PlayerClipSetConfig clipSets;
 
         static readonly int MoveX = Animator.StringToHash("MoveX");
         static readonly int MoveY = Animator.StringToHash("MoveY");
@@ -47,6 +57,10 @@ namespace ZombieRush.Player
         CharacterController body;
         PlayerController player;
         int upperLayer = -1;
+        int torsoLayer = -1;
+        float torsoWeight;
+        bool driveMoving, driveGrounded, driveCrouching;   // the last Drive: what the torso layer follows
+        RuntimeAnimatorController layerSource;   // the controller upperLayer was read from
         float upperBusy;   // seconds left of the current upper-body action
         float upperWeight;
         bool dead;
@@ -61,8 +75,11 @@ namespace ZombieRush.Player
             animator = GetComponent<Animator>();
             body = GetComponentInParent<CharacterController>();
             player = GetComponentInParent<PlayerController>();
-            if (player != null) { walkSpeed = player.walkSpeed; runSpeed = player.sprintSpeed; }
-            upperLayer = animator.runtimeAnimatorController != null ? animator.GetLayerIndex("UpperBody") : -1;
+            if (player != null)
+            {
+                walkSpeed = player.walkSpeed; runSpeed = player.sprintSpeed;
+                sideFactor = player.strafeSpeedFactor; backFactor = player.backSpeedFactor;
+            }
         }
 
         void Update()
@@ -73,11 +90,26 @@ namespace ZombieRush.Player
                 Drive(body.velocity, player != null && player.IsCrouching, Time.time - lastGrounded < CoyoteTime);
             }
 
+            if (animator.runtimeAnimatorController != layerSource)
+            {
+                // a new animation set (UseClipSet, or the intro handing the body back): its own layer order
+                layerSource = animator.runtimeAnimatorController;
+                upperLayer = layerSource != null ? animator.GetLayerIndex("UpperBody") : -1;
+                torsoLayer = layerSource != null && clipSets != null ? animator.GetLayerIndex(clipSets.torsoLayer) : -1;
+                torsoWeight = 0f;
+            }
             if (upperLayer >= 0)
             {
                 upperBusy -= Time.deltaTime;
                 upperWeight = Mathf.MoveTowards(upperWeight, upperBusy > 0f ? 1f : 0f, layerFade * Time.deltaTime);
                 animator.SetLayerWeight(upperLayer, upperWeight);
+            }
+            if (torsoLayer >= 0)
+            {
+                // moving on the ground (not crouched): the standing torso is mixed in, so the run sways less
+                bool calm = driveMoving && driveGrounded && !driveCrouching && !dead;
+                torsoWeight = Mathf.MoveTowards(torsoWeight, calm ? clipSets.torsoSteady : 0f, layerFade * Time.deltaTime);
+                animator.SetLayerWeight(torsoLayer, torsoWeight);
             }
         }
 
@@ -97,10 +129,19 @@ namespace ZombieRush.Player
             Vector3 local = transform.InverseTransformDirection(worldVelocity);
             local.y = 0f;
             float speed = local.magnitude;
-            float amount = speed <= walkSpeed ? speed / Mathf.Max(0.01f, walkSpeed)
-                                              : 1f + (speed - walkSpeed) / Mathf.Max(0.01f, runSpeed - walkSpeed);
-            Vector3 dir = Vector3.zero;
+            // the full-stride speed in this direction: walkSpeed straight ahead, less to the side and back (an ellipse
+            // through the clips' own speeds), so a full-speed strafe or backpedal plays its clip whole, with no idle mixed in
+            float refWalk = walkSpeed;
             if (speed > 0.05f)
+            {
+                float ux = local.x / speed, uz = local.z / speed;
+                float fz = uz >= 0f ? 1f : backFactor;
+                refWalk = walkSpeed / Mathf.Sqrt(ux * ux / (sideFactor * sideFactor) + uz * uz / (fz * fz));
+            }
+            float amount = speed <= refWalk ? speed / Mathf.Max(0.01f, refWalk)
+                                            : 1f + (speed - refWalk) / Mathf.Max(0.01f, runSpeed - refWalk);
+            Vector3 dir = Vector3.zero;
+            if (speed > moveDeadzone)
             {
                 Vector3 unit = local / speed;
                 // The blend tree only has straight clips (forward, back, strafes). Between two of them
@@ -114,6 +155,20 @@ namespace ZombieRush.Player
             animator.SetFloat(MoveY, dir.z, blendDamping, Time.deltaTime);
             animator.SetBool(Crouch, crouching);
             animator.SetBool(Grounded, grounded);
+            driveMoving = speed > moveDeadzone; driveGrounded = grounded; driveCrouching = crouching;
+        }
+
+        /// Plays the body animation set made for this kind of gun (rifle, pistol, shotgun).
+        public void UseClipSet(ZombieRush.Weapons.GunStyle style)
+        {
+            if (clipSets == null || animator == null) return;
+            var c = style == ZombieRush.Weapons.GunStyle.Pistol ? clipSets.pistol
+                  : style == ZombieRush.Weapons.GunStyle.Shotgun && clipSets.shotgun != null ? clipSets.shotgun : clipSets.rifle;
+            if (c == null || animator.runtimeAnimatorController == c) return;
+            animator.runtimeAnimatorController = c;
+            layerSource = null;   // Update reads the new layer order
+            upperBusy = 0f; upperWeight = 0f;
+            if (dead) animator.SetTrigger(DieId);
         }
 
         public void PlayFire() => Upper(FireId, 0.25f);

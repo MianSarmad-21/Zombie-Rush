@@ -39,7 +39,6 @@ namespace ZombieRush.Audio
         float musicFade = 1f; // 0..1, fades out then in when the track changes
         float lastHurt, lastCoin;
         int lastCoins = -1;
-        float lastZoneRadius = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Bootstrap()
@@ -92,8 +91,7 @@ namespace ZombieRush.Audio
             GameEvents.OnWaveStarted += HandleWaveStarted;
             GameEvents.OnWaveCompleted += HandleWaveCompleted;
             GameEvents.OnCoinsChanged += HandleCoins;
-            GameEvents.OnZoneChanged += HandleZone;
-            GameEvents.OnZoneExpandFailed += HandleDenied;
+            GameEvents.OnZoneExpanding += HandleZoneExpanding;
             GameEvents.OnPlayerHealthChanged += HandlePlayerHealth;
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnGameStateChanged += HandleGameState;
@@ -110,8 +108,7 @@ namespace ZombieRush.Audio
             GameEvents.OnWaveStarted -= HandleWaveStarted;
             GameEvents.OnWaveCompleted -= HandleWaveCompleted;
             GameEvents.OnCoinsChanged -= HandleCoins;
-            GameEvents.OnZoneChanged -= HandleZone;
-            GameEvents.OnZoneExpandFailed -= HandleDenied;
+            GameEvents.OnZoneExpanding -= HandleZoneExpanding;
             GameEvents.OnPlayerHealthChanged -= HandlePlayerHealth;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnGameStateChanged -= HandleGameState;
@@ -221,7 +218,6 @@ namespace ZombieRush.Audio
         void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             lastCoins = -1;
-            lastZoneRadius = -1f;
             lastHealth = -1f;
             combat = false;
             playerDown = false;
@@ -311,7 +307,6 @@ namespace ZombieRush.Audio
         void HandleWaveAnnounced(int wave) { if (library != null) PlayUI(library.waveStart, 0.9f); }
         void HandleWaveStarted(int wave) => combat = true;
         void HandleWaveCompleted(int wave, float breather) { combat = false; if (library != null) PlayUI(library.waveCleared, 0.9f); }
-        void HandleDenied() { if (library != null) PlayUI(library.denied, 0.8f); }
         void HandlePurchased(string id) { if (library != null) PlayUI(library.purchase, 0.9f); }
 
         void HandleCoins(int total)
@@ -326,11 +321,7 @@ namespace ZombieRush.Audio
             }
         }
 
-        void HandleZone(float radius, float max, int cost)
-        {
-            if (lastZoneRadius >= 0f && radius > lastZoneRadius + 0.01f && library != null) PlayUI(library.zoneExpand, 0.9f);
-            lastZoneRadius = radius;
-        }
+        void HandleZoneExpanding(float radius) { if (library != null) PlayUI(library.zoneExpand, 0.9f); }
 
         float lastHealth = -1f;
 

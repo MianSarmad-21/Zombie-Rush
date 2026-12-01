@@ -38,8 +38,10 @@ namespace ZombieRush.UI
         public static bool Editing
         {
             get => editing;
-            set { editing = value; if (Instance != null) Instance.Refresh(); }
+            set { editing = value; if (Instance != null) Instance.Refresh(); EditingChanged?.Invoke(); }
         }
+        /// The HUD editor opened or closed (the HUD canvas shows while editing, even in the lobby).
+        public static event System.Action EditingChanged;
 
         GameState state = GameState.Playing;
 
@@ -49,6 +51,7 @@ namespace ZombieRush.UI
             BuildLayout();   // before the controls first switch on (the stick remembers its home spot then)
             GameSettings.Changed += Refresh;
             GameEvents.OnGameStateChanged += HandleState;
+            GameInput.MenuChanged += Refresh;
             Refresh();
         }
 
@@ -57,6 +60,7 @@ namespace ZombieRush.UI
             if (Instance == this) Instance = null;
             GameSettings.Changed -= Refresh;
             GameEvents.OnGameStateChanged -= HandleState;
+            GameInput.MenuChanged -= Refresh;
         }
 
         void HandleState(GameState newState)
@@ -67,7 +71,7 @@ namespace ZombieRush.UI
 
         void Refresh()
         {
-            bool show = GameSettings.UseTouchControls && (state == GameState.Playing || editing);
+            bool show = GameSettings.UseTouchControls && ((state == GameState.Playing && !GameInput.MenuOpen) || editing);
             if (controlsRoot != null && controlsRoot.activeSelf != show) controlsRoot.SetActive(show);
             if (!show) GameInput.ResetTouchState();
         }

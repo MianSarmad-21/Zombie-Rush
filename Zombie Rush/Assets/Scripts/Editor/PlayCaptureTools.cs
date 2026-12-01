@@ -24,6 +24,7 @@ namespace ZombieRush.EditorTools
         static bool running;
         static double startTime;
         static int step;
+        static bool planPaused;   // the plan opened the pause menu itself: don't undo it as a focus-loss pause
         static readonly StringBuilder log = new StringBuilder();
 
         static PlayCaptureTools()
@@ -63,6 +64,7 @@ namespace ZombieRush.EditorTools
             plan = null;
             log.Clear();
             startTime = EditorApplication.timeSinceStartup;
+            planPaused = false;
             EditorApplication.update += Tick;
         }
 
@@ -94,7 +96,7 @@ namespace ZombieRush.EditorTools
                 var switcher = PlayerViewSwitcher.Local;
                 if (switcher == null && SessionState.GetString(ModeKey, "") == "retry" && step > 0 && t < 200) { nextTime = t + 0.5; return; }   // the level is reloading
                 if (switcher == null) { Finish("FAILED: no PlayerViewSwitcher in play."); return; }
-                ZombieRush.Core.GameManager.Instance?.Resume(); // undo a focus-loss pause
+                if (!planPaused) ZombieRush.Core.GameManager.Instance?.Resume(); // undo a focus-loss pause
                 if (step == 0 && !ZombieRush.Net.NetSession.IsRunning && SessionState.GetString(ModeKey, "") == "uishots")
                 {
                     // the lobby first, as the player sees it, before any match starts
@@ -113,7 +115,7 @@ namespace ZombieRush.EditorTools
                         // a real online squad through Unity Relay: the plan reports the code or the error
                         ZombieRush.Net.NetSession.Status += s => relayLog.AppendLine("  status: " + s);
                         relayTask = ZombieRush.Net.NetSession.HostSquadAsync();
-                        ZombieRush.Effects.IntroCutscene.Enabled = m == "intro" || m == "introsquad";   // the helicopter intro only in its own tests
+                        ZombieRush.Effects.IntroCutscene.Enabled = m == "intro" || m == "introsquad" || m == "introstart";   // the helicopter intro only in its own tests
                         ZombieRush.Effects.IntroCutscene.PreviewSquad = m == "introsquad";   // the squad seating, without a network
                         ZombieRush.Core.GameManager.Instance?.BeginMatch();
                         var lob = Object.FindAnyObjectByType<ZombieRush.Net.NetLobbyUI>();
@@ -122,7 +124,7 @@ namespace ZombieRush.EditorTools
                     }
                     bool ok = m.StartsWith("net") ? ZombieRush.Net.NetSession.StartDirectHost() : ZombieRush.Net.NetSession.StartSolo();
                     if (!ok) { Finish("FAILED: could not start the match."); return; }
-                    ZombieRush.Effects.IntroCutscene.Enabled = m == "intro" || m == "introsquad";   // the helicopter intro only in its own tests
+                    ZombieRush.Effects.IntroCutscene.Enabled = m == "intro" || m == "introsquad" || m == "introstart";   // the helicopter intro only in its own tests
                     ZombieRush.Effects.IntroCutscene.PreviewSquad = m == "introsquad";   // the squad seating, without a network
                     ZombieRush.Core.GameManager.Instance?.BeginMatch();
                     var lobby = Object.FindAnyObjectByType<ZombieRush.Net.NetLobbyUI>();
@@ -167,7 +169,7 @@ namespace ZombieRush.EditorTools
                     log.AppendLine($"  {tag} t={Time.time:0.0}: running {ZombieRush.Net.NetSession.IsRunning} server {ZombieRush.Net.NetSession.IsServer} mode {ZombieRush.Net.NetSession.Mode} " +
                         $"nm {(nm == null ? "none" : $"{nm.GetEntityId()} listening {nm.IsListening} shutting {nm.ShutdownInProgress}")} state {(gm2 != null ? gm2.State.ToString() : "-")} " +
                         $"match {(ZombieRush.Net.MatchNet.Instance != null)} battle {(ZombieRush.World.SafeBase.Instance != null && ZombieRush.World.SafeBase.Instance.BattleStarted)} " +
-                        $"wave {(wm != null ? wm.CurrentWave : -1)} alive {(wm != null ? wm.AliveCount : -1)} zombies {Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None).Length} " +
+                        $"wave {(wm != null ? wm.CurrentWave : -1)} alive {(wm != null ? wm.AliveCount : -1)} zombies {Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>().Length} " +
                         $"player {(PlayerViewSwitcher.Local != null ? PlayerViewSwitcher.Local.transform.position.ToString("F0") : "none")}");
                 };
                 System.Action stepOut = () => { var s = PlayerViewSwitcher.Local; if (s != null) MoveToOpenSpot(s.transform, true); };
@@ -250,7 +252,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.1f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                 }));
                 int n = weapons.weapons.Length;
@@ -397,10 +399,65 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
+            if (mode == "zonegrow")
+            {
+                // The zone opening up on its own: the player stands just inside the edge, wave 5 is announced
+                // (warning) and cleared; the wall moves out one step. Wide shots
+                // from above, the radius and the player's distance from the centre over time.
+                var zm = ZombieRush.World.ZoneManager.Instance;
+                var pcc = switcher.GetComponent<CharacterController>();
+                if (zm == null) { p.Add((0.1f, () => log.AppendLine("  FAILED: no ZoneManager."))); return p; }
+                int every = Mathf.Max(1, zm.Config.wavesPerExpand);
+                Vector3 dir = Vector3.forward;
+                void Wide(string tag)
+                {
+                    var go = new GameObject("CaptureCam");
+                    try
+                    {
+                        var cam = go.AddComponent<Camera>();
+                        cam.fieldOfView = 60f;
+                        Vector3 at = switcher.transform.position;
+                        go.transform.position = at - dir * 14f + Vector3.up * 12f;
+                        go.transform.LookAt(at + dir * 4f);
+                        var rt = new RenderTexture(1280, 720, 24); cam.targetTexture = rt; cam.Render();
+                        RenderTexture.active = rt; var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
+                        Directory.CreateDirectory(Folder);
+                        File.WriteAllBytes($"{Folder}/Zone_{tag}.png", tex.EncodeToPNG());
+                        RenderTexture.active = null; cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+                    }
+                    finally { Object.DestroyImmediate(go); }
+                }
+                string State() => $"radius {zm.CurrentRadius:0.0} -> {zm.TargetRadius:0.0} (min {zm.minRadius:0}, max {zm.maxRadius:0}), next expansion after wave {zm.NextExpandWave}, " +
+                                  $"player {Vector3.Distance(new Vector3(switcher.transform.position.x, 0f, switcher.transform.position.z), new Vector3(zm.center.x, 0f, zm.center.z)):0.0} m from the centre, inside {zm.Shape.Contains(switcher.transform.position)}";
+                p.Add((0.3f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    dir = zm.Forward != Vector3.zero ? zm.Forward : Vector3.forward;
+                    Vector3 at = zm.center + dir * (zm.CurrentRadius - 2f);
+                    if (pcc != null) pcc.enabled = false;
+                    switcher.transform.SetPositionAndRotation(at + Vector3.up * 1f, Quaternion.LookRotation(-dir, Vector3.up));
+                    if (pcc != null) pcc.enabled = true;
+                    log.AppendLine($"  start: {State()}");
+                }));
+                p.Add((0.8f, () => { Wide("Start"); ZombieRush.Core.GameEvents.RaiseWaveAnnounced(every); log.AppendLine($"  wave {every} announced: {State()}"); }));
+                p.Add((0.5f, () => { ScreenCapture.CaptureScreenshot($"{Folder}/Zone_Warn.png"); }));
+                p.Add((0.3f, () => { ZombieRush.Core.GameEvents.RaiseWaveCompleted(every, 5f); log.AppendLine($"  wave {every} cleared: {State()}"); }));
+                for (int k = 0; k < 8; k++)
+                {
+                    int f = k;
+                    p.Add((1.0f, () => { log.AppendLine($"  +{f + 1} s: {State()}"); if (f == 2) { Wide("Moving"); ScreenCapture.CaptureScreenshot($"{Folder}/Zone_Toast.png"); } }));
+                }
+                p.Add((0.2f, () => { Wide("Done"); log.AppendLine($"  done: {State()}"); }));
+                return p;
+            }
+
             if (mode == "chests")
             {
                 // Loot chests + zone fog: the fog from inside the zone; chests spawned for wave 1; one opened for real
-                // (hold E through the touch path), shots of every stage; the loot picked up; the zone fund paid into.
+                // (hold E through the touch path), shots of every stage; the loot picked up.
                 var sbase = ZombieRush.World.SafeBase.Instance;
                 var zm = ZombieRush.World.ZoneManager.Instance;
                 var ph = switcher.GetComponent<PlayerHealth>();
@@ -426,9 +483,9 @@ namespace ZombieRush.EditorTools
                 {
                     switcher.SetView(CharacterView.FirstPerson);
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var fx = zm.boundaryVisual != null ? zm.boundaryVisual.GetComponent<ZombieRush.World.ZoneBoundaryFX>() : null;
-                    log.AppendLine($"  zone radius {zm.CurrentRadius:0}, fog {(fx != null && fx.fogMaterial != null ? fx.fogMaterial.name : "OFF")}; price {zm.ExpandCost}, fund {zm.Fund}");
+                    log.AppendLine($"  zone radius {zm.CurrentRadius:0}, fog {(fx != null && fx.fogMaterial != null ? fx.fogMaterial.name : "OFF")}; next expansion after wave {zm.NextExpandWave}");
                 }));
                 // fog: from 8 m inside the zone wall looking out, and from the base door looking out
                 Vector3 outDir = (sbase.Center - zm.center).sqrMagnitude > 1f ? (sbase.Center - zm.center).normalized : Vector3.forward;
@@ -477,8 +534,8 @@ namespace ZombieRush.EditorTools
                 p.Add((0.9f, () =>
                 {
                     Put(chest.transform.position + chest.transform.forward * 4f + chest.transform.right * 1.2f, chest.transform.position + chest.transform.forward * 1f, 22f);
-                    log.AppendLine("  loot on the ground: " + string.Join(", ", Object.FindObjectsByType<ZombieRush.World.ChestReward>(FindObjectsSortMode.None).Select(r => r.kind + " " + r.amount)
-                        .Concat(Object.FindObjectsByType<ZombieRush.World.AmmoPickup>(FindObjectsSortMode.None).Where(a => a.name.StartsWith("AmmoDrop")).Select(a => "Ammo " + a.weapon.weaponName + " " + a.amount))));
+                    log.AppendLine("  loot on the ground: " + string.Join(", ", Object.FindObjectsByType<ZombieRush.World.ChestReward>().Select(r => r.kind + " " + r.amount)
+                        .Concat(Object.FindObjectsByType<ZombieRush.World.AmmoPickup>().Where(a => a.name.StartsWith("AmmoDrop")).Select(a => "Ammo " + a.weapon.weaponName + " " + a.amount))));
                 }));
                 p.Add((0.4f, () => Snap("Open")));
                 // walk over the loot (health dropped first so a medkit is wanted)
@@ -492,26 +549,12 @@ namespace ZombieRush.EditorTools
                 {
                     p.Add((0.5f, () =>
                     {
-                        var items = Object.FindObjectsByType<ZombieRush.World.ChestReward>(FindObjectsSortMode.None).Select(r => r.transform)
-                            .Concat(Object.FindObjectsByType<ZombieRush.World.AmmoPickup>(FindObjectsSortMode.None).Where(a => a.name.StartsWith("AmmoDrop")).Select(a => a.transform)).ToList();
+                        var items = Object.FindObjectsByType<ZombieRush.World.ChestReward>().Select(r => r.transform)
+                            .Concat(Object.FindObjectsByType<ZombieRush.World.AmmoPickup>().Where(a => a.name.StartsWith("AmmoDrop")).Select(a => a.transform)).ToList();
                         if (items.Count > 0) Put(items[0].position, items[0].position + chest.transform.forward, 30f);
                     }));
                 }
                 p.Add((0.5f, () => { Snap("Collected"); log.AppendLine($"  after walking over the loot: health {hp:0} -> {ph.CurrentHealth:0}, armour {ar:0} -> {ph.CurrentArmor:0}, reserve {ammo} -> {inv.GetReserveAmmo(pwc.CurrentWeapon.data)}"); }));
-                // zone fund: give the player coins and press P twice (part, then the rest)
-                p.Add((0.3f, () =>
-                {
-                    var wallet = PlayerCurrency.Instance;
-                    int price = zm.ExpandCost;
-                    wallet.AddCoins(price / 2);
-                    float r0 = zm.CurrentRadius;
-                    zm.ExpandZone();
-                    log.AppendLine($"  zone fund: price {price}, paid {price / 2} -> fund {zm.Fund}, remaining {zm.Remaining}, radius {r0:0} -> {zm.CurrentRadius:0}");
-                    Snap("FundToast");
-                    wallet.AddCoins(price);
-                    zm.ExpandZone();
-                    log.AppendLine($"  paid the rest -> radius {zm.CurrentRadius:0}, fund {zm.Fund}, coins left {wallet.Coins}, next price {zm.ExpandCost}");
-                }));
                 return p;
             }
 
@@ -548,7 +591,7 @@ namespace ZombieRush.EditorTools
                 {
                     switcher.SetView(CharacterView.FirstPerson);
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     log.AppendLine($"  {tables.Length} tables, {lanterns.Length} lanterns; start: rifle unlocked {pwc.IsUnlocked(rifle)}, gun in hand {pwc.CurrentWeapon?.name}");
                 }));
                 // views: the row of tables from the hall, table 1 close up
@@ -827,6 +870,103 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
+            if (mode == "gatesin" || mode == "gatesroof")
+            {
+                // Power down with the player in the hall: where the zombies go and why (route notes, walk map at the player).
+                var sbase = ZombieRush.World.SafeBase.Instance;
+                var ph = switcher.GetComponent<PlayerHealth>();
+                System.Action<Vector3> put = pos =>
+                {
+                    if (Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.down, out var g, 4f, ~0, QueryTriggerInteraction.Ignore)) pos = g.point;   // short probe: a tall one lands on the hall roof
+                    var cc = switcher.GetComponent<CharacterController>();
+                    cc.enabled = false; switcher.transform.position = pos + Vector3.up * 0.05f; cc.enabled = true;
+                };
+                System.Action<string> zs = tag =>
+                {
+                    bool snap = ZombieRush.World.ArenaNavMesh.TrySnap(ph.transform.position, out var at, 3f);
+                    log.AppendLine($"  [{tag}] player {ph.transform.position} hp={ph.CurrentHealth:0} walkMapAtPlayer={snap} {at} powerDown={ZombieRush.World.BaseGates.PowerIsDown}");
+                    foreach (var z in ZombieRush.Zombie.ZombieHealth.Active)
+                    {
+                        if (z == null || z.IsDead) continue;
+                        var ai = z.GetComponent<ZombieRush.Zombie.ZombieAI>();
+                        log.AppendLine($"     {z.name} at {z.transform.position} d={Vector3.Distance(z.transform.position, ph.transform.position):0.0} in={sbase.Contains(z.transform.position)} guard={ai.IsGuarding} route='{ai.RouteNote}'");
+                    }
+                };
+                p.Clear();
+                p.Add((1.0f, () => MoveToOpenSpot(switcher.transform, true)));
+                if (mode == "gatesroof")
+                    p.Add((1.0f, () =>
+                    {
+                        // on the hall roof: the first surface straight down from high above the start point
+                        var top = sbase.playerStart.position + Vector3.up * 30f;
+                        if (Physics.Raycast(top, Vector3.down, out var r, 40f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            var cc = switcher.GetComponent<CharacterController>();
+                            cc.enabled = false; switcher.transform.position = r.point + Vector3.up * 0.05f; cc.enabled = true;
+                        }
+                    }));
+                else p.Add((1.0f, () => put(sbase.playerStart.position)));
+                p.Add((14f, () => zs("sealed")));
+                for (int i = 1; i <= 6; i++) { int k = i; p.Add((8f, () => zs($"{k * 8} s later"))); }
+                p.Add((0.5f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Play_Gates_inside.png"); zs("end"); }));
+                return p;
+            }
+
+            if (mode == "gates")
+            {
+                // Base gates (BaseGates): step out -> gates open, then seal with the player outside (locked out, power on);
+                // walking in puts the player back out; clear the wave -> open again; stay inside at the seal -> UV power down.
+                var gates = ZombieRush.World.BaseGates.Instance;
+                var sbase = ZombieRush.World.SafeBase.Instance;
+                var ph = switcher.GetComponent<PlayerHealth>();
+                var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>();
+                var uvp = Object.FindAnyObjectByType<ZombieRush.World.UVPerimeter>();
+                var gui = Object.FindAnyObjectByType<ZombieRush.UI.GateStatusUI>();
+                System.Action<string> st = tag =>
+                {
+                    int zin = 0, zall = 0; float near = 999f;
+                    foreach (var z in ZombieRush.Zombie.ZombieHealth.Active)
+                    {
+                        if (z == null || z.IsDead) continue;
+                        zall++; if (sbase.Contains(z.transform.position)) zin++;
+                        near = Mathf.Min(near, Vector3.Distance(z.transform.position, ph.transform.position));
+                    }
+                    float light = uvp != null && uvp.lights.Length > 0 && uvp.lights[0] != null ? uvp.lights[0].intensity : -1f;
+                    log.AppendLine($"  [{tag}] gates={gates.Phase} left={gates.SecondsLeft:0.0} warn={gates.Warning} powerDown={gates.PowerDown} " +
+                                   $"wave={wm.CurrentWave} remaining={wm.RemainingInWave} inBase={ph.InSafeBase} lockedOut={ph.LockedOut} protected={ph.Protected} " +
+                                   $"fireOK={ZombieRush.World.SafeBase.FiringAllowedAt(ph.transform.position)} hp={ph.CurrentHealth:0} light={light:0.0} " +
+                                   $"zombies={zall} zInBase={zin} nearest={near:0.0} hud='{(gui != null ? gui.label.text : "-")}' hudAlpha={(gui != null ? gui.group.alpha : -1f):0.00}");
+                };
+                System.Action<string> hud = n => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Play_Gates_{n}.png"); };
+                System.Action killAll = () => { foreach (var z in ZombieRush.Zombie.ZombieHealth.Active.ToArray()) if (z != null && !z.IsDead) z.TakeDamage(100000f); };
+                System.Action<Vector3> put = pos =>
+                {
+                    if (Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.down, out var g, 4f, ~0, QueryTriggerInteraction.Ignore)) pos = g.point;   // short probe: a tall one lands on the hall roof
+                    var cc = switcher.GetComponent<CharacterController>();
+                    cc.enabled = false; switcher.transform.position = pos + Vector3.up * 0.05f; cc.enabled = true;
+                };
+
+                p.Clear();   // no open-spot move first: that can step out of the base and start the fight early
+                p.Add((0.5f, () => { st("start, inside"); }));
+                p.Add((1.0f, () => { MoveToOpenSpot(switcher.transform, true); st("stepped out"); }));
+                p.Add((4.0f, () => { st("first window"); hud("1_closing"); }));
+                p.Add((7.5f, () => st("after seal (expect sealed, power on, locked out)")));
+                p.Add((0.5f, () => { hud("2_sealed"); put(sbase.playerStart.position); st("teleported deep inside, same frame"); }));
+                p.Add((0.5f, () => st("next frames (expect pushed out, inBase=False)")));
+                p.Add((0.5f, () => { put(sbase.EdgePoint(ph.transform.position, -0.5f)); st("half a metre inside the edge"); }));
+                p.Add((0.5f, () => st("next frames (expect pushed out)")));
+                for (int i = 0; i < 12; i++) { int k = i; p.Add((1.5f, () => { killAll(); if (k % 4 == 0) st($"clearing wave {k}"); })); }
+                p.Add((1.0f, () => st("wave cleared (expect open 20, lockedOut=False)")));
+                p.Add((1.0f, () => { put(sbase.playerStart.position); st("back inside the hall"); }));
+                p.Add((3.0f, () => { st("open, inside"); hud("3_open"); }));
+                p.Add((15.5f, () => st("about to seal")));
+                p.Add((1.0f, () => st("sealed with player inside (expect powerDown=True, protected=False, fireOK=True)")));
+                p.Add((2.5f, () => { st("power failed, lamps dark"); hud("4_powerdown"); }));
+                for (int i = 0; i < 6; i++) p.Add((5f, () => st("zombies coming in")));
+                p.Add((0.5f, () => { killAll(); st("done"); }));
+                return p;
+            }
+
             if (mode == "breach")
             {
                 // The zombie spawn "ground breach": two zombies surface 6-9 m in front of the player (third person);
@@ -835,7 +975,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.5f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     MoveToOpenSpot(switcher.transform, true);
                     switcher.SetView(CharacterView.ThirdPerson);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
@@ -904,7 +1044,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.5f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     MoveToOpenSpot(switcher.transform, true);
                     var sbase = ZombieRush.World.SafeBase.Instance;
                     if (sbase != null)
@@ -964,7 +1104,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var pf = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Zombie_{nm}.prefab");
                     Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
                     z = Object.Instantiate(pf, switcher.transform.position + f * 3f, Quaternion.LookRotation(-f, Vector3.up));
@@ -1008,7 +1148,7 @@ namespace ZombieRush.EditorTools
                     UnityEditorInternal.InternalEditorUtility.RepaintAllViews();   // the capture is written on the Game view's next paint
                 }
                 var gm = ZombieRush.Core.GameManager.Instance;
-                p.Add((1.5f, () => { ZombieRush.Core.GameSettings.Controls = ZombieRush.Core.ControlScheme.KeyboardMouse; switcher.SetView(CharacterView.FirstPerson); }));
+                p.Add((1.5f, () => { ZombieRush.Core.GameSettings.ControlsOverride = ZombieRush.Core.ControlScheme.KeyboardMouse; switcher.SetView(CharacterView.FirstPerson); }));
                 p.Add((1.0f, () => { ZombieRush.Core.GameEvents.RaiseWaveAnnounced(4); }));
                 p.Add((0.6f, () => Shot2("Banner")));
                 p.Add((3.5f, () =>
@@ -1021,15 +1161,20 @@ namespace ZombieRush.EditorTools
                 p.Add((1.0f, () => Shot2("HUD_PC")));
                 p.Add((0.5f, () => { var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.TakeDamage(50f); }));
                 p.Add((1.0f, () => Shot2("HUD_PC_Hurt")));
-                p.Add((1.5f, () => { var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) { if (ph.IsDead) ph.Revive(); ph.FullHeal(); } ZombieRush.Core.GameSettings.Controls = ZombieRush.Core.ControlScheme.Touch; }));
+                p.Add((1.5f, () => { var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) { if (ph.IsDead) ph.Revive(); ph.FullHeal(); } ZombieRush.Core.GameSettings.ControlsOverride = ZombieRush.Core.ControlScheme.Touch; }));
                 p.Add((2.0f, () => Shot2("HUD_Touch")));
-                p.Add((2.0f, () => { ZombieRush.Core.GameSettings.Controls = ZombieRush.Core.ControlScheme.KeyboardMouse; gm.TogglePause(); }));
-                p.Add((2.0f, () => Shot2("Pause")));
+                p.Add((2.0f, () => { ZombieRush.Core.GameSettings.ControlsOverride = ZombieRush.Core.ControlScheme.KeyboardMouse; planPaused = true; ZombieRush.Core.GameManager.Instance.TogglePause(); }));
+                p.Add((2.0f, () =>
+                {
+                    var kf = Object.FindAnyObjectByType<ZombieRush.UI.KillFeedUI>(FindObjectsInactive.Include);
+                    log.AppendLine($"  pause shot: state {ZombieRush.Core.GameManager.Instance.State}, timeScale {Time.timeScale}, kill feed shown {(kf != null && kf.root.gameObject.activeInHierarchy)}");
+                    Shot2("Pause");
+                }));
                 p.Add((2.0f, () => { }));
                 p.Add((0.3f, () => { var o = Object.FindAnyObjectByType<ZombieRush.UI.OptionsMenuUI>(FindObjectsInactive.Include); if (o != null) o.Open(); }));
                 p.Add((2.0f, () => Shot2("Options")));
                 p.Add((2.0f, () => { }));
-                p.Add((0.3f, () => { var o = Object.FindAnyObjectByType<ZombieRush.UI.OptionsMenuUI>(FindObjectsInactive.Include); if (o != null) o.Close(); gm.TogglePause(); }));
+                p.Add((0.3f, () => { var o = Object.FindAnyObjectByType<ZombieRush.UI.OptionsMenuUI>(FindObjectsInactive.Include); if (o != null) o.Close(); planPaused = false; ZombieRush.Core.GameManager.Instance.Resume(); }));
                 p.Add((0.5f, () => { gm.autoRestartDelay = 0f; var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.TakeDamage(99999f); }));   // the game over screen opens on death
                 p.Add((2.5f, () => Shot2("GameOver")));
                 return p;
@@ -1114,7 +1259,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
                     z = Spawn("Wanderer", 4f, false);
                 }));
@@ -1146,8 +1291,8 @@ namespace ZombieRush.EditorTools
                         var an = z.GetComponentInChildren<Animator>();
                         var st = an.GetCurrentAnimatorStateInfo(0);
                         string state = st.IsName("Spit") ? "Spit" : st.IsName("Attack") ? "ATTACK (claw)" : st.IsName("Idle") ? "Idle" : st.IsName("Walk") ? "Walk" : st.IsName("Run") ? "Run" : "other";
-                        int globs = Object.FindObjectsByType<ZombieRush.Zombie.AcidGlob>(FindObjectsSortMode.None).Length;
-                        int puddles = Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>(FindObjectsSortMode.None).Length;
+                        int globs = Object.FindObjectsByType<ZombieRush.Zombie.AcidGlob>().Length;
+                        int puddles = Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>().Length;
                         log.AppendLine($"  ghoul t{kk * 0.35f:0.0}: {d.magnitude:0.0} m away, {state}, globs {globs}, puddles {puddles}");
                         if (kk % 3 == 0) Close($"Fx_Ghoul_{kk:00}", (z.transform.position + switcher.transform.position) * 0.5f + Vector3.up * 0.5f,
                                               (z.transform.position + switcher.transform.position) * 0.5f + Side() * 9f + Vector3.up * 3f);
@@ -1155,7 +1300,7 @@ namespace ZombieRush.EditorTools
                 }
                 p.Add((0.1f, () =>
                 {
-                    var pz = Object.FindFirstObjectByType<ZombieRush.Zombie.ToxicZone>();
+                    var pz = Object.FindAnyObjectByType<ZombieRush.Zombie.ToxicZone>();
                     if (pz != null) Close("Fx_Puddle", pz.transform.position, pz.transform.position - f * 2.5f + Side() * 1.5f + Vector3.up * 2.2f);
                 }));
                 // its death: the belly bursts
@@ -1187,7 +1332,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     ph = switcher.GetComponent<PlayerHealth>();
                 }));
                 foreach (var name in new[] { "Wanderer", "Runner", "Ghoul", "Horror" })
@@ -1195,7 +1340,7 @@ namespace ZombieRush.EditorTools
                     string nm = name;
                     p.Add((0.2f, () =>
                     {
-                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                         if (ph != null) { ph.FullHeal(); lastHp = ph.CurrentHealth; }
                         var pf = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Zombie_{nm}.prefab");
                         Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
@@ -1232,7 +1377,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                 }));
                 for (int i = 0; i < weapons.weapons.Length; i++)
@@ -1348,7 +1493,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                     RenderPipelineManager.beginCameraRendering += rec;
                 }));
@@ -1387,7 +1532,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                     switcher.SetView(CharacterView.ThirdPerson);
                 }));
@@ -1421,7 +1566,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                     switcher.SetView(CharacterView.FirstPerson);
                 }));
@@ -1448,7 +1593,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                 }));
                 foreach (var view in new[] { CharacterView.FirstPerson, CharacterView.ThirdPerson })
@@ -1510,10 +1655,96 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
-            if (mode == "intro" || mode == "introsquad")
+            if (mode == "skinfx" || mode.StartsWith("skinfx "))
+            {
+                // Gun skins (ZombieRush.Cosmetics) on one gun ("skinfx" = pistol legendaries; "skinfx rifle" = every rifle
+                // skin): for each, first then third person: the gun held (look, animated glow, gun particles); a legendary
+                // skin also gets one shot (muzzle burst, tracer colour) and the zombie ahead killed as if by that gun (its
+                // kill effect) at 0.15 / 0.5 / 1.1 / 2.6 s. Images Docs/Look/SkinFx_<gun>_<skin>_<view>_*.png
+                // ("skinfx" alone: SkinFx_<skin>_<view>_*). The test's skin ownership is removed at the end.
+                GameObject z = null;
+                string gunKey = mode.Length > 7 ? mode.Substring(7).Trim().ToLowerInvariant() : "pistol";
+                string[] skinIds = mode == "skinfx" ? new[] { "pistol.inferno", "pistol.voltage" }
+                    : ZombieRush.Cosmetics.GunSkinCatalog.Current.ForWeapon(gunKey).Select(k => k.id).ToArray();
+                int pistol = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.name.IndexOf(gunKey, System.StringComparison.OrdinalIgnoreCase) >= 0));
+                string prefix = mode == "skinfx" ? "" : gunKey + "_";
+                p.Add((0.3f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
+                    var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
+                }));
+                foreach (var skinId in skinIds)
+                    foreach (var view in new[] { CharacterView.FirstPerson, CharacterView.ThirdPerson })
+                    {
+                        string sid = skinId; var v = view;
+                        string tag = $"{prefix}{sid.Substring(sid.IndexOf('.') + 1)}_{v}";
+                        var skinAsset = ZombieRush.Cosmetics.GunSkinCatalog.Current.Find(sid);
+                        bool legendary = skinAsset != null && skinAsset.HasFx;
+                        p.Add((0.6f, () =>
+                        {
+                            ZombieRush.Cosmetics.GunSkins.Grant(sid);
+                            ZombieRush.Cosmetics.GunSkins.Equip(gunKey, sid);
+                            switcher.SetView(v);
+                            weapons.Unlock(weapons.weapons[pistol].data); weapons.SelectWeapon(pistol); weapons.RefillAmmo();
+                            if (z != null) Object.Destroy(z);
+                            var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Zombie_Wanderer.prefab");
+                            Vector3 f = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+                            z = Object.Instantiate(pf, switcher.transform.position + f * 5f, Quaternion.LookRotation(-f, Vector3.up));
+                            var rz = z.GetComponent<ZombieRush.Zombie.ZombieSpawnRise>(); if (rz != null) rz.enabled = false;
+                            var ai = z.GetComponent<ZombieRush.Zombie.ZombieAI>(); if (ai != null) ai.enabled = false;
+                            var chest = z.transform.position + Vector3.up * 1.2f;
+                            player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(chest - player.transform.position, Vector3.up), Vector3.up);
+                        }));
+                        float pitchNow = 0f;
+                        for (int it = 0; it < 4; it++)
+                            p.Add((0.15f, () =>
+                            {
+                                var chest = z.transform.position + Vector3.up * 1.2f;
+                                Vector3 want = (chest - cam.transform.position).normalized, have = cam.transform.forward;
+                                float dyaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(have, Vector3.up), Vector3.ProjectOnPlane(want, Vector3.up), Vector3.up);
+                                player.transform.rotation = Quaternion.Euler(0f, dyaw, 0f) * player.transform.rotation;
+                                pitchNow += (Mathf.Asin(have.y) - Mathf.Asin(want.y)) * Mathf.Rad2Deg;
+                                SetPitch(player, pitchNow);
+                            }));
+                        p.Add((1.2f, () => Shot(cam, $"SkinFx_{tag}_Hold")));
+                        if (!legendary) continue;
+                        p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Fire)));
+                        p.Add((0.03f, () => { ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire); Shot(cam, $"SkinFx_{tag}_Fire"); }));
+                        p.Add((0.4f, () =>
+                        {
+                            var h = z.GetComponent<ZombieRush.Zombie.ZombieHealth>();
+                            ZombieRush.Cosmetics.GunSkinFx.MarkHit(h, weapons.CurrentWeapon.data);
+                            h.Kill(true);
+                            var fxGo = z.GetComponentInChildren<ZombieRush.Cosmetics.SkinKillFx>(true);
+                            var skin = ZombieRush.Cosmetics.GunSkins.EquippedSkin(gunKey);
+                            var targets = Object.FindObjectsByType<ZombieRush.Cosmetics.GunSkinTarget>(FindObjectsInactive.Include);
+                            int systems = 0; foreach (var t in targets) systems += t.GetComponentsInChildren<ParticleSystem>(true).Length;
+                            log.AppendLine($"  {tag}: equipped {(skin != null ? skin.id : "none")}, fx {(skin != null && skin.HasFx)}, skin targets {targets.Length} " +
+                                           $"(particle systems on them {systems}), zombie dead {h.IsDead}, kill effect {(fxGo != null ? fxGo.name : "NONE")}");
+                        }));
+                        p.Add((0.15f, () => Shot(cam, $"SkinFx_{tag}_Kill1")));
+                        p.Add((0.35f, () => Shot(cam, $"SkinFx_{tag}_Kill2")));
+                        p.Add((0.6f, () => Shot(cam, $"SkinFx_{tag}_Kill3")));
+                        p.Add((1.5f, () => Shot(cam, $"SkinFx_{tag}_Kill4")));
+                    }
+                p.Add((0.1f, () =>
+                {
+                    if (z != null) Object.Destroy(z);
+                    ZombieRush.Cosmetics.GunSkins.Equip(gunKey, "");
+                    foreach (var sid in skinIds) PlayerPrefs.DeleteKey("zr.skins.owned." + sid);
+                    PlayerPrefs.Save();
+                }));
+                return p;
+            }
+
+            if (mode == "intro" || mode == "introsquad" || mode == "introstart")
             {
                 // The helicopter intro, played for real: the whole screen (letterbox and lines included) every 1.5 s
                 // of intro time, as Docs/Look/Intro_NN.png, and what was where; then that play started cleanly.
+                // "introstart": the opening fly-by only, every 0.25 s, to catch things popping in or out.
+                bool start = mode == "introstart";
+                float shotStep = start ? 0.25f : 1.5f, lastShot = start ? 7f : float.MaxValue;
                 p.Clear();   // no moving the player first: the intro starts from the match's own start
                 float nextShot = 0.5f; int shotNo = 0; bool ended = false;
                 for (int k = 0; k < 1500; k++)
@@ -1526,7 +1757,7 @@ namespace ZombieRush.EditorTools
                         {
                             ended = true;
                             var gm = ZombieRush.Core.GameManager.Instance;
-                            var table = Object.FindObjectsByType<ZombieRush.World.BasePickup>(FindObjectsSortMode.None).Where(b => b.kind == ZombieRush.World.PickupKind.Weapon)
+                            var table = Object.FindObjectsByType<ZombieRush.World.BasePickup>().Where(b => b.kind == ZombieRush.World.PickupKind.Weapon)
                                 .OrderBy(b => (b.transform.position - switcher.transform.position).sqrMagnitude).FirstOrDefault();
                             log.AppendLine($"  intro over: game state {(gm != null ? gm.State.ToString() : "-")}, main camera on {(cam != null && cam.enabled)}, view {switcher.View}, " +
                                            $"player at {switcher.transform.position:F1}, nearest weapon table {(table != null ? Vector3.Distance(table.transform.position, switcher.transform.position).ToString("0.0") + " m" : "none")}, " +
@@ -1535,13 +1766,13 @@ namespace ZombieRush.EditorTools
                             ScreenCapture.CaptureScreenshot($"{Folder}/Intro_After.png");
                             return;
                         }
-                        if (ic.Clock < nextShot) return;
+                        if (ic.Clock < nextShot || ic.Clock > lastShot) return;
                         var heli = GameObject.Find("IntroHelicopter");
                         var icam = GameObject.Find("IntroCamera");
                         log.AppendLine($"  Intro_{shotNo:00} at {ic.Clock:0.0} s: helicopter {(heli != null && heli.activeInHierarchy ? heli.transform.position.ToString("F0") : "-")}, camera {(icam != null ? icam.transform.position.ToString("F0") : "-")}, player {switcher.transform.position:F1}");
                         Directory.CreateDirectory(Folder);
                         ScreenCapture.CaptureScreenshot($"{Folder}/Intro_{shotNo:00}.png");
-                        shotNo++; nextShot += 1.5f;
+                        shotNo++; nextShot += shotStep;
                     }));
                 }
                 return p;
@@ -1566,7 +1797,7 @@ namespace ZombieRush.EditorTools
                     p.Add((0.6f, () =>
                     {
                         var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                         group.Clear();
                         maxRise = -99f;
                         ZombieRush.Zombie.ZombieAI.CrowdSpreading = on;
@@ -1684,7 +1915,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.5f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var sbase = ZombieRush.World.SafeBase.Instance;
                     if (sbase != null)
                     {
@@ -1701,7 +1932,7 @@ namespace ZombieRush.EditorTools
                     string tag = $"Looks_{look}";
                     p.Add((0.8f, () =>
                     {
-                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                        foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                         ZombieRush.Effects.LookDirector.Apply(look, false);
                         switcher.SetView(CharacterView.FirstPerson);
                         if (look == 0) log.AppendLine("  level: " + ZombieRush.Effects.LookDirector.Describe());
@@ -1747,7 +1978,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.5f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     switcher.SetView(CharacterView.FirstPerson);
                     SetPitch(player, 28f);   // looking down at the ground a few metres ahead
                     log.AppendLine($"  sounds made: tick {ZombieRush.Audio.ProceduralSfx.HitTick.length:0.000}s, headshot {ZombieRush.Audio.ProceduralSfx.Headshot.length:0.000}s, kill {ZombieRush.Audio.ProceduralSfx.KillThud.length:0.000}s");
@@ -1767,17 +1998,17 @@ namespace ZombieRush.EditorTools
                     p.Add((0.05f, () => { ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire); Shot(cam, $"Feel_{g}"); }));
                     p.Add((0.4f, () =>
                     {
-                        int impacts = GameObject.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None).Count(ps => ps.name == "BulletImpact");
-                        int holes = GameObject.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Count(r => r.name == "BulletHole" && r.gameObject.activeInHierarchy);
-                        int tracers = GameObject.FindObjectsByType<LineRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None).Count(l => l.name == "Tracer");
+                        int impacts = GameObject.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include).Count(ps => ps.name == "BulletImpact");
+                        int holes = GameObject.FindObjectsByType<MeshRenderer>().Count(r => r.name == "BulletHole" && r.gameObject.activeInHierarchy);
+                        int tracers = GameObject.FindObjectsByType<LineRenderer>(FindObjectsInactive.Include).Count(l => l.name == "Tracer");
                         log.AppendLine($"  {g}: impact bursts made {impacts}, bullet holes showing {holes}, tracer lines made {tracers}, magazine {weapons.CurrentWeapon.CurrentMagazine}");
                     }));
                 }
                 // close-up of the bullet holes: a temporary camera 0.7 m off the newest hole, looking straight at it
                 p.Add((0.3f, () =>
                 {
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
-                    var hole = GameObject.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).FirstOrDefault(r => r.name == "BulletHole" && r.gameObject.activeInHierarchy);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
+                    var hole = GameObject.FindObjectsByType<MeshRenderer>().FirstOrDefault(r => r.name == "BulletHole" && r.gameObject.activeInHierarchy);
                     if (hole == null) { log.AppendLine("  no bullet hole to look at"); return; }
                     var go = new GameObject("HoleCam");
                     var hc = go.AddComponent<Camera>();
@@ -1879,7 +2110,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.3f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     var ph0 = switcher.GetComponent<PlayerHealth>(); if (ph0 != null) ph0.enabled = false;
                     ZombieRush.Zombie.ZombieHealth.AnyDamaged += count;
                     switcher.SetView(CharacterView.FirstPerson);
@@ -1962,7 +2193,7 @@ namespace ZombieRush.EditorTools
                 {
                     if (fire == null || sbG == null) { log.AppendLine("  no GateFires / SafeBase"); return; }
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) { wm.StopAllCoroutines(); wm.enabled = false; }
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     if (phG != null) phG.enabled = false;
                     cG = sbG.Center; outDir = Vector3.ProjectOnPlane(fire.position - cG, Vector3.up).normalized;
                     log.AppendLine($"  gate fire {fire.name} at {Vector3.ProjectOnPlane(fire.position - cG, Vector3.up).magnitude:0.0} m, safe radius {sbG.radius:0.0}");
@@ -2014,7 +2245,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     MoveToOpenSpot(switcher.transform, true);
                     switcher.SetView(CharacterView.ThirdPerson);
@@ -2109,7 +2340,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     MoveToOpenSpot(switcher.transform, true);
                     RenderPipelineManager.beginCameraRendering += sample;
@@ -2133,7 +2364,6 @@ namespace ZombieRush.EditorTools
             {
                 // 2026-11-17: simple side-feed messages, the phone HUD editor (Pause > CUSTOMIZE HUD) and the
                 // mobile performance trims (forced on in the editor for this run).
-                var was = ZombieRush.Core.GameSettings.Controls;
                 void HShot(string n) { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Hud_{n}.png"); }
                 var fi = typeof(ZombieRush.UI.HudEditor).GetField("instance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
                 System.Func<ZombieRush.UI.HudEditor> ed = () => fi.GetValue(null) as ZombieRush.UI.HudEditor;
@@ -2142,7 +2372,7 @@ namespace ZombieRush.EditorTools
                 p.Add((1.0f, () =>
                 {
                     MoveToOpenSpot(switcher.transform, true);
-                    ZombieRush.Core.GameSettings.Controls = ZombieRush.Core.ControlScheme.Touch;
+                    ZombieRush.Core.GameSettings.ControlsOverride = ZombieRush.Core.ControlScheme.Touch;
                     ZombieRush.Core.MobilePerformance.ForceInEditor = true;
                     log.AppendLine("  " + ZombieRush.Core.MobilePerformance.Apply());
                 }));
@@ -2156,12 +2386,12 @@ namespace ZombieRush.EditorTools
                     ZombieRush.Core.GameEvents.RaiseWaveCompleted(2, 8f);
                 }));
                 p.Add((0.6f, () => HShot("Feed")));
-                p.Add((0.5f, () => { if (ZombieRush.Core.GameManager.Instance.State == ZombieRush.Core.GameState.Playing) ZombieRush.Core.GameManager.Instance.TogglePause(); }));
+                p.Add((0.5f, () => { planPaused = true; if (ZombieRush.Core.GameManager.Instance.State == ZombieRush.Core.GameState.Playing) ZombieRush.Core.GameManager.Instance.TogglePause(); }));
                 p.Add((0.8f, () =>
                 {
                     HShot("Pause");
                     var feed = GameObject.Find("SideFeed");
-                    log.AppendLine($"  paused: state {ZombieRush.Core.GameManager.Instance.State}, timeScale {Time.timeScale}, feed lines active {(feed != null && feed.transform.Find("Lines") != null ? feed.transform.Find("Lines").gameObject.activeSelf.ToString() : "no feed")}, feed thinks playing {typeof(ZombieRush.UI.PickupToast).GetField("gamePlaying", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null)}, feeds {Object.FindObjectsByType<ZombieRush.UI.PickupToast>(FindObjectsSortMode.None).Length}, pause panel active {Object.FindAnyObjectByType<ZombieRush.UI.PauseMenuUI>(FindObjectsInactive.Include)?.panel?.gameObject.activeInHierarchy}");
+                    log.AppendLine($"  paused: state {ZombieRush.Core.GameManager.Instance.State}, timeScale {Time.timeScale}, feed lines active {(feed != null && feed.transform.Find("Lines") != null ? feed.transform.Find("Lines").gameObject.activeSelf.ToString() : "no feed")}, feed thinks playing {typeof(ZombieRush.UI.PickupToast).GetField("gamePlaying", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null)}, feeds {Object.FindObjectsByType<ZombieRush.UI.PickupToast>().Length}, pause panel active {Object.FindAnyObjectByType<ZombieRush.UI.PauseMenuUI>(FindObjectsInactive.Include)?.panel?.gameObject.activeInHierarchy}");
                 }));
                 p.Add((0.3f, () =>
                 {
@@ -2190,6 +2420,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.2f, () =>
                 {
                     call("Close", new object[] { true });
+                    planPaused = false;
                     log.AppendLine($"  saved: fire '{PlayerPrefs.GetString("zr.hud.Fire", "")}', jump '{PlayerPrefs.GetString("zr.hud.Jump", "")}', editor open {ZombieRush.UI.HudEditor.IsOpen}");
                     ZombieRush.Core.GameManager.Instance.Resume();
                 }));
@@ -2198,7 +2429,7 @@ namespace ZombieRush.EditorTools
                 {
                     // leave the editor's layout as it was
                     var tc = ZombieRush.UI.TouchControlsUI.Instance; tc.ResetAll(); tc.Save();
-                    ZombieRush.Core.GameSettings.Controls = was;
+                    ZombieRush.Core.GameSettings.ControlsOverride = null;
                     ZombieRush.Core.MobilePerformance.ForceInEditor = false;
                 }));
                 return p;
@@ -2207,16 +2438,15 @@ namespace ZombieRush.EditorTools
             if (mode == "touchui")
             {
                 // 2026-11-17: the phone's on-screen controls (user: "buttons too large"), shown in the Game view
-                var was = ZombieRush.Core.GameSettings.Controls;
-                p.Add((1.0f, () => { MoveToOpenSpot(switcher.transform, true); ZombieRush.Core.GameSettings.Controls = ZombieRush.Core.ControlScheme.Touch; }));
+                p.Add((1.0f, () => { MoveToOpenSpot(switcher.transform, true); ZombieRush.Core.GameSettings.ControlsOverride = ZombieRush.Core.ControlScheme.Touch; }));
                 p.Add((0.1f, () =>
                 {
                     Directory.CreateDirectory(Folder);
                     ScreenCapture.CaptureScreenshot($"{Folder}/TouchUI.png");
                     log.AppendLine($"  screen {Screen.width}x{Screen.height}");
-                    foreach (var t in Object.FindObjectsByType<ZombieRush.UI.TouchControlsUI>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    foreach (var t in Object.FindObjectsByType<ZombieRush.UI.TouchControlsUI>(FindObjectsInactive.Include))
                         log.AppendLine($"  TouchControlsUI on '{t.name}' active {t.isActiveAndEnabled} scale {t.buttonScale} root '{(t.controlsRoot != null ? t.controlsRoot.name : "null")}' fire scale {(t.controlsRoot != null && t.controlsRoot.transform.Find("Fire") != null ? t.controlsRoot.transform.Find("Fire").localScale.x : -1f)}");
-                    foreach (var b in Object.FindObjectsByType<ZombieRush.UI.TouchButton>(FindObjectsSortMode.None))
+                    foreach (var b in Object.FindObjectsByType<ZombieRush.UI.TouchButton>())
                     {
                         var rt = (RectTransform)b.transform; var c = new Vector3[4]; rt.GetWorldCorners(c);
                         var canvas = rt.GetComponentInParent<Canvas>().rootCanvas;
@@ -2225,7 +2455,7 @@ namespace ZombieRush.EditorTools
                         log.AppendLine($"  {b.name}: {(z.y - a.y) / Screen.height * 100f:0}% of screen height, centre at ({(a.x + z.x) * 0.5f / Screen.width * 100f:0}%, {(a.y + z.y) * 0.5f / Screen.height * 100f:0}%)");
                     }
                 }));
-                p.Add((0.5f, () => ZombieRush.Core.GameSettings.Controls = was));
+                p.Add((0.5f, () => ZombieRush.Core.GameSettings.ControlsOverride = null));
                 return p;
             }
 
@@ -2239,7 +2469,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(zz.gameObject);
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(zz.gameObject);
                     MoveToOpenSpot(switcher.transform, true);
                     switcher.SetView(CharacterView.ThirdPerson);
                 }));
@@ -2265,7 +2495,7 @@ namespace ZombieRush.EditorTools
                             float hpNow = ph.CurrentHealth + ph.CurrentArmor;
                             if (hpNow < lastHp - 0.5f)
                             {
-                                var near = Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)
+                                var near = Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()
                                     .Where(q => !q.IsDead && Vector3.Distance(q.transform.position, switcher.transform.position) < 4.5f)
                                     .Select(q => $"{q.name} {Vector3.Distance(q.transform.position, switcher.transform.position):0.0}m");
                                 log.AppendLine($"    {tag} hit -{lastHp - hpNow:0} at step {kk}, crouching {switcher.GetComponent<PlayerController>().IsCrouching}, near: {string.Join(", ", near)}");
@@ -2279,7 +2509,7 @@ namespace ZombieRush.EditorTools
                         var cc = switcher.GetComponent<CharacterController>();
                         log.AppendLine($"  {tag}: capsule height {(cc != null ? cc.height : -1f):0.00}, crouching {switcher.GetComponent<PlayerController>().IsCrouching}, 5 s next to a giant: health+armour lost {hp0 - (ph.CurrentHealth + ph.CurrentArmor):0}");
                         if (z != null) Object.Destroy(z);
-                        foreach (var t in Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>(FindObjectsSortMode.None)) Object.Destroy(t.gameObject);
+                        foreach (var t in Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>()) Object.Destroy(t.gameObject);
                     }));
                 }
                 p.Add((0.3f, () => { if (ZombieRush.Core.GameInput.TouchCrouchActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Crouch); }));
@@ -2298,7 +2528,7 @@ namespace ZombieRush.EditorTools
                     p.Add((0.5f, () =>
                     {
                         var dep = ZombieRush.Weapons.TurretDeployer.Local;
-                        int before = Object.FindObjectsByType<ZombieRush.Weapons.Turret>(FindObjectsSortMode.None).Length;
+                        int before = Object.FindObjectsByType<ZombieRush.Weapons.Turret>().Length;
                         string got = "";
                         System.Action<string, string> on = (a, b) => got = a;
                         ZombieRush.Core.GameEvents.OnNotice += on;
@@ -2312,7 +2542,7 @@ namespace ZombieRush.EditorTools
                             }
                         }
                         finally { ZombieRush.Core.GameEvents.OnNotice -= on; }
-                        int after = Object.FindObjectsByType<ZombieRush.Weapons.Turret>(FindObjectsSortMode.None).Length;
+                        int after = Object.FindObjectsByType<ZombieRush.Weapons.Turret>().Length;
                         log.AppendLine($"  turret {where} ({r:0} m, base radius {ZombieRush.World.SafeBase.Instance.radius:0.0}): owned {dep?.Owned}, turrets {before} -> {after}, notice '{got}'");
                     }));
                 }
@@ -2326,7 +2556,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     MoveToOpenSpot(switcher.transform, true);
                 }));
@@ -2378,7 +2608,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     MoveToOpenSpot(switcher.transform, true);
                 }));
@@ -2464,6 +2694,103 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
+            if (mode == "fpaim")
+            {
+                // First person, each gun at the hip and aimed (Game view): where the muzzle and the gun land on screen,
+                // the aim zoom and the scope state, so a bad aimed view can be measured.
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    MoveToOpenSpot(switcher.transform, true);
+                }));
+                p.Add((25.0f, () => { }));   // past the loading screen
+                void AimLog(string name)
+                {
+                    var w = weapons.CurrentWeapon;
+                    var vm = w != null ? w.GetComponent<ZombieRush.Weapons.WeaponViewModel>() : null;
+                    string where = "no muzzle";
+                    if (vm != null && vm.muzzle != null)
+                    {
+                        Vector3 c = cam.transform.InverseTransformPoint(vm.muzzle.position);
+                        where = $"muzzle cam {c.ToString("F3")} ({Mathf.Atan2(c.x, c.z) * Mathf.Rad2Deg:0.0} deg right, {Mathf.Atan2(c.y, c.z) * Mathf.Rad2Deg:0.0} deg up)";
+                    }
+                    var d = w != null ? w.data : null;
+                    log.AppendLine($"  {name}: state {(ZombieRush.Core.GameManager.Instance != null ? ZombieRush.Core.GameManager.Instance.State.ToString() : "-")}, reloading {(w != null && w.IsReloading)}, mag {(w != null ? w.CurrentMagazine : -1)}, aimHeld {ZombieRush.Core.GameInput.AimHeld}, " +
+                                   $"aim {switcher.AimAmount:0.00}, scoped {switcher.Scoped}, atEye {switcher.ScopedAtEye}, zoom {switcher.ViewmodelZoom:0.00}, fov {cam.fieldOfView:0.0}, {where}" +
+                                   (d != null ? $"; data aimsAtEye {d.AimsAtEye} hasScope {d.hasScope} ironSights {d.ironSights} sightHeight {d.sightHeight:0.000} sightForward {d.sightForward:0.000} scopeEyeHeight {d.scopeEyeHeight:0.000} aimZoom {d.aimZoom:0.00}" : ""));
+                    Directory.CreateDirectory(Folder);
+                    ScreenCapture.CaptureScreenshot($"{Folder}/FPAim_{name}.png");
+                }
+                for (int i = 0; i < weapons.weapons.Length; i++)
+                {
+                    int idx = i;
+                    string g = weapons.weapons[idx].name;
+                    p.Add((0.05f, () => { if (switcher.AimAmount > 0.5f) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim); }));
+                    p.Add((1.2f, () => { weapons.Unlock(weapons.weapons[idx].data); weapons.SelectWeapon(idx); weapons.RefillAmmo(); }));
+                    p.Add((0.6f, () => weapons.CurrentWeapon.TryReload()));   // a full magazine: a reload would drop the aim
+                    p.Add((weapons.weapons[idx].data.reloadTime + 0.6f, () => AimLog($"{g}_Hip")));
+                    p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim)));   // aim on (toggle)
+                    p.Add((0.25f, () => AimLog($"{g}_Aim1")));   // part way in
+                    p.Add((0.9f, () => AimLog($"{g}_Aim")));
+                    for (int k = 0; k < 6; k++) p.Add((0.02f, () => ZombieRush.Core.GameInput.AddTouchLook(new Vector2(60f, 0f))));   // turning while aimed
+                    p.Add((0.01f, () => AimLog($"{g}_AimTurn")));
+                    p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim)));   // aim off
+                    p.Add((0.6f, () => { }));
+                }
+                return p;
+            }
+
+            if (mode == "fpreddot")
+            {
+                // First person, the red dot gun aimed, then a burst while aimed: where the sight window (front glass) and
+                // the HUD dot land on screen at rest and mid-kick. They must move together.
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    MoveToOpenSpot(switcher.transform, true);
+                }));
+                p.Add((25.0f, () => { }));   // past the loading screen
+                int ri = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.data != null && w.data.redDotReticle));
+                var pose = switcher.GetComponentInChildren<ZombieRush.Player.BodyGunPose>(true);
+                var reticle = Object.FindAnyObjectByType<ZombieRush.UI.RedDotReticleUI>(FindObjectsInactive.Include);
+                void DotLog(string name)
+                {
+                    var w = weapons.CurrentWeapon;
+                    var vm = w != null ? w.GetComponent<ZombieRush.Weapons.WeaponViewModel>() : null;
+                    var rig = vm != null && vm.model != null ? ZombieRush.Weapons.GunRig.Of(vm.model) : null;
+                    var fp = ZombieRush.Player.FirstPersonViewmodel.For(cam);
+                    string glass = "no sight";
+                    if (rig != null && rig.hasSight && rig.GunBone != null && fp != null && fp.Overlay != null)
+                    {
+                        Vector3 f = fp.Overlay.WorldToViewportPoint(rig.GunBone.TransformPoint(rig.sightFront));
+                        Vector3 r = fp.Overlay.WorldToViewportPoint(rig.GunBone.TransformPoint(rig.sightRear));
+                        glass = $"front glass {((Vector2)f).ToString("F4")}, rear glass {((Vector2)r).ToString("F4")}";
+                    }
+                    string dot = pose != null && pose.TryGetRedDot(out Vector2 vp) ? vp.ToString("F4") : "none";
+                    string hud = reticle != null && reticle.dot != null ? $"{reticle.dot.rectTransform.anchorMin.ToString("F4")}-{reticle.dot.rectTransform.anchorMax.ToString("F4")} shown {reticle.dot.enabled}" : "-";
+                    log.AppendLine($"  {name}: aim {switcher.AimAmount:0.00}, atEye {switcher.ScopedAtEye}, mag {(w != null ? w.CurrentMagazine : -1)}, {glass}, dot {dot}, hud anchors {hud}");
+                    Directory.CreateDirectory(Folder);
+                    ScreenCapture.CaptureScreenshot($"{Folder}/RedDot_{name}.png");
+                }
+                p.Add((1.2f, () => { weapons.Unlock(weapons.weapons[ri].data); weapons.SelectWeapon(ri); weapons.RefillAmmo(); }));
+                p.Add((0.6f, () => weapons.CurrentWeapon.TryReload()));
+                p.Add((weapons.weapons[ri].data.reloadTime + 0.6f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim)));
+                p.Add((1.0f, () => DotLog("Rest")));
+                p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Fire)));
+                p.Add((0.05f, () => DotLog("Kick1")));
+                p.Add((0.15f, () => DotLog("Kick2")));
+                p.Add((0.25f, () => DotLog("Kick3")));
+                p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire)));
+                p.Add((0.8f, () => DotLog("Settled")));
+                return p;
+            }
+
             if (mode == "aim")
             {
                 // Crosshairs and scope, as the player sees them (Game view, HUD included): each gun in first and
@@ -2472,7 +2799,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     MoveToOpenSpot(switcher.transform, true);
                 }));
@@ -2509,6 +2836,128 @@ namespace ZombieRush.EditorTools
 
             ZombieRush.Player.FirstPersonViewmodel.DebugOff = mode == "fpgunsmain";   // test: no overlay camera
             if (mode == "fpgunsmain") mode = "fpguns";
+            if (mode == "fpprobe")
+            {
+                // A stray shape in first person: the pistol held, every magazine body / copy listed against the camera,
+                // then Game-view shots with one group of renderers hidden at a time (body gun, camera gun parts, arms).
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    MoveToOpenSpot(switcher.transform, true);
+                }));
+                int pi = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains("Pistol")));
+                p.Add((1.2f, () => { weapons.Unlock(weapons.weapons[pi].data); weapons.SelectWeapon(pi); weapons.RefillAmmo(); }));
+                var hidden = new List<Renderer>();
+                void Hide(System.Func<Renderer, bool> pick)
+                {
+                    foreach (var r in hidden) if (r != null) r.forceRenderingOff = false;
+                    hidden.Clear();
+                    foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
+                        if (pick(r) && !r.forceRenderingOff) { r.forceRenderingOff = true; hidden.Add(r); }
+                }
+                string PathOf(Transform t) { string s = t.name; var q = t.parent; int k = 0; while (q != null && k < 7) { s = q.name + "/" + s; q = q.parent; k++; } return s; }
+                p.Add((0.05f, () =>
+                {
+                    foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
+                    {
+                        if (!r.enabled) continue;
+                        var lc = cam.transform.InverseTransformPoint(r.bounds.center);
+                        if (r.bounds.size.magnitude > 3f || lc.magnitude > 2f) continue;
+                        log.AppendLine($"  {PathOf(r.transform)} [{r.GetType().Name}] layer {LayerMask.LayerToName(r.gameObject.layer)}, shadow {r.shadowCastingMode}, off {r.forceRenderingOff}, cam {lc.ToString("F2")}, size {r.bounds.size.ToString("F2")}, mat {(r.sharedMaterial != null ? r.sharedMaterial.name : "-")}");
+                    }
+                    Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_0_All.png");
+                }));
+                p.Add((0.3f, () => { Hide(r => PathOf(r.transform).Contains("BodyGun")); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_1_NoBodyGun.png"); }));
+                p.Add((0.3f, () => { Hide(r => PathOf(r.transform).Contains("Main Camera/Pistol")); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_2_NoCameraGun.png"); }));
+                p.Add((0.3f, () => { Hide(r => r.name == "FP_Arms"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_3_NoArms.png"); }));
+                p.Add((0.3f, () => { Hide(r => r.gameObject.layer == 0 && (cam.transform.InverseTransformPoint(r.bounds.center)).magnitude < 2f); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_4_NoNearDefault.png"); }));
+                p.Add((0.3f, () => Hide(r => false)));
+                void GunLog(string tag)
+                {
+                    var vm = weapons.CurrentWeapon.GetComponent<ZombieRush.Weapons.WeaponViewModel>();
+                    if (vm != null && vm.model != null)
+                        foreach (var r in vm.model.GetComponentsInChildren<Renderer>(true))
+                            if (!(r is ParticleSystemRenderer))
+                                log.AppendLine($"  {tag} {r.name}: cam {cam.transform.InverseTransformPoint(r.bounds.center).ToString("F2")}, size {r.bounds.size.ToString("F2")}, active {r.gameObject.activeInHierarchy}");
+                    log.AppendLine($"  {tag}: aim {switcher.AimAmount:0.00}, scoped {switcher.Scoped}, atEye {switcher.ScopedAtEye}");
+                }
+                p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim)));
+                p.Add((0.8f, () => { GunLog("aimed"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_5_Aimed.png"); }));
+                p.Add((0.02f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim)));
+                p.Add((0.8f, () => { GunLog("after aim"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_6_AfterAim.png"); }));
+                p.Add((0.02f, () => ZombieRush.Core.GameInput.SetTouchMove(new Vector2(0f, 0.75f))));
+                p.Add((0.6f, () => { GunLog("running"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_7_Run.png"); ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero); }));
+                p.Add((0.3f, () => switcher.SetView(CharacterView.ThirdPerson)));
+                p.Add((1.0f, () => switcher.SetView(CharacterView.FirstPerson)));
+                p.Add((1.0f, () => { GunLog("after TPP"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_8_AfterTPP.png"); }));
+                int ri = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains("Rifle")));
+                p.Add((0.1f, () => { weapons.Unlock(weapons.weapons[ri].data); weapons.SelectWeapon(ri); }));
+                p.Add((1.2f, () => { weapons.SelectWeapon(pi); }));
+                p.Add((1.2f, () => { GunLog("after swap"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_9_AfterSwap.png"); }));
+                p.Add((0.1f, () => weapons.CurrentWeapon.TryReload()));
+                p.Add((2.0f, () => { GunLog("after reload"); ScreenCapture.CaptureScreenshot($"{Folder}/Probe_10_AfterReload.png"); }));
+                return p;
+            }
+
+            if (mode == "fparms" || mode.StartsWith("fparms "))
+            {
+                // First-person arms check (pistol): Game-view shots held and mid reload, and where the arms file sits
+                // against the camera: its root, Gun bone, every renderer, the overlay camera's view angle, skinning.
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                }));
+                string gname = mode.Length > 7 ? mode.Substring(7).Trim() : "Pistol";
+                int pi = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains(gname)));
+                p.Add((25.0f, () => { weapons.Unlock(weapons.weapons[pi].data); weapons.SelectWeapon(pi); weapons.RefillAmmo(); }));   // past the loading screen (slow after a reimport)
+                p.Add((2.0f, () => { weapons.SelectWeapon(pi); log.AppendLine($"  holding {weapons.CurrentWeapon?.name}"); }));
+                p.Add((3.0f, () => { }));
+                void BakeObj(SkinnedMeshRenderer sk, string path)
+                {
+                    // the mesh exactly as Unity bends it this frame, in camera space (x right, y up, z ahead)
+                    var m = new Mesh(); sk.BakeMesh(m, true);
+                    var sb = new StringBuilder();
+                    foreach (var v in m.vertices) { var c = cam.transform.InverseTransformPoint(sk.transform.TransformPoint(v)); sb.AppendLine($"v {c.x:F5} {c.y:F5} {c.z:F5}"); }
+                    var tr = m.triangles;
+                    for (int i = 0; i < tr.Length; i += 3) sb.AppendLine($"f {tr[i] + 1} {tr[i + 1] + 1} {tr[i + 2] + 1}");
+                    File.WriteAllText(path, sb.ToString());
+                    Object.Destroy(m);
+                }
+                void ArmsLog(string tag)
+                {
+                    foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                        log.AppendLine($"  {tag} camera {c.name}: fov {c.fieldOfView:0.00}, aspect {c.aspect:0.000}, near {c.nearClipPlane:0.000}, enabled {c.enabled}, pos {c.transform.position.ToString("F3")}");
+                    foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    {
+                        if (!t.name.StartsWith("FirstPersonArms_") || !t.gameObject.activeInHierarchy) continue;
+                        log.AppendLine($"  {tag} {t.name}: parent {t.parent?.name}, local {t.localPosition.ToString("F3")} {t.localEulerAngles.ToString("F1")} scale {t.localScale.ToString("F3")}, lossy {t.lossyScale.ToString("F4")}, parent local {t.parent?.localPosition.ToString("F3")} {t.parent?.localEulerAngles.ToString("F1")}");
+                        foreach (var c in t.GetComponentsInChildren<Transform>(true))
+                            if (c.name == "Gun" || c.name == "FP_Rig" || c.name == "Weapon_55" || c.name == "r_wrist_42" || c.name == "cam_controller_50")
+                                log.AppendLine($"    {c.name}: cam {cam.transform.InverseTransformPoint(c.position).ToString("F3")}, local scale {c.localScale.ToString("F4")}, lossy {c.lossyScale.ToString("F4")}");
+                        foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                        {
+                            var sk = r as SkinnedMeshRenderer;
+                            if (sk != null && t.name == "FirstPersonArms_" + gname) BakeObj(sk, $"Temp/FPA_{r.name}.obj");
+                            log.AppendLine($"    renderer {r.name}: on {r.enabled && !r.forceRenderingOff}, layer {LayerMask.LayerToName(r.gameObject.layer)}, cam {cam.transform.InverseTransformPoint(r.bounds.center).ToString("F3")}, size {r.bounds.size.ToString("F3")}, mats {string.Join("/", System.Linq.Enumerable.Select(r.sharedMaterials, m => m != null ? m.name : "-"))}" +
+                                           (sk != null ? $", quality {sk.quality}, bones {sk.bones.Length}, root {sk.rootBone?.name}, mesh {sk.sharedMesh?.name} bw/v {(sk.sharedMesh != null ? sk.sharedMesh.GetBonesPerVertex().Length : 0)}" : ""));
+                        }
+                    }
+                    log.AppendLine($"  {tag} QualitySettings: level {QualitySettings.names[QualitySettings.GetQualityLevel()]}, skinWeights {QualitySettings.skinWeights}");
+                }
+                // hip view, not aiming (the aim button is a toggle and can be left on from an earlier run)
+                p.Add((0.05f, () => { log.AppendLine($"  aim before {switcher.AimAmount:0.00}"); if (switcher.AimAmount > 0.5f) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim); }));
+                p.Add((1.0f, () => { log.AppendLine($"  aim now {switcher.AimAmount:0.00}, zoom {switcher.ViewmodelZoom:0.00}"); ArmsLog("held"); Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/FPA_{gname}_Held.png"); }));
+                p.Add((0.3f, () => weapons.CurrentWeapon.TryReload()));
+                p.Add((0.6f, () => ScreenCapture.CaptureScreenshot($"{Folder}/FPA_{gname}_Reload.png")));
+                p.Add((2.0f, () => { }));
+                return p;
+            }
+
             if (mode == "fpguns")
             {
                 // First person, each gun: held, a shot, and a reload in five frames, as the player sees them.
@@ -2517,7 +2966,7 @@ namespace ZombieRush.EditorTools
                 {
                     switcher.SetView(CharacterView.FirstPerson);
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                 }));
                 int n = weapons.weapons.Length;
@@ -2529,7 +2978,7 @@ namespace ZombieRush.EditorTools
                     {
                         int before = weapons.CurrentIndex;
                         weapons.Unlock(weapons.weapons[idx].data); weapons.SelectWeapon(idx); weapons.RefillAmmo();
-                        log.AppendLine($"  select {g} (slot {idx}): was slot {before}, now slot {weapons.CurrentIndex} ({weapons.CurrentWeapon?.name}), unlocked {weapons.IsUnlocked(weapons.weapons[idx].data)}, controllers {Object.FindObjectsByType<PlayerWeaponController>(FindObjectsSortMode.None).Length}");
+                        log.AppendLine($"  select {g} (slot {idx}): was slot {before}, now slot {weapons.CurrentIndex} ({weapons.CurrentWeapon?.name}), unlocked {weapons.IsUnlocked(weapons.weapons[idx].data)}, controllers {Object.FindObjectsByType<PlayerWeaponController>().Length}");
                     }));
                     p.Add((0.05f, () =>
                     {
@@ -2579,8 +3028,8 @@ namespace ZombieRush.EditorTools
                     var a = z != null ? z.GetComponentInChildren<Animator>() : null;
                     var ci = a != null ? a.GetCurrentAnimatorClipInfo(0) : null;
                     log.AppendLine($"  {tag}: player hp {(ph != null ? ph.CurrentHealth : -1f):0}, ghoul {(ci != null && ci.Length > 0 ? ci[0].clip.name : "-")}, " +
-                                   $"globs {Object.FindObjectsByType<ZombieRush.Zombie.AcidGlob>(FindObjectsSortMode.None).Length}, " +
-                                   $"zones {string.Join(" ", Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>(FindObjectsSortMode.None).Select(t => t.name))}");
+                                   $"globs {Object.FindObjectsByType<ZombieRush.Zombie.AcidGlob>().Length}, " +
+                                   $"zones {string.Join(" ", Object.FindObjectsByType<ZombieRush.Zombie.ToxicZone>().Select(t => t.name))}");
                 }
                 p.Add((0.5f, () =>
                 {
@@ -2652,8 +3101,8 @@ namespace ZombieRush.EditorTools
                 GameObject z = null;
                 GameObject Fresh(float dist)
                 {
-                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>(mode == "yaku" ? "Assets/_Archive/OldZombies/Prefabs/Zombie_Yaku.prefab"
-                        : $"Assets/Prefabs/Zombie_{(mode.Contains(":") ? mode.Substring(mode.IndexOf(':') + 1) : "Wanderer")}.prefab");
+                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        $"Assets/Prefabs/Zombie_{(mode.Contains(":") ? mode.Substring(mode.IndexOf(':') + 1) : "Wanderer")}.prefab");
                     Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
                     var go = Object.Instantiate(pf, switcher.transform.position + f * dist, Quaternion.LookRotation(-f, Vector3.up));
                     go.name = "Zombie (CAPTURE)";
@@ -2663,8 +3112,8 @@ namespace ZombieRush.EditorTools
                 }
                 p.Add((0.5f, () =>
                 {
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(mode == "yaku" ? "Assets/_Archive/OldZombies/Prefabs/Zombie_Yaku.prefab"
-                        : $"Assets/Prefabs/Zombie_{(mode.Contains(":") ? mode.Substring(mode.IndexOf(':') + 1) : "Wanderer")}.prefab");
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        $"Assets/Prefabs/Zombie_{(mode.Contains(":") ? mode.Substring(mode.IndexOf(':') + 1) : "Wanderer")}.prefab");
                     Vector3 fwd = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
                     Vector3 pos = switcher.transform.position + fwd * 18f; // beyond run distance: it walks first
                     if (Physics.Raycast(pos + Vector3.up * 3f, Vector3.down, out var hit, 10f, ~0, QueryTriggerInteraction.Ignore)) pos = hit.point;
@@ -2723,7 +3172,7 @@ namespace ZombieRush.EditorTools
                 p.Add((0.6f, () =>
                 {
                     var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
-                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>(FindObjectsSortMode.None)) Object.Destroy(z.gameObject);
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
                     var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
                     weapons.Unlock(weapons.weapons[rifle].data); weapons.SelectWeapon(rifle);
                 }));
@@ -2753,6 +3202,308 @@ namespace ZombieRush.EditorTools
                         p.Add((wait, () => { string n = $"Play_Strafe{label}_{Time.time:0.0}s"; Shot(cam, n); LogBody(switcher.transform, n); }));
                     }
                     p.Add((0.3f, () => ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero)));
+                }
+                return p;
+            }
+
+            if (mode == "holddebug")
+            {
+                // Rifle, standing then running: the gun-hold layer, the hold weight and where the hands sit on the chest.
+                p.Add((0.9f, () =>
+                {
+                    int gi = System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains("Rifle"));
+                    weapons.Unlock(weapons.weapons[gi].data); weapons.SelectWeapon(gi);
+                    MoveToOpenSpot(switcher.transform);
+                }));
+                foreach (var (label, dir) in new[] { ("Stand", Vector2.zero), ("Run", new Vector2(0f, 0.75f)) })
+                {
+                    p.Add((1.2f, () => { MoveToOpenSpot(switcher.transform); ZombieRush.Core.GameInput.SetTouchMove(dir); }));
+                    for (int k = 0; k < 3; k++)
+                    {
+                        string tag = $"{label}{k}";
+                        p.Add((0.2f, () =>
+                        {
+                            var an = switcher.GetComponentsInChildren<Animator>().FirstOrDefault(a => a.isHuman);
+                            var bgp = switcher.GetComponentInChildren<BodyGunPose>();
+                            var rig = switcher.GetComponentInChildren<WeaponAimRig>();
+                            int li = an.GetLayerIndex("RifleHold");
+                            var ci = an.GetCurrentAnimatorClipInfo(li);
+                            var st = an.GetCurrentAnimatorStateInfo(li);
+                            var chest = an.GetBoneTransform(HumanBodyBones.UpperChest) ?? an.GetBoneTransform(HumanBodyBones.Chest);
+                            System.Func<HumanBodyBones, string> rel = b => { var t = an.GetBoneTransform(b); var v = an.transform.InverseTransformPoint(t.position) - an.transform.InverseTransformPoint(chest.position); return $"({v.x:0.00},{v.y:0.00},{v.z:0.00})"; };
+                            log.AppendLine($"  {tag}: layer w {an.GetLayerWeight(li):0.00} clips {string.Join("+", ci.Select(c => c.clip.name + ":" + c.weight.ToString("0.00")))} t {st.normalizedTime:0.00} | mix {bgp?.MixamoWeight:0.00} aiming {rig?.Aiming} hold {rig?.HoldWeight:0.00} | R hand {rel(HumanBodyBones.RightHand)} L hand {rel(HumanBodyBones.LeftHand)} R elbow {rel(HumanBodyBones.RightLowerArm)}");
+                            Full(switcher.transform, "HoldDebug_" + tag, 30f);
+                        }));
+                    }
+                    p.Add((0.2f, () => ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero)));
+                }
+                return p;
+            }
+
+            if (mode == "crouchhead")
+            {
+                // Third person, pistol: how much the head shakes (frame-to-frame change in its turn, in the body's
+                // space) standing, crouched, crouch-walking and running; each once as the game runs it and once with
+                // the aim rig's head look-at off, to tell the clip's motion from the look-at's. Side frames of each.
+                Transform headB = null, chestB = null, root = null;
+                var rots = new List<Quaternion>(); var chests = new List<Quaternion>(); var poss = new List<Vector3>();
+                System.Action<ScriptableRenderContext, Camera> rec = (ctx, c) =>
+                {
+                    if (c != cam || headB == null || root == null) return;
+                    rots.Add(Quaternion.Inverse(root.rotation) * headB.rotation);
+                    chests.Add(Quaternion.Inverse(root.rotation) * chestB.rotation);
+                    poss.Add(root.InverseTransformPoint(headB.position));
+                };
+                string Shake(List<Quaternion> q)
+                {
+                    if (q.Count < 8) return "-";
+                    var s = q.Skip(q.Count / 5).ToList();
+                    float jit = 0f, maxJ = 0f, turn = 0f; Vector3 last = Vector3.zero;
+                    for (int k = 1; k < s.Count; k++)
+                    {
+                        (s[k] * Quaternion.Inverse(s[k - 1])).ToAngleAxis(out float ang, out Vector3 ax);
+                        if (ang > 180f) ang -= 360f;
+                        Vector3 w = ax * ang;
+                        if (k > 1) { float j = (w - last).magnitude; jit += j; maxJ = Mathf.Max(maxJ, j); }
+                        last = w;
+                        turn = Mathf.Max(turn, Quaternion.Angle(s[0], s[k]));
+                    }
+                    return $"shake {jit / (s.Count - 2):0.00} deg/frame (max {maxJ:0.00}), swing up to {turn:0.0} deg";
+                }
+                ZombieRush.Data.WeaponHoldConfig holdCfg = null; float headW0 = 1f;
+                p.Add((0.3f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    switcher.SetView(CharacterView.ThirdPerson);
+                    int gi = System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains("Pistol"));
+                    if (gi >= 0) { weapons.Unlock(weapons.weapons[gi].data); weapons.SelectWeapon(gi); }
+                    MoveToOpenSpot(switcher.transform);
+                    RenderPipelineManager.beginCameraRendering += rec;
+                }));
+                foreach (bool lookOff in new[] { false, true })
+                {
+                    bool off = lookOff;
+                    var states = new[] { ("Idle", Vector2.zero, false), ("Crouch", Vector2.zero, true), ("CrouchWalk", new Vector2(0f, 0.7f), true), ("Run", new Vector2(0f, 0.75f), false) };
+                    foreach (var (label, dir, crouch) in states)
+                    {
+                        string lb = label + (off ? "_NoLook" : "");
+                        p.Add((1.2f, () =>
+                        {
+                            var aim = Object.FindAnyObjectByType<WeaponAimRig>();
+                            var an = aim.GetComponent<Animator>();
+                            headB = an.GetBoneTransform(HumanBodyBones.Head); chestB = an.GetBoneTransform(HumanBodyBones.UpperChest) ?? an.GetBoneTransform(HumanBodyBones.Chest);
+                            root = switcher.transform;
+                            if (holdCfg == null) { holdCfg = aim.config; headW0 = holdCfg != null ? holdCfg.headWeight : 1f; }
+                            if (holdCfg != null) holdCfg.headWeight = off ? 0f : headW0;
+                            MoveToOpenSpot(switcher.transform);
+                            if (ZombieRush.Core.GameInput.TouchCrouchActive != crouch) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Crouch);
+                            ZombieRush.Core.GameInput.SetTouchMove(dir);
+                        }));
+                        p.Add((0.1f, () => { rots.Clear(); chests.Clear(); poss.Clear(); }));
+                        if (!off)
+                            for (int f = 0; f < 4; f++) { int ff = f; p.Add((0.18f, () => Full(switcher.transform, $"Crouch_{lb}_{ff}", 90f))); }
+                        p.Add((off ? 2.0f : 1.3f, () =>
+                        {
+                            float hy = poss.Count > 8 ? (poss.Skip(poss.Count / 5).Max(v => v.y) - poss.Skip(poss.Count / 5).Min(v => v.y)) * 1000f : -1f;
+                            var st = Object.FindAnyObjectByType<WeaponAimRig>().GetComponent<Animator>().GetCurrentAnimatorStateInfo(0);
+                            log.AppendLine($"  {lb}: {poss.Count} frames, crouching {switcher.GetComponent<PlayerController>().IsCrouching}, head {Shake(rots)}, head bob {hy:0} mm; chest {Shake(chests)}");
+                            ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero);
+                        }));
+                    }
+                }
+                p.Add((0.2f, () =>
+                {
+                    RenderPipelineManager.beginCameraRendering -= rec;
+                    if (holdCfg != null) holdCfg.headWeight = headW0;   // the asset: put back as it was
+                    if (ZombieRush.Core.GameInput.TouchCrouchActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Crouch);
+                }));
+                return p;
+            }
+
+            if (mode == "bodyacts")
+            {
+                // Third-person one-shot body clips per gun: reload, hit, a jump (air), then death at the end
+                // (Docs/Look/Act_<gun>_<act>_<frame>.png), with the clip the Animator plays logged.
+                p.Add((0.6f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                }));
+                System.Action<string> shot = n =>
+                {
+                    Full(switcher.transform, n, 90f);
+                    var ba = switcher.GetComponentInChildren<CharacterBodyAnimator>();
+                    var an = ba != null ? ba.Animator : null;
+                    if (an == null) return;
+                    string Clips(int layer) => layer < 0 || layer >= an.layerCount ? "-" : string.Join("+", an.GetCurrentAnimatorClipInfo(layer).Where(c => c.weight > 0.05f).Select(c => c.clip.name));
+                    log.AppendLine($"  {n}: ctrl {an.runtimeAnimatorController.name}, base {Clips(0)}, upper w{(an.layerCount > 1 ? an.GetLayerWeight(an.layerCount - 1) : 0f):0.00} {Clips(an.layerCount - 1)}");
+                };
+                foreach (string gunName in new[] { "Rifle", "Pistol" })
+                {
+                    string gn = gunName;
+                    p.Add((0.9f, () =>
+                    {
+                        int gi = System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains(gn));
+                        if (gi < 0) { log.AppendLine($"  no {gn} in the loadout"); return; }
+                        weapons.Unlock(weapons.weapons[gi].data); weapons.SelectWeapon(gi);
+                        MoveToOpenSpot(switcher.transform);
+                    }));
+                    p.Add((1.2f, () => weapons.RefillAmmo()));
+                    p.Add((0.1f, () => { var w = weapons.CurrentWeapon; w.TryUse(); w.TryReload(); }));
+                    for (int k = 0; k < 4; k++) { int f = k; p.Add((0.45f, () => shot($"Act_{gn}_Reload_{f}"))); }
+                    p.Add((1.5f, () => switcher.GetComponentInChildren<CharacterBodyAnimator>().PlayHit()));
+                    for (int k = 0; k < 3; k++) { int f = k; p.Add((0.12f, () => shot($"Act_{gn}_Hit_{f}"))); }
+                    p.Add((1.0f, () => ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Jump)));
+                    p.Add((0.05f, () => ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Jump)));
+                    for (int k = 0; k < 2; k++) { int f = k; p.Add((0.2f, () => shot($"Act_{gn}_Jump_{f}"))); }
+                }
+                p.Add((1.2f, () => { var gm2 = ZombieRush.Core.GameManager.Instance; if (gm2 != null) gm2.autoRestartDelay = 999f; switcher.GetComponent<PlayerHealth>().TakeDamage(99999f); }));
+                for (int k = 0; k < 4; k++) { int f = k; p.Add((0.5f, () => shot($"Act_Pistol_Die_{f}"))); }
+                return p;
+            }
+
+            if (mode == "hands")
+            {
+                // Third person, each gun: close-ups of both hands on the gun (Hands_<gun>_<state>_<view>.png) and the
+                // game view itself (Hands_<gun>_<state>_Game.png), with where the camera sits logged.
+                p.Add((0.6f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    switcher.SetView(CharacterView.ThirdPerson);
+                }));
+                p.Add((25.0f, () => switcher.SetView(CharacterView.ThirdPerson)));   // past the loading screen and the intro
+                void CamLog(string n)
+                {
+                    var c = Camera.main; if (c == null) return;
+                    var an = switcher.GetComponentInChildren<Animator>();
+                    var head = an != null && an.isHuman ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+                    Vector3 local = switcher.transform.InverseTransformPoint(c.transform.position);
+                    float hfov = 2f * Mathf.Atan(Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) * c.aspect) * Mathf.Rad2Deg;
+                    log.AppendLine($"  {n}: camera from player feet (right {local.x:0.00}, up {local.y:0.00}, fwd {local.z:0.00}) m, " +
+                                   $"{(head != null ? (c.transform.position - head.position).magnitude : 0f):0.00} m from head, pitch {Mathf.DeltaAngle(0f, c.transform.eulerAngles.x):0.0}, " +
+                                   $"fov {c.fieldOfView:0.0} v / {hfov:0.0} h, aspect {c.aspect:0.00}");
+                }
+                for (int wi = 0; wi < weapons.weapons.Length; wi++)
+                {
+                    if (weapons.weapons[wi] == null) continue;
+                    int gi = wi;
+                    string gn = weapons.weapons[wi].name.Replace(" ", "");
+                    p.Add((0.9f, () =>
+                    {
+                        weapons.Unlock(weapons.weapons[gi].data); weapons.SelectWeapon(gi);
+                        MoveToOpenSpot(switcher.transform);
+                    }));
+                    foreach (var (label, dir, aim) in new[] { ("Stand", Vector2.zero, false), ("Run", new Vector2(0f, 0.75f), false), ("Aim", Vector2.zero, true) })
+                    {
+                        string name = $"Hands_{gn}_{label}";
+                        p.Add((1.2f, () =>
+                        {
+                            MoveToOpenSpot(switcher.transform);
+                            if (aim && !ZombieRush.Core.GameInput.TouchAimActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim);
+                            ZombieRush.Core.GameInput.SetTouchMove(dir);
+                        }));
+                        p.Add((0.05f, () =>
+                        {
+                            GameShot(name + "_Game"); CamLog(name);
+                            // the same moment from a test camera spot (not aiming): further back, a bit higher, ~90 deg wide
+                            var main = Camera.main;
+                            if (!aim && main != null && switcher.cameraPivot != null)
+                            {
+                                var go = new GameObject("CaptureAltCam");
+                                try
+                                {
+                                    var alt = go.AddComponent<Camera>();
+                                    alt.CopyFrom(main);
+                                    alt.transform.position = switcher.cameraPivot.TransformPoint(new Vector3(0.6f, 0.35f, -2.6f));
+                                    alt.transform.rotation = main.transform.rotation;
+                                    alt.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(45f * Mathf.Deg2Rad) / Mathf.Max(1f, main.aspect)) * Mathf.Rad2Deg;
+                                    Shot(alt, name + "_GameAlt", Mathf.RoundToInt(720 * Mathf.Max(1f, main.aspect)));
+                                }
+                                finally { Object.DestroyImmediate(go); }
+                            }
+                        }));
+                        p.Add((0.05f, () => HandsShot(switcher.transform, name + "_Right", 70f)));
+                        p.Add((0.02f, () => HandsShot(switcher.transform, name + "_Front", 15f)));
+                        p.Add((0.02f, () => HandsShot(switcher.transform, name + "_Left", -60f)));
+                        p.Add((0.3f, () =>
+                        {
+                            ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero);
+                            if (ZombieRush.Core.GameInput.TouchAimActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim);
+                        }));
+                    }
+                }
+                return p;
+            }
+
+            if (mode == "poses")
+            {
+                // Third-person body poses with the pistol and the rifle: idle, walk, run, sprint, crouch, crouch walk,
+                // aim and fire, full body from the side and from the front (Docs/Look/Pose_<gun>_<state>_<view>.png).
+                p.Add((0.6f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                }));
+                p.Add((25.0f, () => { }));   // past the loading screen and the intro
+                foreach (string gunName in new[] { "Pistol", "Rifle" })
+                {
+                    string gn = gunName;
+                    p.Add((0.9f, () =>
+                    {
+                        int gi = System.Array.FindIndex(weapons.weapons, w => w != null && w.name.Contains(gn));
+                        if (gi < 0) { log.AppendLine($"  no {gn} in the loadout"); return; }
+                        weapons.Unlock(weapons.weapons[gi].data); weapons.SelectWeapon(gi);
+                        MoveToOpenSpot(switcher.transform);
+                    }));
+                    var states = new[]
+                    {
+                        ("Idle", Vector2.zero, false, 0),
+                        ("Walk", new Vector2(0f, 0.35f), false, 0),
+                        ("Run", new Vector2(0f, 0.75f), false, 0),
+                        ("Sprint", new Vector2(0f, 1f), false, 0),
+                        ("Back", new Vector2(0f, -1f), false, 0),
+                        ("Strafe", new Vector2(1f, 0f), false, 0),
+                        ("Crouch", Vector2.zero, true, 0),
+                        ("CrouchWalk", new Vector2(0f, 0.7f), true, 0),
+                        ("Diag", new Vector2(0.7f, 0.7f), false, 0),
+                        ("Fire", Vector2.zero, false, 2),
+                    };
+                    foreach (var (label, dir, crouch, act) in states)
+                    {
+                        string name = $"Pose_{gn}_{label}";
+                        p.Add((1.3f, () =>
+                        {
+                            MoveToOpenSpot(switcher.transform);
+                            weapons.RefillAmmo();
+                            if (ZombieRush.Core.GameInput.TouchCrouchActive != crouch) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Crouch);
+                            if (act == 1 && !ZombieRush.Core.GameInput.TouchAimActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim);
+                            if (act == 2) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Fire);
+                            ZombieRush.Core.GameInput.SetTouchMove(dir);
+                        }));
+                        p.Add((0.05f, () =>
+                        {
+                            Full(switcher.transform, name + "_Side", 90f);
+                            var ba = switcher.GetComponentInChildren<CharacterBodyAnimator>();
+                            var an = ba != null ? ba.Animator : null;
+                            var ci = an != null ? an.GetCurrentAnimatorClipInfo(0) : null;
+                            log.AppendLine($"  {name}: ctrl {(an != null && an.runtimeAnimatorController != null ? an.runtimeAnimatorController.name : "-")}, " +
+                                           string.Join(", ", (ci ?? new AnimatorClipInfo[0]).Where(c => c.weight > 0.05f).Select(c => $"{c.clip.name} {c.weight:0.00}")));
+                        }));
+                        p.Add((0.15f, () => { Full(switcher.transform, name + "_Side2", 90f); }));
+                        p.Add((0.05f, () => { Full(switcher.transform, name + "_Front", 30f); }));
+                        p.Add((0.3f, () =>
+                        {
+                            ZombieRush.Core.GameInput.SetTouchMove(Vector2.zero);
+                            ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire);
+                            if (ZombieRush.Core.GameInput.TouchAimActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Aim);
+                        }));
+                    }
+                    p.Add((0.3f, () => { if (ZombieRush.Core.GameInput.TouchCrouchActive) ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Crouch); }));
                 }
                 return p;
             }
@@ -2892,6 +3643,12 @@ namespace ZombieRush.EditorTools
             if (sampling) EditorApplication.update += SampleSlide;
         }
 
+        // every frame of the run: time, both feet (world) and the body speed. A foot counts as planted only when it is
+        // within PlantBand of its own lowest point in the run (a running gait has both feet in the air half the time,
+        // so "the lower foot" is not a planted foot)
+        static readonly List<(float t, Vector3 l, Vector3 r, float body)> slideFrames = new List<(float, Vector3, Vector3, float)>();
+        const float PlantBand = 0.03f;
+
         static void SampleSlide()
         {
             if (!sampling || !EditorApplication.isPlaying || sampleAnim == null) return;
@@ -2899,30 +3656,31 @@ namespace ZombieRush.EditorTools
             ticks++;
             var l = sampleAnim.GetBoneTransform(HumanBodyBones.LeftFoot).position;
             var r = sampleAnim.GetBoneTransform(HumanBodyBones.RightFoot).position;
-            if (lastFrame >= 0)
-            {
-                bool left = l.y <= r.y;
-                Vector3 d = left ? l - lastL : r - lastR; d.y = 0f;
-                float ground = sampleCC != null ? sampleCC.transform.position.y : 0f;
-                float dt = Time.time - lastTime;
-                lowFoot = Mathf.Min(lowFoot, Mathf.Min(l.y, r.y) - ground);
-                if (dt > 0f && (left ? l.y : r.y) < ground + 0.15f) // the planted foot
-                {
-                    slideSum += d.magnitude / dt;
-                    bodySpeedSum += sampleCC != null ? new Vector3(sampleCC.velocity.x, 0f, sampleCC.velocity.z).magnitude : 0f;
-                    slideCount++;
-                }
-            }
-            lastL = l; lastR = r; lastFrame = Time.frameCount; lastTime = Time.time;
+            float body = sampleCC != null ? new Vector3(sampleCC.velocity.x, 0f, sampleCC.velocity.z).magnitude : 0f;
+            if (lastFrame < 0) slideFrames.Clear();
+            slideFrames.Add((Time.time, l, r, body));
+            lastFrame = Time.frameCount;
         }
 
         static void StopSlide(string name)
         {
             sampling = false;
             EditorApplication.update -= SampleSlide;
-            log.AppendLine(slideCount > 0
-                ? $"  {name}: planted foot slides {slideSum / slideCount:0.00} m/s while the body moves {bodySpeedSum / slideCount:0.00} m/s ({slideCount} of {ticks} frames)."
-                : $"  {name}: no planted-foot frames ({ticks} frames sampled, lowest foot {lowFoot:0.00} m above the ground, animator {(sampleAnim != null ? "found" : "missing")}).");
+            float minL = float.MaxValue, minR = float.MaxValue;
+            foreach (var f in slideFrames) { minL = Mathf.Min(minL, f.l.y); minR = Mathf.Min(minR, f.r.y); }
+            float sum = 0f, bodySum = 0f; int n = 0;
+            for (int i = 1; i < slideFrames.Count; i++)
+            {
+                var a0 = slideFrames[i - 1]; var a1 = slideFrames[i];
+                float dt = a1.t - a0.t;
+                if (dt <= 0f) continue;
+                if (a1.l.y < minL + PlantBand && a0.l.y < minL + PlantBand) { var d = a1.l - a0.l; d.y = 0f; sum += d.magnitude / dt; bodySum += a1.body; n++; }
+                if (a1.r.y < minR + PlantBand && a0.r.y < minR + PlantBand) { var d = a1.r - a0.r; d.y = 0f; sum += d.magnitude / dt; bodySum += a1.body; n++; }
+            }
+            log.AppendLine(n > 0
+                ? $"  {name}: planted foot slides {sum / n:0.00} m/s while the body moves {bodySum / n:0.00} m/s ({n} planted foot-frames in {ticks} frames; planted = within {PlantBand * 100f:0} cm of its lowest)."
+                : $"  {name}: no planted-foot frames ({ticks} frames sampled, animator {(sampleAnim != null ? "found" : "missing")}).");
+            slideFrames.Clear();
         }
 
         static void SetPitch(PlayerController player, float pitch)
@@ -2972,6 +3730,46 @@ namespace ZombieRush.EditorTools
         }
 
         /// Close shot of the body from the side (yaw 90 = from its right) at chest height.
+        /// The whole body, feet to head, from `yaw` degrees round the player's facing.
+        static void Full(Transform player, string name, float yaw)
+        {
+            var go = new GameObject("CaptureCam");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                cam.fieldOfView = 30f;
+                cam.nearClipPlane = 0.05f;
+                Vector3 target = player.position + Vector3.up * 0.95f;
+                Vector3 dir = Quaternion.Euler(0f, player.eulerAngles.y + yaw, 0f) * Vector3.forward;
+                go.transform.position = target + dir * 4.2f + Vector3.up * 0.25f;
+                go.transform.LookAt(target);
+                Shot(cam, name);
+                LogBody(player, name);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        /// Close-up of the hands: aimed between the two hands, 0.7 m off at `yaw` from the body facing.
+        static void HandsShot(Transform player, string name, float yaw)
+        {
+            var ba = player.GetComponentInChildren<CharacterBodyAnimator>();
+            var an = ba != null ? ba.Animator : null;
+            if (an == null || !an.isHuman) return;
+            var go = new GameObject("CaptureCam");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                cam.fieldOfView = 35f;
+                cam.nearClipPlane = 0.02f;
+                Vector3 target = (an.GetBoneTransform(HumanBodyBones.RightHand).position + an.GetBoneTransform(HumanBodyBones.LeftHand).position) * 0.5f;
+                Vector3 dir = Quaternion.Euler(0f, player.eulerAngles.y + yaw, 0f) * Vector3.forward;
+                go.transform.position = target + dir * 0.7f + Vector3.up * 0.12f;
+                go.transform.LookAt(target);
+                Shot(cam, name);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         static void Side(Transform player, string name, float yaw)
         {
             var go = new GameObject("CaptureCam");
@@ -3100,10 +3898,17 @@ namespace ZombieRush.EditorTools
             finally { rt.Release(); Object.DestroyImmediate(rt); }
         }
 
-        static void Shot(Camera cam, string name)
+        /// The game camera as the phone shows it (its own aspect, world only: no loading screen or HUD on top).
+        static void GameShot(string name)
+        {
+            var cam = Camera.main;
+            if (cam != null) Shot(cam, name, Mathf.RoundToInt(720 * Mathf.Max(1f, cam.aspect)));
+        }
+
+        static void Shot(Camera cam, string name, int width = 1280)
         {
             Directory.CreateDirectory(Folder);
-            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            var rt = new RenderTexture(width, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
             var oldTarget = cam.targetTexture;
             try
             {

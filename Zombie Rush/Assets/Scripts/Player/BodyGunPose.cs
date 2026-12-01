@@ -35,6 +35,7 @@ namespace ZombieRush.Player
         }
 
         readonly Dictionary<GunRig, Proxy> proxies = new Dictionary<GunRig, Proxy>();
+        readonly Dictionary<GunRig, Proxy> seatedProxies = new Dictionary<GunRig, Proxy>();
         Dictionary<string, Transform> body;
         Animator animator;
         Transform rightHand, head, chest, spine, midChest;
@@ -52,13 +53,51 @@ namespace ZombieRush.Player
         /// The camera sits at the eyes: first person, or looking through a scope from third person.
         bool EyeView => view != null && (view.FullyFirstPerson || view.ScopedAtEye);
 
-        float gunKick, gunKickRoll, kickR;   // first-person gun recoil, 0..1 (decays), and this shot's roll side
+        float gunKick, gunKickRoll, kickR;
+        float mix;                 // 0..1: how much the Mixamo hold (Animator layer) drives the torso and arms
+        int mixLayer = -2, mixAimHash;
+
+        /// 0..1: how much the Mixamo upper-body hold drives the body now (third person, long guns, not reloading).
+        public float MixamoWeight => mix;   // first-person gun recoil, 0..1 (decays), and this shot's roll side
 
         /// True while the held gun is driven by body clips (the aim rig skips its arm IK).
         public bool Active { get; private set; }
         /// The body's own animation holds the gun (the match intro's pistol clips, made with the same grip): the gun
         /// only goes on the animated right hand; arms, torso and camera are left as the animation has them.
         public bool HandsFromBody { get; set; }
+        /// With HandsFromBody: the most the right wrist may bend away from the forearm's line, degrees (its twist is
+        /// kept); 0 leaves the animation's wrist alone. The gun follows the hand.
+        public float WristBendLimit { get; set; }
+
+        Quaternion wristRest;
+        Vector3 wristToFingers;
+        bool wristReady;
+
+        /// Bends the right wrist back toward the forearm's line until it is at most `limit` degrees off it.
+        void LimitWristBend(float limit)
+        {
+            if (limit <= 0f || rightHand == null || animator == null || animator.avatar == null) return;
+            if (!wristReady)
+            {
+                var mid = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal) : null;
+                if (mid == null) return;
+                bool found = false;
+                foreach (var b in animator.avatar.humanDescription.skeleton)
+                    if (b.name == rightHand.name) { wristRest = b.rotation; found = true; break; }
+                if (!found) return;
+                wristToFingers = rightHand.InverseTransformDirection(mid.position - rightHand.position).normalized;
+                wristReady = true;
+            }
+            // the hand's line (wrist to knuckles) in the forearm's space: at rest (straight on the forearm) and now
+            Vector3 restDir = wristRest * wristToFingers, nowDir = rightHand.localRotation * wristToFingers;
+            float bend = Vector3.Angle(restDir, nowDir);
+            if (bend <= limit) return;
+            Quaternion swing = Quaternion.FromToRotation(restDir, nowDir);
+            rightHand.localRotation = Quaternion.Slerp(Quaternion.identity, swing, limit / bend) * Quaternion.Inverse(swing) * rightHand.localRotation;
+        }
+        /// Third person with WeaponHoldConfig.bodyAnimationOnly: the body's animation keeps legs, hips, torso, head and
+        /// collarbones (the aim rig's look-at and the bounce damper stand down); the grip clips hold the arms only.
+        public bool BodyAnimationOnly { get; private set; }
         /// Test numbers (captures): the torso bend this frame (deg), the steady move (m), the right hand
         /// in the right shoulder's space of the body facing (m), the wanted vs. reached gun pitch.
         [System.NonSerialized] public float DebugFix, DebugMove, DebugWantPitch, DebugGunPitch;
@@ -95,6 +134,8 @@ namespace ZombieRush.Player
         {
             foreach (var p in proxies.Values)
                 if (p.go != null) Destroy(p.go);
+            foreach (var p in seatedProxies.Values)
+                if (p.go != null) Destroy(p.go);
             if (armsRoot != null) Destroy(armsRoot.gameObject);
             if (listening != null) listening.Fired -= OnFired;
         }
@@ -128,17 +169,41 @@ namespace ZombieRush.Player
             return p;
         }
 
+        /// The seated one-hand grip's skeleton (GunRig.seatedProxy), posed by its one take; null when the gun has none.
+        Proxy GetSeatedProxy(GunRig rig)
+        {
+            if (rig.seatedProxy == null || rig.seatedClip == null) return null;
+            if (seatedProxies.TryGetValue(rig, out var p)) return p;
+            p = new Proxy { go = Instantiate(rig.seatedProxy, rig.seatedProxy.transform.position, rig.seatedProxy.transform.rotation) };
+            p.go.name = "SeatedGripProxy_" + rig.name;
+            p.go.hideFlags = HideFlags.HideInHierarchy;
+            foreach (var r in p.go.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            if (!p.go.TryGetComponent(out Animator anim)) anim = p.go.AddComponent<Animator>();
+            anim.enabled = false;
+            p.bones = new Dictionary<string, Transform>();
+            foreach (var t in p.go.GetComponentsInChildren<Transform>(true))
+                if (!p.bones.ContainsKey(t.name)) p.bones[t.name] = t;
+            p.bones.TryGetValue("RightHand", out p.hand);
+            p.bones.TryGetValue("Gun", out p.gun);
+            ClipSampler.Sample(p.go, rig.seatedClip, 0f);
+            seatedProxies[rig] = p;
+            return p;
+        }
+
         void LateUpdate()
         {
             var cfg = aimRig != null ? aimRig.config : null;
             var gun = aimRig != null ? aimRig.HeldGun : null;
             var rig = gun != null ? GunRig.Of(gun) : null;
+            BodyAnimationOnly = cfg != null && cfg.bodyAnimationOnly && (view == null || (view.IsThirdPerson && !view.Scoped));
             Active = rig != null && rig.HasBodyClips && rightHand != null && aimRig.HoldWeight > 0.001f;
             Listen(Active && weapons != null ? weapons.CurrentWeapon : null);
             if (!Active)
             {
                 ShowFpArms(null);
+                HideCameraGun(null);
                 eyeReady = false; headReady = false;
+                if (mix > 0f) { mix = 0f; if (mixLayer >= 0 && animator != null) animator.SetLayerWeight(mixLayer, 0f); }
                 if (viewmodel != null) { viewmodel.Hidden = false; viewmodel.SetOn(false); }
                 return;
             }
@@ -150,10 +215,23 @@ namespace ZombieRush.Player
             rig.Now(out int clip, out float t);
             if (HandsFromBody)
             {
-                // the grip (hand to gun) is the Idle clip's, the same grip the animation was made with
-                var idle = rig.bodyClips[0];
-                ClipSampler.Sample(p.go, idle, 0f);
-                Place(gun, rig, rightHand.localToWorldMatrix * (p.hand.worldToLocalMatrix * p.gun.localToWorldMatrix));
+                // the grip (hand to gun and the fingers): the gun's seated one-hand grip (Blender/grip_<gun>_seated.py,
+                // copied from the first-person hold) when it has one, else the Idle clip's two-hand grip. The animation's
+                // own finger curls are not used: they close into a fist beside the handle (the hand and wrist stay the
+                // animation's)
+                var grip = GetSeatedProxy(rig);
+                if (grip == null)
+                {
+                    grip = p;
+                    ClipSampler.Sample(p.go, rig.bodyClips[0], 0f);
+                }
+                LimitWristBend(WristBendLimit);
+                if (body != null)
+                    foreach (var kv in grip.bones)
+                        if (IsFinger(kv.Key) && kv.Key.StartsWith("RightHand") && body.TryGetValue(kv.Key, out var b))
+                            b.localRotation = kv.Value.localRotation;
+                if (grip.hand == null || grip.gun == null) return;
+                Place(gun, rig, rightHand.localToWorldMatrix * (grip.hand.worldToLocalMatrix * grip.gun.localToWorldMatrix));
                 ShowFpArms(null);
                 return;
             }
@@ -169,19 +247,38 @@ namespace ZombieRush.Player
             var c = rig.bodyClips[clip] ?? rig.bodyClips[0];
             ClipSampler.Sample(p.go, c, t * c.length);
 
-            // 2. arms, hands, fingers; chest/neck/head as a change from rest
+            // 1b. third person, long gun, holding or firing: the Mixamo hold (Animator layer) moves the torso and arms
+            UpdateMixamo(cfg, rig, clip);
+
+            // 2. arms, hands, fingers; chest/neck/head as a change from rest (fingers always: they are this gun's grip)
             float w = aimRig.HoldWeight;
+            float armW = w * (1f - mix);
             if (rig.copyBones != null)
                 foreach (var n in rig.copyBones)
+                {
+                    // body animation: the collarbones stay the animation's (the grip's lifted them into a shrug)
+                    if (BodyAnimationOnly && IsCollarbone(n)) continue;
                     if (body.TryGetValue(n, out var b) && p.bones.TryGetValue(n, out var s))
-                        b.localRotation = Quaternion.Slerp(b.localRotation, s.localRotation, w);
-            if (rig.deltaBones != null)
+                        b.localRotation = Quaternion.Slerp(b.localRotation, s.localRotation, IsFinger(n) ? w : armW);
+                }
+            if (rig.deltaBones != null && !BodyAnimationOnly)
                 foreach (var n in rig.deltaBones)
                     if (body.TryGetValue(n, out var b) && p.bones.TryGetValue(n, out var s) && p.rest.TryGetValue(n, out var r))
-                        b.localRotation = b.localRotation * Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(r) * s.localRotation, w);
+                        b.localRotation = b.localRotation * Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(r) * s.localRotation, armW);
 
             // where the gun's Gun bone goes: the copy's hand-to-gun, on the body's hand
             Matrix4x4 handToGun = p.hand.worldToLocalMatrix * p.gun.localToWorldMatrix;
+
+            // 2b. Mixamo hold: the gun lies along the clip's own (invisible) rifle, from the right hand toward the
+            // animated left hand: the right hand turns so this gun's support grip points at the left hand
+            if (mix > 0.001f && p.lHand != null && leftHand != null)
+            {
+                Matrix4x4 g0 = rightHand.localToWorldMatrix * handToGun;
+                Vector3 grip = (g0 * (p.gun.worldToLocalMatrix * p.lHand.localToWorldMatrix)).GetPosition();
+                Vector3 now = grip - rightHand.position, want = leftHand.position - rightHand.position;
+                if (now.sqrMagnitude > 1e-6f && want.sqrMagnitude > 1e-6f)
+                    rightHand.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(now, want), mix) * rightHand.rotation;
+            }
 
             // 3. the upper body turns so the gun lines up with the view, as it was made in Blender
             float blendTime = cfg != null ? Mathf.Max(0.01f, cfg.bodyAimBlendTime) : 0.15f;
@@ -196,28 +293,43 @@ namespace ZombieRush.Player
                 Quaternion want = aimRot * inClip;
                 Quaternion have = (rightHand.localToWorldMatrix * handToGun).rotation;
                 Quaternion fix = want * Quaternion.Inverse(have);
-                fix = Quaternion.RotateTowards(Quaternion.identity, fix, cfg != null ? cfg.aimBendMax : 50f);
+                fix = Quaternion.RotateTowards(Quaternion.identity, fix,
+                    BodyAnimationOnly ? (cfg != null ? cfg.armAimMax : 35f) : (cfg != null ? cfg.aimBendMax : 50f));
                 DebugFix = Quaternion.Angle(Quaternion.identity, fix);
                 DebugWantPitch = -Mathf.Asin(Mathf.Clamp((want * Vector3.forward).y, -1f, 1f)) * Mathf.Rad2Deg;
+                if (BodyAnimationOnly && ThirdPersonRightArm(p, handToGun, want, cfg, w)) { }
+                else if (BodyAnimationOnly)
+                {
+                    // body animation: the torso stays the animation's; both arms turn at the shoulders instead
+                    // (the left hand is put back on the gun after it is placed)
+                    Quaternion armFix = Quaternion.Slerp(Quaternion.identity, fix, w);
+                    if (rUpper != null) rUpper.rotation = armFix * rUpper.rotation;
+                    if (lUpper != null) lUpper.rotation = armFix * lUpper.rotation;
+                }
+                else
+                {
                 // shared over the spine so the torso bends as one piece (the backpack rides the upper chest)
                 Vector3 share = cfg != null ? cfg.aimBendShare : new Vector3(0.3f, 0.3f, 0.4f);
                 float sx = spine != null ? share.x : 0f, sy = midChest != null ? share.y : 0f;
                 float sz = Mathf.Max(0f, 1f - sx - sy);
-                if (spine != null) spine.rotation = Quaternion.Slerp(Quaternion.identity, fix, w * sx) * spine.rotation;
-                if (midChest != null) midChest.rotation = Quaternion.Slerp(Quaternion.identity, fix, w * sy) * midChest.rotation;
-                chest.rotation = Quaternion.Slerp(Quaternion.identity, fix, w * sz) * chest.rotation;
+                // the Mixamo low-ready hold keeps its own gun angle: the torso only lines the gun up while aiming
+                float wf = w * Mathf.Lerp(1f, aimWeight, mix);
+                if (spine != null) spine.rotation = Quaternion.Slerp(Quaternion.identity, fix, wf * sx) * spine.rotation;
+                if (midChest != null) midChest.rotation = Quaternion.Slerp(Quaternion.identity, fix, wf * sy) * midChest.rotation;
+                chest.rotation = Quaternion.Slerp(Quaternion.identity, fix, wf * sz) * chest.rotation;
+                }
             }
 
             // 3a. third person shot kick: the upper body rocks back (arms and gun with it, so the hands stay on the gun)
-            if (chest != null && held != null && kickR > 0f && view != null && view.IsThirdPerson && !view.Scoped)
+            if (!BodyAnimationOnly && chest != null && held != null && kickR > 0f && view != null && view.IsThirdPerson && !view.Scoped)
             {
                 Vector3 side = aimRot * Vector3.right;
                 chest.rotation = Quaternion.AngleAxis(-held.bodyKickPitch * kickR * w, side) * chest.rotation;
             }
 
             // 3b. steady: the gun stays where it sits from the (slowly following) head in Blender, the arms
-            // soak up the walk's bounce
-            SteadyHold(p, handToGun, cfg, w, aimRot);
+            // soak up the walk's bounce (body animation: the animation's own arms swing stays)
+            if (!BodyAnimationOnly) SteadyHold(p, handToGun, cfg, w * (1f - mix), aimRot);
 
             // 4. the gun on the hand
             Matrix4x4 target = rightHand.localToWorldMatrix * handToGun;
@@ -228,11 +340,38 @@ namespace ZombieRush.Player
                 DebugGunPitch = -Mathf.Asin(Mathf.Clamp((target.rotation * (p.gun.rotation * Vector3.forward)).y, -1f, 1f)) * Mathf.Rad2Deg;
             }
             Place(gun, rig, target);
+            // 4b. Mixamo hold / body animation: the left hand onto the gun where this gun's grip has it at this moment
+            // (reloads included: the grip clip takes it to the magazine)
+            float lw = BodyAnimationOnly ? w : mix;
+            if (BodyAnimationOnly && lw > 0.001f && ThirdPersonLeftArm(p, target, lw)) { }
+            else if (BodyAnimationOnly && lw > 0.001f && p.lHand != null && p.bones.TryGetValue("LeftUpperArm", out var pU)
+                && p.bones.TryGetValue("LeftLowerArm", out var pL) && leftHand != null && lUpper != null && lLower != null)
+            {
+                // body animation: the left arm takes the grip's own shape against the gun (upper arm, forearm and hand
+                // turned as in the grip clip, measured from the gun), so the forearm twist matches the hand; a reach
+                // then only closes the gap left by the animation's shoulder being elsewhere
+                Quaternion toBody = target.rotation * Quaternion.Inverse(p.gun.rotation);
+                lUpper.rotation = Quaternion.Slerp(lUpper.rotation, toBody * pU.rotation, lw);
+                lLower.rotation = Quaternion.Slerp(lLower.rotation, toBody * pL.rotation, lw);
+                Matrix4x4 lt = target * (p.gun.worldToLocalMatrix * p.lHand.localToWorldMatrix);
+                leftHand.rotation = Quaternion.Slerp(leftHand.rotation, lt.rotation, lw);
+                Reach(lUpper, lLower, leftHand, Vector3.Lerp(leftHand.position, lt.GetPosition(), lw));
+            }
+            else if (lw > 0.001f && p.lHand != null && leftHand != null && lUpper != null && lLower != null)
+            {
+                Matrix4x4 lt = target * (p.gun.worldToLocalMatrix * p.lHand.localToWorldMatrix);
+                Reach(lUpper, lLower, leftHand, Vector3.Lerp(leftHand.position, lt.GetPosition(), lw));
+                leftHand.rotation = Quaternion.Slerp(leftHand.rotation, lt.rotation, lw);
+            }
             bool fp = view != null && (!view.IsThirdPerson || view.Scoped);
 
             // 5. first person: the camera at the eyes. Before the camera's gun is placed: that gun is
             // the camera's child, so moving the camera afterwards would drag it off the hands.
             bool armsFp = fp && rig.HasFirstPersonArms && eyeCamera != null && EyeView;
+            armsFov = !armsFp || rig.fpFov <= 0f ? 0f
+                    : rig.fpFovHorizontal && eyeCamera != null   // a fixed width: the height follows the screen shape
+                        ? 2f * Mathf.Atan(Mathf.Tan(rig.fpFov * 0.5f * Mathf.Deg2Rad) / Mathf.Max(0.1f, eyeCamera.aspect)) * Mathf.Rad2Deg
+                        : rig.fpFov;
             MoveEye(fp, cfg, armsFp);
             var vm = fp && weapons != null && weapons.CurrentWeapon != null ? weapons.CurrentWeapon.GetComponent<WeaponViewModel>() : null;
             FpArms shown = null;
@@ -250,11 +389,33 @@ namespace ZombieRush.Player
                         LineUpUnderScope(shown, camRig);
                         KickArms();
                         Place(camRig.transform, camRig, shown.gun.localToWorldMatrix);
+                        CopyFpParts(shown, camRig, rig.fpParts);
+                        TrackRedDot(shown, camRig);
                     }
                     else Place(camRig.transform, camRig, target);
                 }
             }
             ShowFpArms(shown);
+            HideCameraGun(shown != null && rig.fpOwnGun && vm != null ? GunRig.Of(vm.model) : null);
+        }
+
+        GunRig hiddenGun;
+        float armsFov;
+
+        /// First-person arms that bring their own gun: the camera gun keeps riding their Gun bone (shots and the
+        /// muzzle flash leave from it) but its meshes are not drawn. Null shows the last hidden gun again.
+        void HideCameraGun(GunRig camRig)
+        {
+            if (camRig == hiddenGun) return;
+            if (hiddenGun != null) DrawGun(hiddenGun, true);
+            hiddenGun = camRig;
+            if (camRig != null) DrawGun(camRig, false);
+        }
+
+        static void DrawGun(GunRig g, bool on)
+        {
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+                if (r is MeshRenderer || r is SkinnedMeshRenderer) r.forceRenderingOff = !on;
         }
 
         // ---------------------------------------------------------------- first-person arms
@@ -263,6 +424,46 @@ namespace ZombieRush.Player
         {
             public GameObject go;
             public Transform gun;
+            public Transform[] parts, camParts;   // FP_<part> bones and the camera gun's parts they drive
+            public GunRig partsFor;
+        }
+
+        /// Gun parts the first-person take moves (the hand pack's magazines): each FP_<part> bone's place on the
+        /// arms' Gun bone is put on the camera gun's part. A part named <base>2 (the old magazine falling out) is a
+        /// copy of <base> made once on the camera gun; it rests inside <base> when not moving.
+        static void CopyFpParts(FpArms a, GunRig camRig, string[] names)
+        {
+            if (names == null || names.Length == 0 || a.gun == null || camRig == null || camRig.GunBone == null) return;
+            if (a.partsFor != camRig || a.parts == null)
+            {
+                a.partsFor = camRig;
+                a.parts = new Transform[names.Length]; a.camParts = new Transform[names.Length];
+                var fp = a.go.GetComponentsInChildren<Transform>(true);
+                var cam = camRig.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < names.Length; i++)
+                {
+                    a.parts[i] = System.Array.Find(fp, t => t.name == "FP_" + names[i]);
+                    a.camParts[i] = System.Array.Find(cam, t => t.name == names[i]);
+                    string baseName = names[i].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+                    if (a.camParts[i] == null && baseName != names[i])
+                    {
+                        var src = System.Array.Find(cam, t => t.name == baseName);
+                        if (src != null)
+                        {
+                            var copy = Instantiate(src.gameObject, src.parent, false);
+                            copy.name = names[i];
+                            a.camParts[i] = copy.transform;
+                        }
+                    }
+                }
+            }
+            Matrix4x4 toCam = camRig.GunBone.localToWorldMatrix * a.gun.worldToLocalMatrix;
+            for (int i = 0; i < a.parts.Length; i++)
+            {
+                if (a.parts[i] == null || a.camParts[i] == null) continue;
+                Matrix4x4 m = toCam * a.parts[i].localToWorldMatrix;
+                a.camParts[i].SetPositionAndRotation(m.GetPosition(), m.rotation);
+            }
         }
 
         readonly Dictionary<GunRig, FpArms> fpArms = new Dictionary<GunRig, FpArms>();
@@ -295,7 +496,16 @@ namespace ZombieRush.Player
                     if (r != null) { mats = r.sharedMaterials; break; }
             foreach (var r in a.go.GetComponentsInChildren<Renderer>(true))
             {
-                if (mats != null && mats.Length > 0)
+                if (rig.fpKeepMaterials) { }   // the file's own materials (set up by GunSetupTools)
+                else if (rig.fpOwnMaterials && rig.fpMaterials != null && rig.fpMaterials.Length > 0)
+                {
+                    // hand-pack arms: their own sleeve and glove in every slot
+                    int slots = r is SkinnedMeshRenderer pk && pk.sharedMesh != null ? pk.sharedMesh.subMeshCount : rig.fpMaterials.Length;
+                    var own = new Material[Mathf.Max(1, slots)];
+                    for (int i = 0; i < own.Length; i++) own[i] = rig.fpMaterials[Mathf.Min(i, rig.fpMaterials.Length - 1)];
+                    r.sharedMaterials = own;
+                }
+                else if (mats != null && mats.Length > 0)
                 {
                     // slot 0 is the sleeve (the body's material); the hands' own materials follow
                     int slots = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.subMeshCount : mats.Length;
@@ -306,9 +516,16 @@ namespace ZombieRush.Player
                 }
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
-                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                    // the arms fill the screen: always bend each vertex by up to 4 bones (the Mobile quality level
+                    // allows 2, which twists the fingers of a hand rigged with 4)
+                    smr.quality = SkinQuality.Bone4;
+                }
             }
             if (viewmodel != null) viewmodel.Claim(a.go);
+            ZombieRush.Cosmetics.GunSkinTarget.Attach(a.go);   // the equipped gun skin on the arms' gun
             a.go.SetActive(false);
             fpArms[rig] = a;
             return a;
@@ -353,8 +570,10 @@ namespace ZombieRush.Player
             kickPos = data != null ? new Vector3(0f, 0.002f * r, -data.gunKickBack * r) : Vector3.zero;
             kickRot = data != null ? Quaternion.Euler(-data.gunKickPitch * r, 0f, gunKickRoll * 1.2f * r) : Quaternion.identity;
             scopeBlend = data != null && data.AimsAtEye && view != null ? view.AimAmount : 0f;
-            armsRoot.localPosition = bob * (1f - 0.7f * scopeBlend) + run * bobAmount;
-            armsRoot.localRotation = sway;
+            // aiming at the eye: the gun settles behind the eye (sway and bob damped), so the sight stays on the eye line
+            float bobKeep = cfg != null ? cfg.aimBobKeep : 0.3f, swayKeep = cfg != null ? cfg.aimSwayKeep : 0.2f;
+            armsRoot.localPosition = bob * Mathf.Lerp(1f, bobKeep, scopeBlend) + run * bobAmount * (1f - scopeBlend);
+            armsRoot.localRotation = Quaternion.Slerp(sway, Quaternion.Slerp(Quaternion.identity, sway, swayKeep), scopeBlend);
         }
 
         Vector3 kickPos;
@@ -378,11 +597,24 @@ namespace ZombieRush.Player
             Quaternion q = Quaternion.FromToRotation(axis, Vector3.forward);
             Vector3 c2 = q * centre;
             Vector3 t = new Vector3(-c2.x, -data.scopeEyeHeight - c2.y, -data.scopeEyeBack);
-            if (!data.hasScope && data.ironSights)
+            if (data.redDotReticle && camRig.hasSight)
+            {
+                // red dot: the sight's own tube (rear glass -> front glass) along the view with its axis through the eye,
+                // so the window sits square around the screen centre; how far forward the gun sits stays the iron-sight
+                // setting (WeaponData.sightForward)
+                Vector3 rr = cam.InverseTransformPoint(arms.gun.TransformPoint(camRig.sightRear));
+                Vector3 fr = cam.InverseTransformPoint(arms.gun.TransformPoint(camRig.sightFront));
+                q = Quaternion.FromToRotation((fr - rr).normalized, Vector3.forward);
+                Vector3 r2 = q * rr;
+                t = new Vector3(-r2.x, -r2.y, data.sightForward);
+            }
+            else if (!data.hasScope && data.ironSights)
             {
                 // iron sights: the gun lined up along the view with its FRONT SIGHT on the middle of the screen:
                 // the sight sits WeaponData.sightHeight above the bore at the muzzle (and the rear sight at the
-                // same height, the gun being straight), so the eye looks along the slide / barrel rib to it
+                // same height, the gun being straight), so the eye looks along the slide / barrel rib to it;
+                // WeaponData.sightPitch tips the muzzle up so the eye clears a tall receiver to a low bead
+                if (data.sightPitch != 0f) q = Quaternion.AngleAxis(-data.sightPitch, Vector3.right) * q;
                 Vector3 m = q * cam.InverseTransformPoint(arms.gun.TransformPoint(b.tip));
                 t = new Vector3(-m.x, -m.y - data.sightHeight, data.sightForward);
             }
@@ -391,6 +623,30 @@ namespace ZombieRush.Player
             // turning the holder about the eye (the camera's origin) turns everything under it the same way
             armsRoot.localPosition = q * armsRoot.localPosition + t;
             armsRoot.localRotation = q * armsRoot.localRotation;
+        }
+
+        int redDotFrame = -1;
+        Vector2 redDotViewport = new Vector2(0.5f, 0.5f);
+
+        /// Where the red dot sight's dot shows on screen this frame (viewport, 0..1): the centre of the sight's
+        /// front glass, so when a shot kicks the gun the dot rides with the sight window instead of staying at the
+        /// screen centre. False when no red dot sight was lined up at the eye this frame.
+        public bool TryGetRedDot(out Vector2 viewport)
+        {
+            viewport = redDotViewport;
+            return redDotFrame == Time.frameCount;
+        }
+
+        /// After the kick and the camera gun's placement: the front glass's centre projected through the arms' camera.
+        void TrackRedDot(FpArms arms, GunRig camRig)
+        {
+            var data = weapons != null && weapons.CurrentWeapon != null ? weapons.CurrentWeapon.data : null;
+            if (scopeBlend <= 0f || data == null || !data.redDotReticle || camRig == null || !camRig.hasSight
+                || arms.gun == null || viewmodel == null || viewmodel.Overlay == null) return;
+            Vector3 vp = viewmodel.Overlay.WorldToViewportPoint(arms.gun.TransformPoint(camRig.sightFront));
+            if (vp.z <= 0f) return;
+            redDotViewport = vp;
+            redDotFrame = Time.frameCount;
         }
 
         /// The shot's kick on the arms' holder, about the eye, after any scope line-up.
@@ -438,7 +694,9 @@ namespace ZombieRush.Player
         {
             Quaternion view = aimRig.aimCamera != null ? aimRig.aimCamera.transform.rotation : transform.rotation;
             Vector3 f = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
-            Quaternion carry = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f.normalized, Vector3.up) : view;
+            // carrying: along the body's facing with the muzzle tipped down (WeaponHoldConfig.carryTilt), a low ready
+            float tilt = aimRig.config != null ? aimRig.config.carryTilt : 0f;
+            Quaternion carry = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f.normalized, Vector3.up) * Quaternion.Euler(tilt, 0f, 0f) : view;
             return Quaternion.Slerp(carry, view, aimWeight);
         }
 
@@ -484,8 +742,110 @@ namespace ZombieRush.Player
             Reach(lUpper, lLower, leftHand, leftHand.position + move);
         }
 
-        /// Two-bone reach: the wrist goes to `target`, the elbow stays in its bend plane, the hand keeps its turn.
-        static void Reach(Transform upper, Transform lower, Transform hand, Vector3 target)
+        static bool IsCollarbone(string bone) => bone == "LeftShoulder" || bone == "RightShoulder";
+
+        static bool IsFinger(string bone) =>
+            bone.Contains("Thumb") || bone.Contains("Index") || bone.Contains("Middle") || bone.Contains("Ring") || bone.Contains("Pinky");
+
+        /// The Mixamo hold's weight: on in third person for the gun types the config allows, while the gun is held
+        /// or fired (reload and draw keep the Blender body clips, their hands follow the magazine and the draw).
+        void UpdateMixamo(WeaponHoldConfig cfg, GunRig rig, int clip)
+        {
+            if (animator == null || cfg == null) return;
+            if (mixLayer == -2)
+            {
+                mixLayer = animator.runtimeAnimatorController != null ? animator.GetLayerIndex(cfg.mixamoLayer) : -1;
+                mixAimHash = Animator.StringToHash(cfg.mixamoAimParam);
+            }
+            if (mixLayer < 0) { mix = 0f; return; }
+            bool third = view == null || (view.IsThirdPerson && !view.Scoped);
+            bool style = rig.style == GunStyle.Pistol ? cfg.mixamoPistol : cfg.mixamoLongGuns;
+            bool want = third && style && (clip == 0 || clip == 1);
+            mix = Mathf.MoveTowards(mix, want ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, cfg.mixamoBlendTime));
+            animator.SetLayerWeight(mixLayer, mix);
+            animator.SetBool(mixAimHash, aimRig.Aiming);
+        }
+
+        // ---------------------------------------------------------------- third-person arm IK (body animation only)
+
+        /// The grip clip's pose carried onto the body's upper chest: clip space -> world, so the gun and the elbows
+        /// sit against the chest the way the grip was made, whatever the body animation does with the torso.
+        bool ClipToBody(Proxy p, out Matrix4x4 m)
+        {
+            m = Matrix4x4.identity;
+            if (chest == null || !p.bones.TryGetValue(chest.name, out var pc)) return false;
+            m = chest.localToWorldMatrix * pc.worldToLocalMatrix;
+            return true;
+        }
+
+        /// Third person: the gun goes where the grip clip has it against the upper chest, turned (about the right
+        /// shoulder, up to armAimMax) toward `want`; the right arm is solved onto its grip with the elbow where the
+        /// clip has it. False: not set up for it (the older copy-and-turn hold runs instead).
+        bool ThirdPersonRightArm(Proxy p, Matrix4x4 handToGun, Quaternion want, WeaponHoldConfig cfg, float w)
+        {
+            if (cfg == null || !cfg.armIk || rUpper == null || rLower == null || rightHand == null) return false;
+            if (!ClipToBody(p, out var toBody) || !p.bones.TryGetValue("RightLowerArm", out var pElbow)) return false;
+            Matrix4x4 gunWant = toBody * p.gun.localToWorldMatrix;
+            Quaternion turn = Quaternion.RotateTowards(Quaternion.identity, want * Quaternion.Inverse(gunWant.rotation), cfg.armAimMax);
+            Vector3 piv = rUpper.position;
+            gunWant = Matrix4x4.Translate(piv) * Matrix4x4.Rotate(turn) * Matrix4x4.Translate(-piv) * gunWant;
+            DebugFix = Quaternion.Angle(Quaternion.identity, turn);
+            Matrix4x4 handWant = gunWant * handToGun.inverse;
+            Vector3 pole = (Matrix4x4.Translate(piv) * Matrix4x4.Rotate(turn) * Matrix4x4.Translate(-piv) * toBody).MultiplyPoint3x4(pElbow.position);
+            Quaternion handRot = Quaternion.Slerp(rightHand.rotation, handWant.rotation, w);
+            Reach(rUpper, rLower, rightHand, Vector3.Lerp(rightHand.position, handWant.GetPosition(), w), pole);
+            rightHand.rotation = handRot;
+            SpreadTwist(rLower, rightHand, p.bones.TryGetValue("RightLowerArm", out var pl) ? pl : null, p.hand, cfg.forearmTwistShare * w);
+            return true;
+        }
+
+        /// Third person: the left arm solved onto this gun's support grip (the clip's left hand against the gun, reloads
+        /// included), elbow where the clip has it; the wrist twist shared into the forearm.
+        bool ThirdPersonLeftArm(Proxy p, Matrix4x4 gunTarget, float lw)
+        {
+            var cfg = aimRig != null ? aimRig.config : null;
+            if (cfg == null || !cfg.armIk || p.lHand == null || leftHand == null || lUpper == null || lLower == null) return false;
+            if (!ClipToBody(p, out var toBody) || !p.bones.TryGetValue("LeftLowerArm", out var pElbow)) return false;
+            Matrix4x4 lt = gunTarget * (p.gun.worldToLocalMatrix * p.lHand.localToWorldMatrix);
+            // the clip's elbow, moved with the gun (the gun may sit off the clip's spot after the aim turn)
+            Matrix4x4 gunClip = toBody * p.gun.localToWorldMatrix;
+            Vector3 pole = (gunTarget * gunClip.inverse).MultiplyPoint3x4(toBody.MultiplyPoint3x4(pElbow.position));
+            Quaternion handRot = Quaternion.Slerp(leftHand.rotation, lt.rotation, lw);
+            Reach(lUpper, lLower, leftHand, Vector3.Lerp(leftHand.position, lt.GetPosition(), lw), pole);
+            leftHand.rotation = handRot;
+            SpreadTwist(lLower, leftHand, pElbow, p.lHand, cfg.forearmTwistShare * lw);
+            return true;
+        }
+
+        /// Moves `share` of the hand's twist about the forearm (measured against the grip clip's own forearm-to-hand
+        /// turn) into the forearm, keeping the hand where and how it is.
+        static void SpreadTwist(Transform lower, Transform hand, Transform clipLower, Transform clipHand, float share)
+        {
+            if (share <= 0f || clipLower == null || clipHand == null) return;
+            Vector3 axisW = hand.position - lower.position;
+            if (axisW.sqrMagnitude < 1e-8f) return;
+            Quaternion handWorld = hand.rotation;
+            Quaternion now = Quaternion.Inverse(lower.rotation) * handWorld;             // hand in the forearm's frame
+            Quaternion clip = Quaternion.Inverse(clipLower.rotation) * clipHand.rotation;
+            Quaternion diff = now * Quaternion.Inverse(clip);                             // in the forearm's frame
+            Vector3 axis = (Quaternion.Inverse(lower.rotation) * axisW).normalized;
+            // swing-twist: the twist part of diff about the forearm's own axis
+            Vector3 v = new Vector3(diff.x, diff.y, diff.z);
+            Vector3 proj = Vector3.Dot(v, axis) * axis;
+            var twist = new Quaternion(proj.x, proj.y, proj.z, diff.w);
+            float mag = Mathf.Sqrt(twist.x * twist.x + twist.y * twist.y + twist.z * twist.z + twist.w * twist.w);
+            if (mag < 1e-6f) return;
+            twist = new Quaternion(twist.x / mag, twist.y / mag, twist.z / mag, twist.w / mag);
+            twist.ToAngleAxis(out float ang, out Vector3 ax);
+            if (ang > 180f) ang -= 360f;
+            if (Vector3.Dot(ax, axis) < 0f) ang = -ang;
+            lower.rotation = Quaternion.AngleAxis(ang * share, axisW.normalized) * lower.rotation;
+            hand.rotation = handWorld;
+        }
+
+        /// Two-bone reach: the wrist goes to `target`, the elbow bends toward `poleAt` (world; null: stays in its
+        /// current bend plane), the hand keeps its turn.
+        static void Reach(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3? poleAt = null)
         {
             Quaternion handRot = hand.rotation;
             Vector3 a = upper.position, b = lower.position, c = hand.position;
@@ -493,7 +853,7 @@ namespace ZombieRush.Player
             Vector3 to = target - a;
             float d = Mathf.Clamp(to.magnitude, Mathf.Abs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
             Vector3 dir = to.normalized;
-            Vector3 pole = Vector3.ProjectOnPlane(b - a, dir);
+            Vector3 pole = Vector3.ProjectOnPlane((poleAt.HasValue ? poleAt.Value : b) - a, dir);
             if (pole.sqrMagnitude < 1e-8f) pole = Vector3.ProjectOnPlane(Vector3.down, dir);
             pole.Normalize();
             float x = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
@@ -576,7 +936,7 @@ namespace ZombieRush.Player
                     eyeCamera.transform.position += bob;
                     float zoom2 = view.ViewmodelZoom;
                     viewmodel.Pose(eyeCamera.transform.position, eyeCamera.transform.rotation,
-                                   (cfg != null ? cfg.viewmodelFov : 55f) * zoom2, cfg != null ? cfg.fpArmsNearClip : 0.03f);
+                                   (armsFov > 0f ? armsFov : cfg != null ? cfg.viewmodelFov : 55f) * zoom2, cfg != null ? cfg.fpArmsNearClip : 0.03f);
                     viewmodel.SetOn(true);
                 }
                 else if (viewmodel != null && viewmodel.Ready)
@@ -641,6 +1001,11 @@ namespace ZombieRush.Player
             foreach (var ps in aimRig.HeldGun.GetComponentsInChildren<ParticleSystem>(true))
                 if (ps.transform.parent == null || ps.transform.parent.GetComponent<ParticleSystem>() == null) ps.Play(true);
             foreach (var l in aimRig.HeldGun.GetComponentsInChildren<Light>(true)) StartCoroutine(Flash(l));
+            // a legendary skin's burst at the body gun's muzzle
+            var held = aimRig.HeldGun.GetComponentInChildren<GunRig>(true);
+            var cam = Camera.main;
+            if (held != null && held.muzzle != null && listening != null)
+                ZombieRush.Cosmetics.GunSkinFx.Muzzle(listening.data, held.muzzle, cam != null ? cam.transform.forward : held.muzzle.forward, aimRig.HeldGun.gameObject.layer);
         }
 
         static System.Collections.IEnumerator Flash(Light l)

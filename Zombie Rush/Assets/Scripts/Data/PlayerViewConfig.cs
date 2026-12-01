@@ -9,6 +9,8 @@ namespace ZombieRush.Data
     {
         [Tooltip("View the match starts in.")]
         public CharacterView startView = CharacterView.FirstPerson;
+        [Tooltip("Off = the player stays in Start View: the switch key (V) does nothing and the TPP / FPP buttons are hidden.")]
+        public bool allowViewSwitch = true;
 
         [Header("Third person")]
         [Tooltip("Camera position from the pivot (on the player's capsule at shoulder height), in the pivot's own space: x = right shoulder, y = up, z = back (negative).")]
@@ -38,8 +40,11 @@ namespace ZombieRush.Data
         [Header("Field of view (degrees, vertical)")]
         [Tooltip("First-person world view. Shooters use about 70-80 on phones; 60 feels zoomed in.")]
         public float firstPersonFov = 72f;
-        [Tooltip("Third-person view.")]
+        [Tooltip("Third-person view (used when Third Person Width is 0).")]
         public float thirdPersonFov = 70f;
+        [Tooltip("Third-person view width, degrees across the screen: the same on every phone shape (the vertical angle " +
+                 "follows the aspect). About 80-90 reads natural; a 70 vertical on a 20:9 phone was 116 across (fish-eye). 0 = use Third Person Fov.")]
+        public float thirdPersonWidth = 85f;
 
         [Header("Aiming (right mouse / aim button)")]
         [Tooltip("Third-person camera spot while aiming: closer in over the shoulder.")]
@@ -58,6 +63,11 @@ namespace ZombieRush.Data
         public float turnSharpness = 10f;
         [Tooltip("Seconds after the last shot that the body keeps facing the crosshair.")]
         public float combatHoldTime = 1.2f;
+        [Tooltip("Third person: above this speed (m/s), with no shot or aim for combatHoldTime, the gun is carried low instead of shouldered. 0 = always shouldered.")]
+        public float carryLowSpeed = 2.5f;
+        [Tooltip("Third person, rifle or shotgun: standing still without firing or aiming, the player lowers the gun into a relaxed " +
+                 "idle (the Mixamo rifle idle); it comes up the moment they fire, aim or move.")]
+        public bool lowerGunWhenIdle = true;
 
         [Header("Wall check")]
         [Tooltip("Radius of the sphere that keeps the camera out of walls.")]

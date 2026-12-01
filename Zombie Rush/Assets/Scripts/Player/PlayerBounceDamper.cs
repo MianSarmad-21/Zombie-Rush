@@ -13,6 +13,7 @@ namespace ZombieRush.Player
     {
         Animator animator;
         PlayerViewSwitcher view;
+        BodyGunPose pose;
         float average;
         bool ready;
 
@@ -20,6 +21,7 @@ namespace ZombieRush.Player
         {
             animator = GetComponent<Animator>();
             view = GetComponentInParent<PlayerViewSwitcher>();
+            pose = GetComponent<BodyGunPose>();
         }
 
         void OnEnable() => ready = false;
@@ -27,6 +29,8 @@ namespace ZombieRush.Player
         void OnAnimatorIK(int layerIndex)
         {
             if (layerIndex != 0 || animator == null || !animator.isHuman) return;
+            // body animation only (third person): hips and feet stay exactly as the clip has them
+            if (pose != null && pose.BodyAnimationOnly) { ready = false; return; }
             var cfg = view != null ? view.config : null;
             float keep = cfg != null ? cfg.bounceKeep : 0.4f;
             if (keep >= 1f) { ready = false; return; }

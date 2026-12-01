@@ -84,11 +84,13 @@ namespace ZombieRush.Player
         int[] gripMuscles, triggerMuscles;
 
         float Scale => animator != null && animator.isHuman ? animator.humanScale : 1f;
+        BodyGunPose bodyPose;
 
         void Awake()
         {
             animator = GetComponent<Animator>();
             body = GetComponent<CharacterBodyAnimator>();
+            bodyPose = GetComponent<BodyGunPose>();
             if (!animator.isHuman) { enabled = false; return; }
 
             chest = animator.GetBoneTransform(HumanBodyBones.UpperChest);
@@ -397,7 +399,9 @@ namespace ZombieRush.Player
             if (layer == 0) UpdateHold();
 
             bool dead = body != null && body.IsDead;
-            animator.SetLookAtWeight(dead ? 0f : weight, config.spineWeight * aimBlend, config.headWeight, 0f, config.lookClamp);
+            // body animation only (third person): no spine/head turn on top of the clip
+            bool untouched = bodyPose != null && bodyPose.BodyAnimationOnly && BodyClips;
+            animator.SetLookAtWeight(dead || untouched ? 0f : weight, config.spineWeight * aimBlend, config.headWeight, 0f, config.lookClamp);
             Vector3 ahead = chest.position + YawRotation() * Vector3.forward * 10f;
             animator.SetLookAtPosition(Vector3.Lerp(ahead, BodyLookTarget(), aimBlend));
 

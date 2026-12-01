@@ -31,7 +31,9 @@ ROOT = os.path.dirname(os.path.dirname(PROJECT))           # C:/Mian Sarmad/Unit
 args = sys.argv[sys.argv.index("--") + 1:]
 NAME = args[0]
 SHEETS = args[1] if len(args) > 1 else None
-OUT = os.path.join(PROJECT, "Assets", "Models", "2026-11-09_Guns", NAME)
+OUT = os.environ.get("ZR_GUN_OUT") or os.path.join(PROJECT, "Assets", "Models", "2026-11-09_Guns", NAME)   # ZR_GUN_OUT: a trial build outside the game
+BLEND_OUT = os.environ.get("ZR_GUN_BLEND") or os.path.join(HERE, f"Gun_{NAME}.blend")
+GUN_SRC = os.path.join(ROOT, "Downloads", "Guns")    # the Meshy gun sources, one folder per gun
 SURVIVOR = os.path.join(PROJECT, "Assets", "Models", "2026-11-08_WastelandSurvivor_Final", "WastelandSurvivor.fbx")
 FPS = 30
 
@@ -50,28 +52,42 @@ SPECS = {
         # Same outline as the old "Rustbound Sidearm" but ~7 % slimmer and the slide/muzzle 2.5 cm (Meshy units) lower;
         # thin 0.77 keeps the in-game width the user accepted (old: thin 0.72). Old: grip (0.26, 0, 0.07), muzzle
         # (-0.472, 0, 0.30), slide z > 0.225, magazine z < -0.205; Backups/Pistol_old_2026-11-16.
-        src=os.path.join(ROOT, "Guns", "Pistol"), length=0.27, tris=9000, thin=0.77,   # user: "too thick" -> slim
-        grip=(0.25, 0.0, 0.07), muzzle=(-0.472, 0.0, 0.27), left=(0.265, -0.07, 0.0),
+        # 2026-11-25: the same model again from Meshy with full maps (normal, metallic, roughness; the old one had colour only),
+        # laid out as a Meshy download from the user's GLB (rig dropped, same coordinates: profiles match to the mm).
+        # 2026-11-28: Meshy "Silver Shadow Pistol" (Beretta-style, exposed hammer, 4K maps), Downloads/Guns_2026-11-28/Pistol.
+        # Grip further back and the bore 1 cm lower than the Shadowline; length 0.24 (in game x1.25 import = 0.30 m) so the
+        # grip fits the first-person hand pack's grip. Old spec: src Pistol_2026-11-25, length 0.27, thin 0.77, grip
+        # (0.25, 0, 0.07), muzzle (-0.472, 0, 0.27), left (0.265, -0.07, 0), slide z > 0.205 and x < 0.42, magazine
+        # z < -0.29 and x > 0.15, mag_body centre (0.29, 0, -0.03) size (0.10, 0.065, 0.25) tilt 17; Backups/2026-11-28_GunsBeforeSwap.
+        src=os.path.join(ROOT, "Downloads", "Guns_2026-11-28", "Pistol"), length=0.24, tris=9000, thin=0.85,
+        grip=(0.30, 0.0, 0.07), muzzle=(-0.473, 0.0, 0.262), left=(0.32, -0.08, -0.02),
         parts={
-            "Slide": lambda x, y, z: z > 0.205 and x < 0.42,
-            "Magazine": lambda x, y, z: z < -0.29 and x > 0.15,
+            "Slide": lambda x, y, z: z > 0.20 and x < 0.355,
+            "Magazine": lambda x, y, z: z < -0.272 and x > 0.17,
         },
-        mag_body=dict(center=(0.29, 0.0, -0.03), size=(0.10, 0.065, 0.25), tilt=17.0),
+        mag_body=dict(center=(0.31, 0.0, -0.09), size=(0.10, 0.06, 0.36), tilt=8.0),
     ),
-    "Shotgun": dict(   # Shotgun.zip: Meshy "Rustbound Coach Gun" (side-by-side, hammers, taped fore-end)
-        src=os.path.join(ROOT, "Guns", "Shotgun"), length=0.90, tris=12000,
-        grip=(0.23, 0.0, -0.02), muzzle=(-0.478, 0.0, 0.09), left=(-0.148, 0.0, 0.025),
-        hinge=(-0.03, 0.0, 0.06),
+    "Shotgun": dict(   # 2026-11-29: Meshy "Shadowline Shotgun" (pump action, wooden stock, taped pump), Downloads/Guns_2026-11-28/Shotgun.
+        # Old double barrel ("Rustbound Coach Gun", Downloads/Guns/Shotgun): grip (0.23, 0, -0.02), muzzle (-0.478, 0, 0.09),
+        # left (-0.148, 0, 0.025), hinge, chambers; Backups/2026-11-29_ShotgunDoubleBarrel.
+        src=os.path.join(ROOT, "Downloads", "Guns_2026-11-28", "Shotgun"), length=0.95, tris=14000,
+        grip=(0.235, 0.0, 0.012), muzzle=(-0.479, 0.0, 0.0615), left=(-0.22, 0.0, 0.03),
         parts={
-            "Barrels": lambda x, y, z: x < -0.12 or (x < -0.02 and z > 0.068),
+            "Pump": lambda x, y, z: -0.325 < x < -0.118 and z < 0.049,      # the taped fore-end round the magazine tube
         },
-        chambers=((-0.02, 0.018, 0.09), (-0.02, -0.018, 0.09)),
+        port=(0.07, 0.0, 0.02),          # loading port under the receiver (shells go in here, pushed forward)
+        eject=(-0.005, 0.017, 0.052),    # ejection port on the right side of the receiver
+        pump_travel=0.09,                # metres the pump slides back
     ),
     "Rifle": dict(   # AK47 new.zip (2026-11-16): Meshy "Ironwood Rifle" (AK, orange wood, black metal). Same layout as the
         # old Meshy "AK-47 rifle" within 3-4 mm (profiles compared); its centre line sits 4 mm to the -Y side.
         # Old: grip (0.15, 0, -0.035), muzzle (-0.475, 0, 0.077), left (-0.135, 0, 0.04); Backups/Rifle_old_2026-11-16.
-        src=os.path.join(ROOT, "Guns", "Rifle"), length=0.88, tris=12000,
-        grip=(0.15, -0.004, -0.035), muzzle=(-0.475, -0.004, 0.081), left=(-0.135, -0.004, 0.043),
+        # 2026-11-25: the same Ironwood Rifle re-downloaded with normal, metallic and roughness maps (same bounds and shape).
+        # 2026-11-28: Meshy "Vintage AK-47" (4K maps), Downloads/Guns_2026-11-28/AK47: pistol grip 1.5 cm further back
+        # and the bore 1.5 cm higher than the Ironwood Rifle; magazine in the same place. Old spec: grip (0.15, -0.004, -0.035),
+        # muzzle (-0.475, -0.004, 0.081), left (-0.135, -0.004, 0.043); Backups/2026-11-28_GunsBeforeSwap.
+        src=os.path.join(ROOT, "Downloads", "Guns_2026-11-28", "AK47"), length=0.88, tris=12000,
+        grip=(0.165, -0.002, -0.035), muzzle=(-0.475, -0.002, 0.085), left=(-0.14, -0.002, 0.05),
         parts={
             "Magazine": lambda x, y, z: -0.10 < x < 0.068 and z < 0.04,
         },
@@ -142,8 +158,45 @@ def separate(obj, name, pred):
     return part
 
 
+STRAY_PCT = 2.0       # a part's own extent: this percentile to (100 - it) of its vertices, per axis
+STRAY_MARGIN = 0.02   # Meshy units past that extent before a face counts as stray
+
+
+def return_strays(obj, part):
+    """Faces cut into a part by their centre that reach far outside it (decimation slivers, e.g. a rifle
+    handguard triangle with its centre over the magazine) go back to the gun: left in the part they stretch
+    its landmarks (MagTop / MagBottom) and fly off with it. Loose vertices (no face) are dropped first:
+    they draw nothing but stretch the landmarks just the same."""
+    bm = bmesh.new(); bm.from_mesh(part.data)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        log(f"part {part.name}: {len(loose)} loose vertices dropped")
+    bm.to_mesh(part.data); bm.free()
+    co = np.array([v.co[:] for v in part.data.vertices])
+    lo = np.percentile(co, STRAY_PCT, axis=0) - STRAY_MARGIN
+    hi = np.percentile(co, 100.0 - STRAY_PCT, axis=0) + STRAY_MARGIN
+    bm = bmesh.new(); bm.from_mesh(part.data)
+    stray = 0
+    for f in bm.faces:
+        f.select = any((np.array(v.co[:]) < lo).any() or (np.array(v.co[:]) > hi).any() for v in f.verts)
+        stray += f.select
+    bm.to_mesh(part.data); bm.free()
+    if stray == 0:
+        return
+    bpy.ops.object.select_all(action="DESELECT"); part.select_set(True); bpy.context.view_layer.objects.active = part
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.separate(type="SELECTED"); bpy.ops.object.mode_set(mode="OBJECT")
+    piece = next(o for o in bpy.context.selected_objects if o != part)
+    bpy.ops.object.select_all(action="DESELECT"); piece.select_set(True); obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.join()
+    log(f"part {part.name}: {stray} stray faces back to the gun")
+
+
 parts = {n: separate(gun, n, p) for n, p in spec["parts"].items()}
 parts = {k: v for k, v in parts.items() if v is not None}
+for p in parts.values():
+    return_strays(gun, p)
 for o in [gun] + list(parts.values()):
     o.data.transform(T)
 
@@ -183,11 +236,15 @@ def shell_obj(name, at, axis, length, radius):
 
 
 extras = {}
+G_FWD = Vector((0, -1, 0))   # game forward (shells point along the bore)
 if "mag_body" in spec:   # pistol: the magazine's hidden body inside the grip, so a dropped magazine looks whole
     mb = spec["mag_body"]
     rot = Matrix.Rotation(math.radians(-mb["tilt"]), 3, "X")   # grip leans back
     sz = Vector(mb["size"]) * S
     extras["MagBody"] = box_obj("MagBody", W(mb["center"]), (sz.y * THIN, sz.x, sz.z), dark_mat("Gun_DarkMetal", (0.05, 0.05, 0.055)), rot)
+if "port" in spec:       # pump shotgun: a spent shell kicked out of the ejection port, a fresh one for the loading hand
+    extras["ShellEject"] = shell_obj("ShellEject", W(spec["eject"]), G_FWD, 0.07, 0.0105)
+    extras["ShellLoad"] = shell_obj("ShellLoad", W(spec["port"]), G_FWD, 0.07, 0.0105)
 if "chambers" in spec:   # shotgun: two fired shells in the chambers and two fresh ones for the hand
     back = Vector((0, 1, 0))   # out of the breech, towards the shooter
     for i, ch in enumerate(spec["chambers"]):
@@ -203,6 +260,9 @@ if "charge" in spec:
     L["Charge"] = W(spec["charge"])
 if "chambers" in spec:
     L["Chamber1"], L["Chamber2"] = W(spec["chambers"][0]), W(spec["chambers"][1])
+if "port" in spec:
+    L["Port"], L["Eject"] = W(spec["port"]), W(spec["eject"])
+    L["PumpTravel"] = Vector((0, spec["pump_travel"], 0))
 if "Magazine" in parts:
     v = np.array([p.co for p in parts["Magazine"].data.vertices])
     L["MagTop"] = Vector(((v[:, 0].min() + v[:, 0].max()) / 2, (v[:, 1].min() + v[:, 1].max()) / 2, v[:, 2].max()))
@@ -223,7 +283,9 @@ if NAME == "Pistol":
     BONES += [("Slide", "Gun", Vector((0, 0, L["Muzzle"].z))), ("Mag", "Gun", L["MagTop"])]
 if NAME == "Rifle":
     BONES += [("Mag", "Gun", L["MagTop"])]
-if NAME == "Shotgun":
+if NAME == "Shotgun" and "port" in spec:
+    BONES += [("Pump", "Gun", L["HandL"]), ("ShellEject", "Gun", L["Eject"]), ("ShellLoad", "Root", L["Port"])]
+elif NAME == "Shotgun":
     BONES += [("Barrels", "Gun", L["Hinge"])]
     BONES = [(n, "Barrels" if n == "Muzzle" else p, h) for n, p, h in BONES]
     BONES += [("ShellOut1", "Barrels", L["Chamber1"]), ("ShellOut2", "Barrels", L["Chamber2"]),
@@ -254,7 +316,8 @@ def parent_to(obj, bone):
 
 
 parent_to(gun, "Gun")
-OWNER = {"Slide": "Slide", "Magazine": "Mag", "Barrels": "Barrels", "MagBody": "Mag",
+OWNER = {"Slide": "Slide", "Magazine": "Mag", "Barrels": "Barrels", "MagBody": "Mag", "Pump": "Pump",
+         "ShellEject": "ShellEject", "ShellLoad": "ShellLoad",
          "ShellOut1": "ShellOut1", "ShellOut2": "ShellOut2", "ShellIn1": "ShellIn1", "ShellIn2": "ShellIn2"}
 for n, o in list(parts.items()) + list(extras.items()):
     parent_to(o, OWNER[n])
@@ -473,8 +536,8 @@ cam = bpy.data.objects.new("Eye", bpy.data.cameras.new("Eye")); sc.collection.ob
 cam.location = g["HEAD"]["Head"] + Vector((-0.02, -0.24, 0.08)) * k   # just in front of the face, at eye height
 cam.rotation_euler = (math.radians(78), 0, math.radians(180)); cam.data.lens = 22; cam.data.clip_start = 0.02; sc.camera = cam
 sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); sc.collection.objects.link(sun); sun.rotation_euler = (0.7, 0.3, 0.5); sun.data.energy = 3
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f"Gun_{NAME}.blend"))
-log("saved", os.path.join(HERE, f"Gun_{NAME}.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
+log("saved", BLEND_OUT)
 
 if SHEETS:
     os.makedirs(SHEETS, exist_ok=True)

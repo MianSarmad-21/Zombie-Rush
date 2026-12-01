@@ -6,9 +6,9 @@ using ZombieRush.Data;
 
 namespace ZombieRush.EditorTools
 {
-    /// The match intro's body clip. After Blender/player_anim.py --export adds takes to ShadowOperative_Anims.fbx,
-    /// this re-reads the file's takes (same settings as MeshyBodyTools: in place, looping, clip ids kept) and points
-    /// Resources/ZombieRush/Cutscene/IntroMoves.asset at Sit_Pistol.
+    /// The match intro's body clip: sitting in the open cabin door (Blender/player_anim.py DOORS["Sit_Door"]). Reads
+    /// the take from its own file (same settings as MeshyBodyTools: in place, looping, the body's avatar) and points
+    /// Resources/ZombieRush/Cutscene/IntroMoves.asset at it.
     /// Marker: Temp/ZR_RunIntroClips, report Temp/ZR_IntroClips.log.
     [InitializeOnLoad]
     static class IntroClipsTools
@@ -16,9 +16,12 @@ namespace ZombieRush.EditorTools
         const string Marker = "Temp/ZR_RunIntroClips";
         const string Report = "Temp/ZR_IntroClips.log";
         const string AssetPath = "Assets/Resources/" + IntroMoveClips.ResourcePath + ".asset";
-        const string SitClip = "Sit_Pistol";
-        /// Blender/player_anim.py SEAT_Z and SEAT_EDGE (model metres) x GAME_SCALE 1.052: the seated clip's ledge in game.
-        const float SeatHeight = 0.323f * 1.052f, SeatEdge = 0.20f * 1.052f;
+        const string SitClip = "Sit_Door";
+        /// The seated clip's own file (Blender/player_anim.py --only Sit_Door --export --out <this>): kept apart from
+        /// ShadowOperative_Anims.fbx, which also carries the refined locomotion.
+        public const string SitSource = MeshyBodyTools.ClipSource;   // 2026-11-25: Sit_Door is made with the HavenSurvivor's other clips (Blender/clips_player.py)
+        /// The door clip's origin is on the cabin floor right at the sill: no ledge offset.
+        const float SeatHeight = 0f, SeatEdge = 0f;
         static double next;
 
         static IntroClipsTools() => EditorApplication.update += Poll;
@@ -47,16 +50,23 @@ namespace ZombieRush.EditorTools
             System.Collections.Generic.List<AnimationClip> Clips() =>
                 AssetDatabase.LoadAllAssetsAtPath(src).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToList();
             var clips = Clips();
-            if (!clips.Any(c => c.name == SitClip))
+            AnimationClip sit = null;
+            if (AssetImporter.GetAtPath(SitSource) is ModelImporter simp)
             {
-                // new takes: re-read the clip list (only then: it can hand existing clips new ids)
-                MeshyBodyTools.ConfigureClips(imp);
-                imp.SaveAndReimport();
-                clips = Clips();
+                // the same humanoid avatar as the main clips, the take named and looped like them
+                simp.animationType = ModelImporterAnimationType.Human;
+                simp.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                simp.sourceAvatar = imp.sourceAvatar;
+                simp.importAnimation = true;
+                simp.preserveHierarchy = imp.preserveHierarchy;   // keeps the rig's root node: without it the hips read ~50x too high
+                simp.materialImportMode = ModelImporterMaterialImportMode.None;
+                MeshyBodyTools.ConfigureClips(simp);
+                simp.SaveAndReimport();
+                var own = AssetDatabase.LoadAllAssetsAtPath(SitSource).OfType<AnimationClip>().FirstOrDefault(c => c.name == SitClip);
+                if (own != null) sit = own;
             }
-            var sit = clips.FirstOrDefault(c => c.name == SitClip);
             if (sit == null)
-                return $"FAILED: {SitClip} not in {src} ({string.Join(", ", clips.Select(c => c.name))}). Run Blender/player_anim.py --export.";
+                return $"FAILED: {SitClip} not in {SitSource}. Run Blender/player_anim.py -- --only {SitClip} --export --out <that file>.";
 
             Directory.CreateDirectory(Path.GetDirectoryName(AssetPath));
             var moves = AssetDatabase.LoadAssetAtPath<IntroMoveClips>(AssetPath);
@@ -65,17 +75,19 @@ namespace ZombieRush.EditorTools
             moves.seatHeight = SeatHeight; moves.seatEdge = SeatEdge;
             EditorUtility.SetDirty(moves);
             AssetDatabase.SaveAssets();
-            return $"{src}: {clips.Count} clips. {AssetPath}: sit {sit.name} ({sit.length:0.00} s, loop {sit.isLooping}, humanoid {sit.humanMotion}), " +
+            return $"{src}: {clips.Count} clips. {AssetPath}: sit {sit.name} from {AssetDatabase.GetAssetPath(sit)} ({sit.length:0.00} s, loop {sit.isLooping}, humanoid {sit.humanMotion}), " +
                    $"seat {SeatHeight:0.000} m up, edge {SeatEdge:0.000} m ahead.\n" + Relink(clips) + "\n" + CheckController();
         }
 
         /// Points every state and blend-tree slot of the body's controller at the freshly imported clip of the same name
         /// and saves it: after a re-export the editor can still show the old clip objects while the game, loading the
         /// controller from disk, gets none (the body then plays nothing and sinks a metre in third person).
-        static string Relink(System.Collections.Generic.List<AnimationClip> clips)
+        internal static string Relink(System.Collections.Generic.List<AnimationClip> clips)
         {
             var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(MeshyBodyTools.ControllerPath);
             if (ctrl == null) return "Relink: no controller.";
+            // no clips read (the file mid-import): touching the slots now would empty them
+            if (clips == null || clips.Count == 0) return "Relink: no clips read, controller left alone.";
             var byName = clips.GroupBy(c => c.name).ToDictionary(g => g.Key, g => g.First());
             int n = 0;
             Motion Fresh(Motion m)

@@ -67,7 +67,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: d105404266b64624cbdd1892d75cf222, type: 3}
+    m_Font: {fileID: 12800000, guid: 9c9a629043083cd4ba66d98f8d44c1e5, type: 3}
     m_FontSize: 132
     m_FontStyle: 0
     m_BestFit: 0

@@ -56,6 +56,7 @@ namespace ZombieRush.Waves
             }
 
             if (go.GetComponent<ZombieSpawnRise>() == null) go.AddComponent<ZombieSpawnRise>();
+            ZombieRush.Core.MobilePerformance.TuneZombie(go);
             zombie.Died += onDied;
             zombie.ReleaseToPool = Release;
             prefabOf[zombie] = prefab;

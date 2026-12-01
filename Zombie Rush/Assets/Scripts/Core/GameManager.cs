@@ -17,9 +17,6 @@ namespace ZombieRush.Core
         /// wave progress resets back to Wave 1. 0 or less = wait for the player.
         public float autoRestartDelay = 2.5f;
 
-        [Tooltip("Scene loaded by 'Quit to Menu'. Falls back to restarting the level if it isn't in Build Settings.")]
-        public string mainMenuScene = "MainMenu";
-
         /// Highest wave announced this run (for the Game Over screen).
         public int ReachedWave { get; private set; }
         public bool IsNewBest { get; private set; }
@@ -68,6 +65,7 @@ namespace ZombieRush.Core
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnWaveAnnounced += HandleWaveAnnounced;
             GameSettings.Changed += ApplyCursor;
+            GameInput.MenuChanged += ApplyCursor;
         }
 
         void OnDisable()
@@ -75,6 +73,7 @@ namespace ZombieRush.Core
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnWaveAnnounced -= HandleWaveAnnounced;
             GameSettings.Changed -= ApplyCursor;
+            GameInput.MenuChanged -= ApplyCursor;
         }
 
         void OnDestroy()
@@ -125,6 +124,7 @@ namespace ZombieRush.Core
         void SetState(GameState newState)
         {
             State = newState;
+            if (newState == GameState.GameOver || newState == GameState.Lobby) GameInput.CloseMenu();   // death or leaving shuts the workbench
 
             // Paused really freezes the game: wave timers, spawning and rising zombies all stop.
             bool freeze = newState == GameState.Paused && CanFreezeTime();
@@ -138,7 +138,7 @@ namespace ZombieRush.Core
 
         void ApplyCursor()
         {
-            bool locked = State == GameState.Playing && !GameSettings.UseTouchControls;
+            bool locked = State == GameState.Playing && !GameSettings.UseTouchControls && !GameInput.MenuOpen;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
@@ -189,7 +189,9 @@ namespace ZombieRush.Core
         {
             bool pausePressed = GameInput.ConsumePause();
 
-            if (pausePressed && (State == GameState.Playing || State == GameState.Paused))
+            // Escape / Back first closes an open in-match menu (the workbench), then pauses.
+            if (pausePressed && State == GameState.Playing && GameInput.MenuOpen) GameInput.CloseMenu();
+            else if (pausePressed && (State == GameState.Playing || State == GameState.Paused))
                 TogglePause();
 
             if (State == GameState.GameOver && Input.GetKeyDown(KeyCode.R))

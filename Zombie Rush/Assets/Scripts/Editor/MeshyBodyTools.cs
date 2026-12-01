@@ -17,32 +17,40 @@ namespace ZombieRush.EditorTools
     ///   - its own player controller built from the Meshy clips (see Slots), strafe/back clips sped up to the player's speed,
     ///   - prefab in Assets/Prefabs/Characters, scaled to `TargetHeight`, facing +Z,
     ///   - then PlayerViewTools.Run puts it on the Player with the aim rig.
-    /// The player body is the Shadow Operative (Blender/ShadowOperative_Rig.blend: Survivor bone names, five
-    /// 3-joint fingers per hand). Its FBX has no clips: the 25 locomotion clips come from the Wasteland
-    /// Survivor's FBX (`ClipSource`), retargeted through the humanoid avatars.
+    /// The player body is the Haven Survivor (2026-11-25, Blender/HavenSurvivor_Rig.blend: a Meshy body with its bones
+    /// renamed to the game's names, a four-bone spine, five fingers per hand). Its FBX has no clips: they come from
+    /// `ClipSource` (Blender/clips_player.py, made in the live Blender on the same skeleton). The Shadow Operative it
+    /// replaced is in Backups/PlayerAnims_2026-11-25_BeforeScratch and Assets/Models/2026-11-14_ShadowOperative_Final.
     /// Marker: Temp/ZR_RunMeshyBody (report: Temp/ZR_MeshyBody.log).
     static class MeshyBodyTools
     {
-        public const string Folder = "Assets/Models/2026-11-14_ShadowOperative_Final";
-        public const string Name = "ShadowOperative";
-        public const string PrefabPath = "Assets/Prefabs/Characters/ShadowOperative.prefab";
-        /// Humanoid clips used when the body's own FBX has none: the Operative's own movement set
-        /// (Blender/player_anim.py, armature only, same skeleton), imported on a copy of the body's avatar.
-        public const string ClipSource = "Assets/Models/2026-11-14_ShadowOperative_Final/ShadowOperative_Anims.fbx";
+        public const string Folder = "Assets/Models/2026-11-25_HavenSurvivor_Final";
+        public const string Name = "HavenSurvivor";
+        public const string PrefabPath = "Assets/Prefabs/Characters/HavenSurvivor.prefab";
+        /// Humanoid clips used when the body's own FBX has none: the survivor's own movement set
+        /// (Blender/clips_player.py, armature only, same skeleton), imported on a copy of the body's avatar.
+        public const string ClipSource = "Assets/Models/2026-11-25_HavenSurvivor_Final/HavenSurvivor_Anims.fbx";
         /// The body's Animator controller (rebuilt by each body setup run).
         public static string ControllerPath => $"{Folder}/{Name}.controller";
         const float TargetHeight = 1.9f;
+        /// The clips are made at the game's speeds for this height (Blender/clips_player.py: a planted foot slides back
+        /// at exactly the speed the controller moves), so they play at x1; the foot-speed estimate is only reported.
+        const bool ClipsAtGameSpeed = true;
+        /// When this controller exists the body plays it instead of the one built here (2026-11-25: the player's earlier
+        /// animation set, the Shadow Operative clips plus the Mixamo rifle layer, kept on the HavenSurvivor body by
+        /// humanoid retargeting). Clear it to go back to the built controller.
+        const string KeepControllerPath = "Assets/Models/2026-11-26_MixamoPlayer/PlayerRifle.controller";   // Mixamo sets (MixamoPlayerTools)
         static readonly string[] FingerNames = { "Index", "Middle", "Ring", "Pinky" };
 
         // Meshy bone name -> Unity humanoid bone.
         static readonly (string bone, string human)[] BoneMap =
         {
-            ("Hips", "Hips"), ("Chest", "Spine"), ("UpperChest", "Chest"), ("Neck", "Neck"), ("Head", "Head"),
+            ("Hips", "Hips"), ("Spine", "Spine"), ("Chest", "Chest"), ("UpperChest", "UpperChest"), ("Neck", "Neck"), ("Head", "Head"),
             ("LeftShoulder", "LeftShoulder"), ("LeftUpperArm", "LeftUpperArm"), ("LeftLowerArm", "LeftLowerArm"), ("LeftHand", "LeftHand"),
             ("RightShoulder", "RightShoulder"), ("RightUpperArm", "RightUpperArm"), ("RightLowerArm", "RightLowerArm"), ("RightHand", "RightHand"),
             ("LeftUpperLeg", "LeftUpperLeg"), ("LeftLowerLeg", "LeftLowerLeg"), ("LeftFoot", "LeftFoot"), ("LeftToes", "LeftToes"),
             ("RightUpperLeg", "RightUpperLeg"), ("RightLowerLeg", "RightLowerLeg"), ("RightFoot", "RightFoot"), ("RightToes", "RightToes"),
-            // five 3-joint fingers per hand (Blender/ShadowOperative_Rig.blend)
+            // five 3-joint fingers per hand
             ("LeftHandThumb1", "Left Thumb Proximal"), ("LeftHandThumb2", "Left Thumb Intermediate"), ("LeftHandThumb3", "Left Thumb Distal"),
             ("LeftHandIndex1", "Left Index Proximal"), ("LeftHandIndex2", "Left Index Intermediate"), ("LeftHandIndex3", "Left Index Distal"),
             ("LeftHandMiddle1", "Left Middle Proximal"), ("LeftHandMiddle2", "Left Middle Intermediate"), ("LeftHandMiddle3", "Left Middle Distal"),
@@ -58,7 +66,7 @@ namespace ZombieRush.EditorTools
         // Clips that cycle.
         static readonly HashSet<string> LoopClips = new HashSet<string>
             { "Idle", "Idle_Aim", "Walk", "Run", "Sprint", "Crouch_Idle", "Crouch_Walk", "Fall", "Downed", "Run_Reload", "Strafe_Left", "Strafe_Right", "Run_Back",
-              "Run_FwdLeft", "Run_FwdRight", "Run_BackLeft", "Run_BackRight", "Walk_Pistol", "Idle_Pistol", "Stairs_Down_Pistol", "Sit_Pistol" };
+              "Run_FwdLeft", "Run_FwdRight", "Run_BackLeft", "Run_BackRight", "Walk_Pistol", "Idle_Pistol", "Stairs_Down_Pistol", "Sit_Pistol", "Sit_Door" };
 
         // Player controller slot -> Meshy clip. Walk speed (PlayerJogSpeed) is a jog and sprint speed (8 m/s)
         // a sprint, so the walk and run slots take Run and Sprint.
@@ -124,6 +132,20 @@ namespace ZombieRush.EditorTools
                 ids[e.FindPropertyRelative("name").stringValue] = e.FindPropertyRelative("internalID").longValue;
             }
             return ids;
+        }
+
+        /// After Blender/player_anim.py --export and player_anim_refine.py --all rewrite ShadowOperative_Anims.fbx:
+        /// every take named bare and read whole (clip ids kept by name), then the controller pointed at the fresh clips.
+        [MenuItem("Zombie Rush/Player/Reimport Body Clips")]
+        static void ReimportClips()
+        {
+            AssetDatabase.Refresh();   // the file Blender just wrote is imported first, never read half way
+            if (!(AssetImporter.GetAtPath(ClipSource) is ModelImporter imp)) { Debug.LogError("Zombie Rush: " + ClipSource + " not found."); return; }
+            ConfigureClips(imp);
+            imp.SaveAndReimport();
+            var clips = AssetDatabase.LoadAllAssetsAtPath(ClipSource).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToList();
+            if (clips.Count == 0) { Debug.LogError($"Zombie Rush: {ClipSource} read no clips (still importing?); the controller was left alone. Run this again."); return; }
+            Debug.Log($"Zombie Rush: {ClipSource}: {clips.Count} clips ({string.Join(", ", clips.Select(c => $"{c.name} {c.length:0.00}s"))}). " + IntroClipsTools.Relink(clips));
         }
 
         [MenuItem("Zombie Rush/Player/Set Up Meshy Body (Shadow Operative)")]
@@ -243,14 +265,16 @@ namespace ZombieRush.EditorTools
             {
                 if (!slots.TryGetValue(kv.Key, out var clip) || clip == null) continue;
                 float ground = MeasureGroundSpeed(asset, clip);
-                float rate = ground > 0.2f ? Mathf.Clamp(kv.Value / ground, 0.6f, 1.8f) : 1f;
+                float rate = ClipsAtGameSpeed ? 1f : ground > 0.2f ? Mathf.Clamp(kv.Value / ground, 0.6f, 1.8f) : 1f;
                 speed[kv.Key] = rate;
-                report.AppendLine($"Speed: {clip.name} covers {ground:0.00} m/s, player {kv.Value} m/s -> plays x{rate:0.00}.");
+                report.AppendLine($"Speed: {clip.name} estimated {ground:0.00} m/s, player {kv.Value} m/s -> plays x{rate:0.00}.");
             }
             var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(SurvivorRigTools.UpperBodyMaskPath);
             string ctrlPath = $"{Folder}/{Name}.controller";
             if (slots.ContainsKey("SlowWalk")) speed["SlowWalkAt"] = SlowWalkSpeed / Mathf.Max(0.1f, jog);   // its place on the forward axis
-            var ctrl = SurvivorRigTools.BuildController(ctrlPath, slots, mask, speed);
+            RuntimeAnimatorController ctrl = SurvivorRigTools.BuildController(ctrlPath, slots, mask, speed);
+            var keep = string.IsNullOrEmpty(KeepControllerPath) ? null : AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(KeepControllerPath);
+            if (keep != null) { ctrl = keep; report.AppendLine($"Controller: keeping {KeepControllerPath} (KeepControllerPath)."); }
             AssetDatabase.DeleteAsset($"{Folder}/{Name}.overrideController"); // replaced by the controller above
             report.AppendLine($"Controller: {ctrlPath}, {slots.Count} slots, backward = {(back != null ? "Run_Back" : "Run reversed")}.");
 
@@ -281,13 +305,9 @@ namespace ZombieRush.EditorTools
                     report.AppendLine($"Facing: turned {Mathf.Round(yaw / 90f) * 90f:0} degrees to face +Z.");
                 }
 
-                // Height.
-                var b = new Bounds(model.transform.position, Vector3.zero);
-                bool any = false;
-                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
-                }
+                // Height, from the skinned mesh itself in its rest pose (renderer bounds also take in the bones: an end
+                // bone above the head read 1.80 m for a 1.66 m body).
+                var b = MeshBounds(model, out bool any);
                 if (any && b.size.y > 0.01f)
                 {
                     float s = TargetHeight / b.size.y;
@@ -466,6 +486,25 @@ namespace ZombieRush.EditorTools
             dst.RecalculateBounds();
         }
 
+        /// World bounds of every skinned mesh under `root` as it is posed now, from the baked vertices.
+        static Bounds MeshBounds(GameObject root, out bool any)
+        {
+            var b = new Bounds(root.transform.position, Vector3.zero); any = false;
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null) continue;
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                foreach (var v in baked.vertices)
+                {
+                    var w = smr.transform.position + smr.transform.rotation * v;
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+                Object.DestroyImmediate(baked);
+            }
+            return b;
+        }
+
         /// Ground speed (m/s) an in-place cycle implies: how fast the planted foot slides backwards
         /// under the body, averaged over the frames where a foot is on the ground.
         internal static float MeasureGroundSpeed(GameObject asset, AnimationClip clip) => MeasureGroundSpeed(asset, clip, TargetHeight);
@@ -482,9 +521,8 @@ namespace ZombieRush.EditorTools
                 var r = anim.GetBoneTransform(HumanBodyBones.RightFoot);
                 if (l == null || r == null) return 0f;
                 // The prefab is scaled to TargetHeight, so the game speed scales the same way.
-                var rs = temp.GetComponentsInChildren<Renderer>(true);
-                if (rs.Length == 0) return 0f;
-                var hb = rs[0].bounds; foreach (var rr in rs) hb.Encapsulate(rr.bounds);
+                var hb = MeshBounds(temp, out bool anyMesh);
+                if (!anyMesh) return 0f;
                 float scale = hb.size.y > 0.01f ? targetHeight / hb.size.y : 1f;
 
                 const float dt = 1f / 60f;

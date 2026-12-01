@@ -40,7 +40,7 @@ namespace ZombieRush.Effects
             var b = GetFree();
             if (b == null) return;
             Vector3 normal = Vector3.up;
-            if (Physics.Raycast(position + Vector3.up * 1.5f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
+            if (Physics.Raycast(position + Vector3.up * 1.5f, Vector3.down, out var hit, 4f, ZombieRush.Core.GameLayers.WorldMask, QueryTriggerInteraction.Ignore)
                 && hit.collider.GetComponentInParent<ZombieRush.Zombie.ZombieHealth>() == null)
             {
                 position = hit.point;

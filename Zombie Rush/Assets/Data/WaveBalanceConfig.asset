@@ -18,6 +18,14 @@ MonoBehaviour:
   zombieDamageMax: 2.2
   zombieSpeedPerWave: 0.03
   zombieSpeedMax: 1.3
+  openingWaves: 2
+  openingSpeedScale: 0.8
+  openingSpawnDistance: {x: 18, y: 26}
+  attackersBase: 2
+  wavesPerExtraAttacker: 4
+  attackersMax: 4
+  maxAliveBase: 24
+  maxAlivePerExtraPlayer: 6
   playerHealthPerWave: 6
   playerHealthMax: 200
   playerDamagePerWave: 0.05

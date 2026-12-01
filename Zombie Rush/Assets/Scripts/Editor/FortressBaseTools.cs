@@ -734,7 +734,7 @@ namespace ZombieRush.EditorTools
             if (fort == null) return "FAILED: no FortressHaven under Map.";
             var sb = new StringBuilder($"Around the fortress (within {safe.radius:0} m of the base centre, outside the fortress):\n");
             var seen = new HashSet<GameObject>();
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var r in Object.FindObjectsByType<Renderer>())
             {
                 if (r.transform.IsChildOf(fort) || r.GetComponentInParent<Terrain>() != null) continue;
                 var root = PrefabUtility.GetOutermostPrefabInstanceRoot(r.gameObject);

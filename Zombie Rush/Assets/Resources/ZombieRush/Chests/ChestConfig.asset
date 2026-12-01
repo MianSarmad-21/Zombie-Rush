@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5e87a5c2c879244488afb0555861d39, type: 3}
+  m_Name: ChestConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.ChestConfig
+  chestsPerWave: 2
+  extraPerPlayer: 1
+  spawnWindow: {x: 10, y: 75}
+  lifeWaves: 2
+  maxClosed: 5
+  baseCost: 60
+  costPerWave: 15
+  maxCost: 300
+  squadCostScale: 0.75
+  roundTo: 5

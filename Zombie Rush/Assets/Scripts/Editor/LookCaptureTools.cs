@@ -137,9 +137,9 @@ namespace ZombieRush.EditorTools
             sb.AppendLine($"Ambient: mode {RenderSettings.ambientMode}, sky {RenderSettings.ambientSkyColor}, equator {RenderSettings.ambientEquatorColor}, ground {RenderSettings.ambientGroundColor}, intensity {RenderSettings.ambientIntensity}");
             sb.AppendLine($"Skybox: {(RenderSettings.skybox != null ? RenderSettings.skybox.name : "none")}, reflection intensity {RenderSettings.reflectionIntensity}");
             sb.AppendLine($"Fog: {RenderSettings.fog} {RenderSettings.fogMode} colour {RenderSettings.fogColor} density {RenderSettings.fogDensity} start {RenderSettings.fogStartDistance} end {RenderSettings.fogEndDistance}");
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(l => l.type == LightType.Directional || l.intensity > 5f).Take(15))
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude).Where(l => l.type == LightType.Directional || l.intensity > 5f).Take(15))
                 sb.AppendLine($"Light '{PathOf(l.transform)}': {l.type} intensity {l.intensity} colour {l.color} enabled {l.enabled && l.gameObject.activeInHierarchy}");
-            foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsInactive.Include))
             {
                 sb.AppendLine($"Volume '{PathOf(v.transform)}': active {v.isActiveAndEnabled}, global {v.isGlobal}, priority {v.priority}, weight {v.weight}, profile {(v.sharedProfile != null ? AssetDatabase.GetAssetPath(v.sharedProfile) : "none")}");
                 if (v.sharedProfile == null) continue;

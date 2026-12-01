@@ -292,8 +292,8 @@ MonoBehaviour:
   handL: {fileID: 603153383979472902}
   muzzle: {fileID: 3952643335435708553}
   idleLength: 2.4
-  fireLength: 0.40000004
-  drawLength: 0.4666667
+  fireLength: 0.855
+  drawLength: 0.45
   frame: {x: 0.70566076, y: 0.0020088225, z: -0.0020170312, w: 0.7085442}
   rightFingers: {x: 0, y: -0.55, z: 0.85}
   rightPalm: {x: -1, y: 0, z: 0}
@@ -313,18 +313,23 @@ MonoBehaviour:
   - LeftHandIndex1
   - LeftHandIndex2
   - LeftHandIndex3
+  - LeftHandIndex4
   - LeftHandMiddle1
   - LeftHandMiddle2
   - LeftHandMiddle3
+  - LeftHandMiddle4
   - LeftHandPinky1
   - LeftHandPinky2
   - LeftHandPinky3
+  - LeftHandPinky4
   - LeftHandRing1
   - LeftHandRing2
   - LeftHandRing3
+  - LeftHandRing4
   - LeftHandThumb1
   - LeftHandThumb2
   - LeftHandThumb3
+  - LeftHandThumb4
   - LeftLowerArm
   - LeftShoulder
   - LeftUpperArm
@@ -332,18 +337,23 @@ MonoBehaviour:
   - RightHandIndex1
   - RightHandIndex2
   - RightHandIndex3
+  - RightHandIndex4
   - RightHandMiddle1
   - RightHandMiddle2
   - RightHandMiddle3
+  - RightHandMiddle4
   - RightHandPinky1
   - RightHandPinky2
   - RightHandPinky3
+  - RightHandPinky4
   - RightHandRing1
   - RightHandRing2
   - RightHandRing3
+  - RightHandRing4
   - RightHandThumb1
   - RightHandThumb2
   - RightHandThumb3
+  - RightHandThumb4
   - RightLowerArm
   - RightShoulder
   - RightUpperArm
@@ -352,16 +362,24 @@ MonoBehaviour:
   - UpperChest
   - Neck
   - Head
+  seatedProxy: {fileID: 0}
+  seatedClip: {fileID: 0}
   fpArms: {fileID: 919132149155446097, guid: fbe1233eb21193f4fa723d1fa4206316, type: 3}
   fpClips:
   - {fileID: 4504471902052901040, guid: fbe1233eb21193f4fa723d1fa4206316, type: 3}
   - {fileID: -8180743525954767387, guid: fbe1233eb21193f4fa723d1fa4206316, type: 3}
   - {fileID: -6565107334260110702, guid: fbe1233eb21193f4fa723d1fa4206316, type: 3}
   - {fileID: 9010234656075797050, guid: fbe1233eb21193f4fa723d1fa4206316, type: 3}
-  fpMaterials:
-  - {fileID: 2100000, guid: faaa253f4971ab047b317fdcb99b9724, type: 2}
-  - {fileID: 2100000, guid: d2c30ef0b6c6b584091ff8d8c94dcd6c, type: 2}
-  - {fileID: 2100000, guid: 46ecfc9bf3bab774685f4fd8dc4e8ccf, type: 2}
+  fpMaterials: []
+  fpOwnMaterials: 0
+  fpParts: []
+  fpOwnGun: 1
+  hasSight: 0
+  sightRear: {x: 0, y: 0, z: 0}
+  sightFront: {x: 0, y: 0, z: 0}
+  fpKeepMaterials: 1
+  fpFov: 0
+  fpFovHorizontal: 0
 --- !u!4 &603153383979472902 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -9174660445130641310, guid: 345d2486fc6ffcf47a7efb8cc6d8f99e, type: 3}

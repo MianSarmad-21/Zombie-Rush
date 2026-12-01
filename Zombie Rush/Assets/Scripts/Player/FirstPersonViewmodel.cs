@@ -33,6 +33,8 @@ namespace ZombieRush.Player
 
         /// True when the layer exists and the overlay camera could be set up.
         public bool Ready => overlay != null && !DebugOff;
+        /// The camera that draws the arms and gun (posed at the eye each frame, with the arms' own field of view).
+        public Camera Overlay => overlay;
 
         void Awake()
         {

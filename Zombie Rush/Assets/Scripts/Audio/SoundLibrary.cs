@@ -83,6 +83,7 @@ namespace ZombieRush.Audio
         public AudioClip waveStart;
         public AudioClip waveCleared;
         public AudioClip coin;
+        [Tooltip("The zone starts opening up.")]
         public AudioClip zoneExpand;
         public AudioClip denied;
         public AudioClip purchase;

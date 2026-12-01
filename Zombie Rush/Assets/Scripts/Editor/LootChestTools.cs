@@ -41,26 +41,12 @@ namespace ZombieRush.EditorTools
             Undo.RecordObject(sp, "Loot chests");
             sp.chestPrefab = chest;
             EditorUtility.SetDirty(sp);
-            sb.AppendLine($"ChestSpawner on '{zone.name}': {sp.perWave} chests each wave (+1 per extra squad member), max {sp.maxClosed} closed.");
+            { var cc = ZombieRush.Data.ChestConfig.Current; sb.AppendLine($"ChestSpawner on '{zone.name}': {cc.chestsPerWave} chests each wave (+{cc.extraPerPlayer} per extra squad member), max {cc.maxClosed} closed, {cc.baseCost} scrap on wave 1."); }
 
             // no fog curtain on the zone wall: the city outside fades into the night fog (CityEdgeTools "apply")
 
-            // price check: the first expansions, solo and a squad of four
-            var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(FindObjectsInactive.Include);
-            int baseN = wm != null ? wm.baseZombiesPerWave : 5, extra = wm != null ? wm.extraZombiesPerWave : 2;
-            foreach (int players in new[] { 1, 4 })
-            {
-                var line = new StringBuilder($"  zone price, {players} player{(players > 1 ? "s" : "")}:");
-                float mult = ZombieRush.Core.Difficulty.ZombieCountMultiplier(players);
-                for (int k = 0; k < 3; k++)
-                {
-                    float z = 0f; int first = k * zone.wavesPerExpansion + 1;
-                    for (int w = first; w < first + zone.wavesPerExpansion; w++) z += Mathf.Ceil((baseN + (w - 1) * extra) * mult);
-                    int cost = Mathf.Max(10, Mathf.RoundToInt(z * zone.coinsPerKill * zone.costShare / 10f) * 10);
-                    line.Append($" #{k + 1} {cost} (waves {first}-{first + zone.wavesPerExpansion - 1}: {z:0} zombies ~{z * zone.coinsPerKill:0} coins)");
-                }
-                sb.AppendLine(line.ToString());
-            }
+            // the zone opens up on its own (ZoneExpandConfig)
+            sb.AppendLine($"  zone: starts {zone.minRadius:0} m, grows {zone.ExpandStep:0} m every {zone.Config.wavesPerExpand} waves, up to {zone.maxRadius:0} m.");
 
             EditorSceneManager.MarkSceneDirty(zone.gameObject.scene);
             EditorSceneManager.SaveScene(zone.gameObject.scene);

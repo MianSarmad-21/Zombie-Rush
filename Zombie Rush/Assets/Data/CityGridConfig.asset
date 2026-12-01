@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 115397ca63660ff4dafb3f5c6ddb9513, type: 3}
+  m_Name: CityGridConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.CityGridConfig
+  blockPitch: 104
+  roadWidth: 12
+  sidewalkWidth: 4
+  curbHeight: 0.15
+  asphaltLift: 0.03
+  paintLift: 0.015
+  cornerRadius: 2.5
+  asphaltTile: 12
+  sidewalkTile: 4
+  paintRepeat: 6
+  dash: 3
+  dashGap: 6
+  lineWidth: 0.15
+  edgeLineInset: 0.6
+  zebraBar: 0.5
+  zebraGap: 0.55
+  zebraLength: 3
+  drainSpacing: 28
+  textureSize: 1024
+  lotLift: 0.02
+  lotTile: 6
+  concreteTile: 8
+  slabSize: 4
+  stallWidth: 2.6
+  stallDepth: 5.2
+  yardBorder: 3
+  parkingLotShare: 0.25
+  dirtLotShare: 0.15
+  cityRadius: 480
+  buildingSetback: 3
+  buildingGap: 3
+  minBuildingFootprint: 150
+  parkBlocks: 3
+  ruinBlocks: 3
+  nearBaseRings: 1
+  nearBaseMaxHeight: 70
+  tallInZone: 130
+  ruinShare: 0.3
+  skylineRing: {x: 540, y: 680}
+  rooftopReach: 4
+  seed: 11
+  lampSpacing: 34
+  lampFromCurb: 0.7
+  lampsWorkingShare: 0.3
+  maxWorkingLamps: 40
+  flickerShare: 0.3
+  trafficLightShare: 0.35
+  carsPerStreet: {x: 1, y: 4}
+  crashedShare: 0.35
+  busShare: 0.06
+  policeShare: 0.1
+  parkedFromCurb: 1.3
+  vehicleClearOfBase: 70

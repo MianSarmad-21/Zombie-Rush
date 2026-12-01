@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ZombieRush.Core
 {
-    public enum TouchAction { Fire, Reload, Jump, Crouch, SwapWeapon, ExpandZone, Pause, Turret, ToggleView, Aim, ShoulderSwap, Interact, Grenade } // append only: stored as ints in the scene
+    public enum TouchAction { Fire, Reload, Jump, Crouch, SwapWeapon, ExpandZone /* retired: the zone grows on its own */, Pause, Turret, ToggleView, Aim, ShoulderSwap, Interact, Grenade } // append only: stored as ints in the scene
 
     /// The one place gameplay reads input from. Keyboard/mouse comes from the
     /// legacy Input Manager; the on-screen touch widgets write into this class.
@@ -19,7 +19,7 @@ namespace ZombieRush.Core
         static Vector2 touchLookPixels;
         static bool touchFireHeld, touchAimHeld, touchInteractHeld, touchGrenadeHeld;
         static bool touchCrouchToggled;
-        static bool reloadQueued, jumpQueued, swapQueued, expandQueued, pauseQueued, turretQueued, viewQueued, shoulderQueued;
+        static bool reloadQueued, jumpQueued, swapQueued, pauseQueued, turretQueued, viewQueued, shoulderQueued;
 
         /// Key that switches first person / third person.
         public const KeyCode ToggleViewKey = KeyCode.V;
@@ -42,7 +42,6 @@ namespace ZombieRush.Core
                 case TouchAction.Reload: reloadQueued = true; break;
                 case TouchAction.Jump: jumpQueued = true; break;
                 case TouchAction.SwapWeapon: swapQueued = true; break;
-                case TouchAction.ExpandZone: expandQueued = true; break;
                 case TouchAction.Pause: pauseQueued = true; break;
                 case TouchAction.Turret: turretQueued = true; break;
                 case TouchAction.ToggleView: viewQueued = true; break;
@@ -58,6 +57,37 @@ namespace ZombieRush.Core
             if (action == TouchAction.Fire) touchFireHeld = false;
             if (action == TouchAction.Interact) touchInteractHeld = false;
             if (action == TouchAction.Grenade) touchGrenadeHeld = false;
+        }
+
+        // ---- In-match menu (the base workbench) ----------------------------------------
+
+        static System.Action closeMenu;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetMenu() { closeMenu = null; MenuChanged = null; }
+
+        /// A menu is open during play: moving, looking, firing and aiming stop and the cursor is free
+        /// (GameManager). The match itself keeps running.
+        public static bool MenuOpen => closeMenu != null;
+        public static event System.Action MenuChanged;
+
+        /// Opens a menu; `close` hides it again (called by CloseMenu, e.g. on Escape or when the player dies).
+        public static void OpenMenu(System.Action close)
+        {
+            if (closeMenu != null && closeMenu != close) CloseMenu();
+            closeMenu = close;
+            ResetTouchState();
+            MenuChanged?.Invoke();
+        }
+
+        public static void CloseMenu()
+        {
+            var close = closeMenu;
+            if (close == null) return;
+            closeMenu = null;
+            close();
+            ResetTouchState();
+            MenuChanged?.Invoke();
         }
 
         public static bool TouchCrouchActive => touchCrouchToggled;
@@ -78,7 +108,7 @@ namespace ZombieRush.Core
 
         public static void ClearQueued()
         {
-            reloadQueued = jumpQueued = swapQueued = expandQueued = pauseQueued = turretQueued = viewQueued = shoulderQueued = false;
+            reloadQueued = jumpQueued = swapQueued = pauseQueued = turretQueued = viewQueued = shoulderQueued = false;
         }
 
         // ---- Read by gameplay ---------------------------------------------------------
@@ -87,6 +117,7 @@ namespace ZombieRush.Core
         {
             get
             {
+                if (MenuOpen) return Vector2.zero;
                 var keys = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
                 return Vector2.ClampMagnitude(keys + touchMove, 1f);
             }
@@ -97,6 +128,7 @@ namespace ZombieRush.Core
         {
             float sensitivity = GameSettings.LookSensitivity;
             Vector2 look = Vector2.zero;
+            if (MenuOpen) { touchLookPixels = Vector2.zero; return look; }
 
             if (MouseActive)
                 look = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * sensitivity;
@@ -112,17 +144,17 @@ namespace ZombieRush.Core
             return look;
         }
 
-        public static bool FireHeld => !FireBlocked && (touchFireHeld || (MouseActive && Input.GetMouseButton(0)));
+        public static bool FireHeld => !FireBlocked && !MenuOpen && (touchFireHeld || (MouseActive && Input.GetMouseButton(0)));
 
         /// Set while a grenade is cooked or thrown: the gun holds fire (GrenadeThrower).
         public static bool FireBlocked;
 
         /// Grenade: hold G (or the touch grenade button) to pull the pin and cook, let go to throw.
-        public static bool GrenadeHeld => touchGrenadeHeld || Input.GetKey(GrenadeKey);
+        public static bool GrenadeHeld => !MenuOpen && (touchGrenadeHeld || Input.GetKey(GrenadeKey));
         public const KeyCode GrenadeKey = KeyCode.G;
 
         /// Aiming: the camera moves in and narrows its view (hold the right mouse button, or tap the touch aim button on/off).
-        public static bool AimHeld => touchAimHeld || (MouseActive && Input.GetMouseButton(1));
+        public static bool AimHeld => !MenuOpen && (touchAimHeld || (MouseActive && Input.GetMouseButton(1)));
 
         /// Interact (open a loot chest): hold E, or hold the on-screen chest prompt on touch.
         public static bool InteractHeld => touchInteractHeld || Input.GetKey(InteractKey);
@@ -136,7 +168,6 @@ namespace ZombieRush.Core
         public static bool ConsumeJump() => Consume(ref jumpQueued) | Input.GetButtonDown("Jump");
         public static bool ConsumeReload() => Consume(ref reloadQueued) | Input.GetKeyDown(KeyCode.R);
         public static bool ConsumeSwapWeapon() => Consume(ref swapQueued) | (MouseActive && Input.mouseScrollDelta.y != 0f);
-        public static bool ConsumeExpandZone() => Consume(ref expandQueued) | Input.GetKeyDown(KeyCode.P);
         public static bool ConsumeTurret() => Consume(ref turretQueued) | Input.GetKeyDown(KeyCode.T);
         public static bool ConsumeToggleView() => Consume(ref viewQueued) | Input.GetKeyDown(ToggleViewKey);
         public static bool ConsumeShoulderSwap() => Consume(ref shoulderQueued) | Input.GetKeyDown(ShoulderSwapKey);

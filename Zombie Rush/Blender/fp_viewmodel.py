@@ -25,7 +25,7 @@ import numpy as np
 from mathutils import Vector, Quaternion, Matrix
 
 PROJECT = "C:/Mian Sarmad/Unity/Zombie-Rush/Zombie Rush"
-SURV = PROJECT + "/Assets/Models/2026-11-08_WastelandSurvivor_Final/WastelandSurvivor.fbx"
+SURV = PROJECT + "/Assets/Models/2026-11-25_HavenSurvivor_Final/HavenSurvivor.fbx"   # the player body (same rig as the grips)
 OUT_DIR = PROJECT + "/Assets/Models/2026-11-10_FPArms"
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 GUN = argv[0] if argv else "Rifle"
@@ -44,7 +44,7 @@ def log(*a): print("[fpvm]", *a, flush=True)
 COMMON = dict(k_upper=1.55, k_fore=1.12, fov=55.0, forearm_twist=0.6, reach_max=0.9,
               tw_up=1.0, tw_fore=1.0, tw_wrist=1.0)
 GUNS = {
-    "Pistol": dict(at=(0.11, -0.12, 0.44), yaw=14.0, pitch=1.5, roll=-6.0,
+    "Pistol": dict(at=(0.085, -0.085, 0.50), yaw=9.0, pitch=1.5, roll=-3.0,
                    sh_mid=(0.0, -0.24, -0.02), torso_yaw=0.0,
                    pole_r=(0.6, -1.0, -0.2), pole_l=(-0.6, -1.0, -0.2)),
     "Rifle": dict(at=(0.125, -0.165, 0.31), yaw=2.5, pitch=0.5, roll=2.0,
@@ -78,7 +78,7 @@ CLIPS = []
 for c in ("Idle", "Fire", "Reload", "Draw"):
     a = bpy.data.actions[GUN + "_" + c]
     CLIPS.append((c, int(round(a.frame_range[1])) - 1))
-FINGERS = [n + str(k) for s in ("Left", "Right") for n in (s + "HandIndex", s + "HandThumb") for k in (1, 2, 3)]
+FINGERS = [n + str(k) for s in ("Left", "Right") for n in (s + "HandIndex", s + "HandMiddle", s + "HandRing", s + "HandPinky", s + "HandThumb") for k in (1, 2, 3)]
 GOBJ = gun.matrix_world.copy()
 SAMPLES = {}
 for c, n in CLIPS:

@@ -1,0 +1,66 @@
+{
+ "name": "Inferno",
+ "rarity": "Legendary",
+ "coins": 15000,
+ "gems": 800,
+ "level": 0,
+ "emission": 3.5,
+ "fx": {
+  "glow": "Pulse",
+  "glowMin": 0.55,
+  "glowMax": 1.5,
+  "glowSpeed": 0.7,
+  "particles": "Embers",
+  "particleColor": [
+   2.4,
+   0.9,
+   0.25,
+   1
+  ],
+  "particleRate": 9,
+  "particleSize": 0.007,
+  "particleLife": 1.1,
+  "particleSpeed": 0.12,
+  "muzzleColor": [
+   2.2,
+   0.8,
+   0.2,
+   1
+  ],
+  "muzzleCount": 14,
+  "muzzleSize": 0.05,
+  "tracerColor": [
+   1.8,
+   0.7,
+   0.2,
+   1
+  ],
+  "kill": "Burn",
+  "killColor": [
+   2.0,
+   0.7,
+   0.15,
+   1
+  ],
+  "killTint": [
+   0.18,
+   0.14,
+   0.12,
+   1
+  ],
+  "killTime": 1.6,
+  "killLight": 3.5
+ },
+ "weapon": "shotgun",
+ "skin": "Inferno",
+ "parts": [
+  {
+   "name": "Remington",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Shotgun_Own/FP3_Remington.mat"
+  },
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Shotgun/Materials/Shotgun.mat"
+  }
+ ]
+}

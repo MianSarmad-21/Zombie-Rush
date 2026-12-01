@@ -20,12 +20,37 @@ namespace ZombieRush.UI.Kit
         public Image healthBar;
         public Image armorBar;
         public GameObject armorRoot;
+        [Tooltip("Armour points as a number (AP 40).")]
+        public Text armorText;
+        [Tooltip("Keep the armour bar on screen at 0 armour (shows AP 0) instead of hiding it.")]
+        public bool alwaysShowArmor = true;
 
         [Header("Pockets")]
         public Text scrapText;
         public RectTransform scrapPunch;
         public Text killsText;
         public RectTransform killsPunch;
+        [Tooltip("This run's score.")]
+        public Text scoreText;
+        public RectTransform scorePunch;
+
+        [Header("Text formats")]
+        [Tooltip("{0} = score.")]
+        public string scoreFormat = "SCORE: {0:N0}";
+        [Tooltip("{0} = kills this run.")]
+        public string killsFormat = "ZOMBIES KILLED: {0:N0}";
+        [Tooltip("{0} = wave number.")]
+        public string waveFormat = "WAVE {0:00}";
+        [Tooltip("{0} = zombies left in the wave.")]
+        public string leftFormat = "{0} ZOMBIES REMAINING";
+        [Tooltip("Wave plate title before the first wave starts.")]
+        public string preWaveText = "GET READY";
+        [Tooltip("Shown while the next wave is on its way.")]
+        public string incomingText = "INCOMING";
+        [Tooltip("Shown when a wave is cleared.")]
+        public string clearedText = "WAVE CLEARED";
+        [Tooltip("{0} = rounds in reserve.")]
+        public string reserveFormat = "/ {0}";
 
         [Header("Wave")]
         public Text waveText;
@@ -49,7 +74,7 @@ namespace ZombieRush.UI.Kit
 
         int kills, lastScrap = -1;
         float health01 = 1f;
-        float scrapPunchT, killsPunchT;
+        float scrapPunchT, killsPunchT, scorePunchT;
         bool reloading; float reloadStart, reloadDuration;
 
         void Awake()
@@ -64,12 +89,16 @@ namespace ZombieRush.UI.Kit
             GameEvents.OnWaveAnnounced += OnWaveAnnounced;
             GameEvents.OnZombiesRemainingChanged += OnRemaining;
             GameEvents.OnWaveCompleted += OnWaveCompleted;
-            if (waveText != null) waveText.text = "";
+            GameEvents.OnScoreChanged += OnScore;
+            if (waveText != null) waveText.text = preWaveText;
             if (leftText != null) leftText.text = "GEAR UP";
             if (tally != null) tally.SetCount(0);
-            if (killsText != null) killsText.text = "0";
+            if (killsText != null) killsText.text = string.Format(killsFormat, 0);
+            if (scoreText != null) scoreText.text = string.Format(scoreFormat, 0);
             if (reloadRoot != null) reloadRoot.SetActive(false);
-            if (armorRoot != null) armorRoot.SetActive(false);
+            if (armorRoot != null) armorRoot.SetActive(alwaysShowArmor);
+            if (armorText != null) armorText.text = "0";
+            SetBar(armorBar, 0f);
             SetBar(healthBar, 1f);
             if (heartbeat != null) heartbeat.SetHealth(1f, false);
         }
@@ -86,6 +115,7 @@ namespace ZombieRush.UI.Kit
             GameEvents.OnWaveAnnounced -= OnWaveAnnounced;
             GameEvents.OnZombiesRemainingChanged -= OnRemaining;
             GameEvents.OnWaveCompleted -= OnWaveCompleted;
+            GameEvents.OnScoreChanged -= OnScore;
         }
 
         static void SetBar(Image bar, float v)
@@ -105,7 +135,7 @@ namespace ZombieRush.UI.Kit
             }
             if (healthMaxText != null) healthMaxText.text = "/" + Mathf.RoundToInt(max);
             SetBar(healthBar, health01);
-            if (healthBar != null) healthBar.color = health01 <= s.lowHealth ? s.blood : health01 <= s.hurtHealth ? s.amber : s.bone;
+            if (healthBar != null) healthBar.color = health01 <= s.lowHealth ? s.hpLow : s.hp;
             if (heartbeat != null) heartbeat.SetHealth(health01, current <= 0f);
         }
 
@@ -113,8 +143,9 @@ namespace ZombieRush.UI.Kit
 
         void OnArmor(float current, float max)
         {
-            if (armorRoot != null) armorRoot.SetActive(current > 0f);
+            if (armorRoot != null) armorRoot.SetActive(alwaysShowArmor || current > 0f);
             SetBar(armorBar, max > 0f ? current / max : 0f);
+            if (armorText != null) armorText.text = Mathf.CeilToInt(Mathf.Max(0f, current)).ToString();
         }
 
         void OnScrap(int total)
@@ -127,34 +158,40 @@ namespace ZombieRush.UI.Kit
         void OnKill(ZombieKilledInfo info)
         {
             kills++;
-            if (killsText != null) killsText.text = kills.ToString();
+            if (killsText != null) killsText.text = string.Format(killsFormat, kills);
             killsPunchT = 1f;
         }
 
-        void OnZone(float radius, float max, int cost)
+        void OnScore(int score, int runKills)
+        {
+            if (scoreText != null) scoreText.text = string.Format(scoreFormat, score);
+            if (score > 0) scorePunchT = 1f;
+        }
+
+        void OnZone(float radius, float max, int nextExpandWave)
         {
             if (radar != null) radar.SetZone(max > 0f ? radius / max : 1f);
-            if (zoneText != null) zoneText.text = radius >= max - 0.01f ? $"{radius:0}M MAX" : $"{radius:0}M";
+            if (zoneText != null) zoneText.text = nextExpandWave > 0 ? $"{radius:0}M  ·  GROWS W{nextExpandWave}" : $"{radius:0}M MAX";
         }
 
         void OnWaveAnnounced(int wave)
         {
-            if (waveText != null) waveText.text = wave.ToString();
+            if (waveText != null) waveText.text = string.Format(waveFormat, wave);
             if (waveSlap != null) waveSlap.Play();
-            if (leftText != null) leftText.text = "INCOMING";
+            if (leftText != null) leftText.text = incomingText;
             if (tally != null) tally.SetCount(0);
             if (tapeSlap != null) tapeSlap.Play();
         }
 
         void OnRemaining(int n)
         {
-            if (leftText != null) leftText.text = n == 1 ? "1 LEFT" : $"{n} LEFT";
+            if (leftText != null) leftText.text = string.Format(leftFormat, n);
             if (tally != null) tally.SetCount(n);
         }
 
         void OnWaveCompleted(int wave, float breather)
         {
-            if (leftText != null) leftText.text = "CLEARED";
+            if (leftText != null) leftText.text = clearedText;
             if (tally != null) tally.SetCount(0);
             if (tapeSlap != null) tapeSlap.Play();
         }
@@ -176,7 +213,7 @@ namespace ZombieRush.UI.Kit
             }
             if (reserveText != null)
             {
-                reserveText.text = info.Unlimited ? "" : info.Reserve.ToString();
+                reserveText.text = info.Unlimited ? "" : string.Format(reserveFormat, info.Reserve);
                 reserveText.color = info.Reserve == 0 ? s.blood : s.muted;
             }
             if (magazine != null) magazine.Set(info.Unlimited ? 0 : info.Magazine, info.Unlimited ? 0 : info.MagazineSize);
@@ -194,6 +231,7 @@ namespace ZombieRush.UI.Kit
             if (reloading) SetBar(reloadBar, reloadDuration > 0f ? (Time.time - reloadStart) / reloadDuration : 1f);
             Punch(scrapPunch, ref scrapPunchT);
             Punch(killsPunch, ref killsPunchT);
+            Punch(scorePunch, ref scorePunchT);
         }
 
         static void Punch(RectTransform rt, ref float t)

@@ -49,6 +49,8 @@ namespace ZombieRush.Weapons
         void Awake()
         {
             weapon = GetComponent<WeaponBase>();
+            // the equipped gun skin on the camera gun (what first person shows for guns without their own arms gun)
+            if (model != null) ZombieRush.Cosmetics.GunSkinTarget.Attach(model.gameObject);
             if (model != null) rig = model.GetComponentInChildren<GunRig>(true);
             if (model != null && rig == null)
             {
@@ -88,6 +90,9 @@ namespace ZombieRush.Weapons
             RestoreParts();
         }
 
+        Color flashColor;
+        bool flashColorKept;
+
         void HandleFired()
         {
             recoil = Mathf.Min(1f, recoil + 0.75f);
@@ -95,6 +100,23 @@ namespace ZombieRush.Weapons
             if (weapon.Style == GunStyle.Shotgun) pumpTimer = 0f;
             if (muzzleFlash != null) muzzleFlash.Play(true);
             if (flashLight != null) { flashLight.enabled = true; lightTimer = 0.05f; }
+            // a legendary skin: its burst at the muzzle and its colour on the flash light (first person only: in third
+            // person this camera gun is hidden and BodyGunPose bursts on the body's gun)
+            if (weapon == null) return;
+            if (flashLight != null)
+            {
+                if (!flashColorKept) { flashColor = flashLight.color; flashColorKept = true; }
+                var fx = ZombieRush.Cosmetics.GunSkinFx.FxFor(weapon.data);
+                var c = fx != null && fx.muzzleColor.a > 0f ? fx.muzzleColor : flashColor;
+                flashLight.color = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b));
+            }
+            var view = ZombieRush.Player.PlayerViewSwitcher.Local;
+            if (view != null && view.IsThirdPerson) return;
+            var at = muzzle != null ? muzzle : muzzleFlash != null ? muzzleFlash.transform : null;
+            var cam = Camera.main;
+            if (at != null)
+                ZombieRush.Cosmetics.GunSkinFx.Muzzle(weapon.data, at, cam != null ? cam.transform.forward : at.forward,
+                                                      muzzleFlash != null ? muzzleFlash.gameObject.layer : at.gameObject.layer);
         }
 
         float StyleKick => weapon.Style == GunStyle.Shotgun ? 1.8f : weapon.Style == GunStyle.Pistol ? 1.2f : 1f;

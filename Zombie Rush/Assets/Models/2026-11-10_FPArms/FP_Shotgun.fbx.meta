@@ -3,9 +3,24 @@ guid: fbe1233eb21193f4fa723d1fa4206316
 ModelImporter:
   serializedVersion: 24501
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP3_Arms
+    second: {fileID: 2100000, guid: 922dc4f31c1ecde48ba9a8f37b75c73d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP3_Remington
+    second: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP3_Shell
+    second: {fileID: 2100000, guid: 05f775bb50be15b4e833c2b53c3822b2, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1
@@ -36,7 +51,7 @@ ModelImporter:
       takeName: FP_Rig|FPShotgun_Draw
       internalID: 9010234656075797050
       firstFrame: 0
-      lastFrame: 14
+      lastFrame: 27
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -65,7 +80,7 @@ ModelImporter:
       takeName: FP_Rig|FPShotgun_Fire
       internalID: -8180743525954767387
       firstFrame: 0
-      lastFrame: 12
+      lastFrame: 59
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -94,7 +109,7 @@ ModelImporter:
       takeName: FP_Rig|FPShotgun_Idle
       internalID: 4504471902052901040
       firstFrame: 0
-      lastFrame: 72
+      lastFrame: 149
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +138,7 @@ ModelImporter:
       takeName: FP_Rig|FPShotgun_Reload
       internalID: -6565107334260110702
       firstFrame: 0
-      lastFrame: 72
+      lastFrame: 409
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

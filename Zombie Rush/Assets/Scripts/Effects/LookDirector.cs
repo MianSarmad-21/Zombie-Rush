@@ -72,8 +72,7 @@ namespace ZombieRush.Data
         [Range(0f, 1f)] public float fogWallBillows = 0.15f;
     }
 
-    /// The looks the game can switch between (F8 in a match cycles them, the choice is remembered).
-    /// Tune the looks in BuiltIn() below. (Kept in this file: Unity's script list missed a separate file.)
+    /// The level's look: only the scene's own lighting ("Current"). Add presets in BuiltIn() to offer more (F8 cycles them). (Kept in this file: Unity's script list missed a separate file.)
     public class LookConfig
     {
 
@@ -84,64 +83,6 @@ namespace ZombieRush.Data
         public static LookPreset[] BuiltIn() => new[]
         {
             new LookPreset { name = "Current", sceneAsIs = true },
-            new LookPreset   // properly dark: warm lamp pools in cold blue, the distance fades to black
-            {
-                name = "Dark Night",
-                ambientSky = new Color(0.13f, 0.17f, 0.27f), ambientEquator = new Color(0.08f, 0.1f, 0.15f), ambientGround = new Color(0.03f, 0.03f, 0.045f),
-                fogColor = new Color(0.03f, 0.045f, 0.075f), fogDensity = 0.015f,
-                mainLightColor = new Color(0.55f, 0.66f, 1f), mainLightIntensity = 0.75f, shadowStrength = 0.85f, mainLightElevation = 32f,
-                skyTint = new Color(0.2f, 0.25f, 0.38f), skyExposure = 0.35f,
-                postExposure = 1.05f, contrast = 20f, temperature = -14f,
-                zoneWallGlow = 0.07f, lampIntensity = 2.6f, lampRange = 1.8f, lampTint = new Color(1f, 0.68f, 0.38f),
-                skyTop = new Color(0.01f, 0.012f, 0.03f), skyHorizon = new Color(0.03f, 0.045f, 0.075f), horizonGlow = new Color(0.05f, 0.06f, 0.1f),
-                clouds = 0.3f, cloudColor = new Color(0.02f, 0.025f, 0.04f), discSize = 2f, discColor = new Color(0.75f, 0.82f, 0.95f),
-            },
-            new LookPreset   // still night, easier to read: clear blue moonlight, softer fog
-            {
-                name = "Moonlit Night",
-                ambientSky = new Color(0.18f, 0.24f, 0.38f), ambientEquator = new Color(0.12f, 0.15f, 0.22f), ambientGround = new Color(0.05f, 0.05f, 0.07f),
-                fogColor = new Color(0.07f, 0.1f, 0.16f), fogDensity = 0.011f,
-                mainLightColor = new Color(0.62f, 0.74f, 1f), mainLightIntensity = 1.15f, shadowStrength = 0.8f, mainLightElevation = 40f,
-                skyTint = new Color(0.3f, 0.38f, 0.55f), skyExposure = 0.6f,
-                postExposure = 0.9f, contrast = 16f, temperature = -16f,
-                zoneWallGlow = 0.09f, lampIntensity = 1.8f, lampRange = 1.4f, lampTint = new Color(1f, 0.75f, 0.45f),
-                skyTop = new Color(0.02f, 0.035f, 0.08f), skyHorizon = new Color(0.07f, 0.1f, 0.16f), horizonGlow = new Color(0.12f, 0.16f, 0.26f),
-                clouds = 0.35f, cloudColor = new Color(0.05f, 0.065f, 0.1f), discSize = 2.6f, discColor = new Color(0.85f, 0.9f, 1f),
-            },
-            new LookPreset   // the apocalypse at dusk: a low orange sun through murky haze
-            {
-                name = "Toxic Dusk",
-                ambientSky = new Color(0.46f, 0.34f, 0.3f), ambientEquator = new Color(0.34f, 0.24f, 0.18f), ambientGround = new Color(0.12f, 0.09f, 0.07f),
-                fogColor = new Color(0.4f, 0.27f, 0.17f), fogDensity = 0.008f,
-                mainLightColor = new Color(1f, 0.6f, 0.32f), mainLightIntensity = 1.6f, shadowStrength = 0.7f, mainLightElevation = 22f,
-                skyTint = new Color(0.62f, 0.4f, 0.28f), skyExposure = 0.6f,
-                postExposure = 0.75f, contrast = 20f, temperature = 16f,
-                zoneWallGlow = 0.12f, lampIntensity = 1.2f, lampRange = 1.2f, lampTint = new Color(1f, 0.78f, 0.5f),
-                skyTop = new Color(0.12f, 0.08f, 0.07f), skyHorizon = new Color(0.4f, 0.27f, 0.17f), horizonGlow = new Color(0.55f, 0.3f, 0.12f),
-                clouds = 0.5f, cloudColor = new Color(0.22f, 0.14f, 0.1f), discSize = 3.2f, discColor = new Color(1f, 0.75f, 0.45f),
-            },
-            new LookPreset   // twilight: every texture readable, a cold blue mood, warm lamps
-            {
-                name = "Blue Hour",
-                ambientSky = new Color(0.36f, 0.41f, 0.54f), ambientEquator = new Color(0.25f, 0.27f, 0.33f), ambientGround = new Color(0.11f, 0.11f, 0.12f),
-                fogColor = new Color(0.15f, 0.18f, 0.25f), fogDensity = 0.008f,
-                mainLightColor = new Color(0.78f, 0.84f, 1f), mainLightIntensity = 1.55f, shadowStrength = 0.7f, mainLightElevation = 34f,
-                postExposure = 0.55f, contrast = 12f, temperature = -8f, saturation = -6f,
-                zoneWallGlow = 0.12f, lampIntensity = 1.6f, lampRange = 1.3f, lampTint = new Color(1f, 0.74f, 0.45f),
-                skyTop = new Color(0.03f, 0.05f, 0.12f), skyHorizon = new Color(0.15f, 0.18f, 0.25f), horizonGlow = new Color(0.32f, 0.3f, 0.36f),
-                clouds = 0.4f, cloudColor = new Color(0.09f, 0.1f, 0.14f), discSize = 2.6f, discColor = new Color(0.9f, 0.93f, 1f),
-            },
-            new LookPreset   // overcast daylight under storm clouds, a low warm sun breaking through: textures clear, mood grim
-            {
-                name = "Stormy Dusk",
-                ambientSky = new Color(0.4f, 0.42f, 0.42f), ambientEquator = new Color(0.31f, 0.31f, 0.29f), ambientGround = new Color(0.13f, 0.12f, 0.1f),
-                fogColor = new Color(0.27f, 0.28f, 0.27f), fogDensity = 0.008f,
-                mainLightColor = new Color(1f, 0.82f, 0.62f), mainLightIntensity = 1.35f, shadowStrength = 0.75f, mainLightElevation = 20f,
-                postExposure = 0.45f, contrast = 16f, temperature = 3f, saturation = -14f,
-                zoneWallGlow = 0.2f, lampIntensity = 1.1f, lampRange = 1.1f, lampTint = new Color(1f, 0.78f, 0.5f),
-                skyTop = new Color(0.09f, 0.1f, 0.11f), skyHorizon = new Color(0.27f, 0.28f, 0.27f), horizonGlow = new Color(0.5f, 0.36f, 0.22f),
-                clouds = 0.75f, cloudColor = new Color(0.12f, 0.12f, 0.13f), discSize = 0f, discColor = new Color(1f, 0.85f, 0.6f),
-            },
         };
 
         static LookConfig current;
@@ -215,7 +156,7 @@ namespace ZombieRush.Effects
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F8) && Count > 0) Apply((CurrentIndex + 1) % Count, announce: true);
+            if (Input.GetKeyDown(KeyCode.F8) && Count > 1) Apply((CurrentIndex + 1) % Count, announce: true);
         }
 
         /// What the current level offers the looks (for test logs).
@@ -246,15 +187,15 @@ namespace ZombieRush.Effects
 
             main = RenderSettings.sun;
             if (main == null)
-                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                foreach (var l in FindObjectsByType<Light>())
                     if (l.type == LightType.Directional && (main == null || l.intensity > main.intensity)) main = l;
             if (main != null) { mainColor = main.color; mainIntensity = main.intensity; mainShadow = main.shadowStrength; mainRotation = main.transform.rotation; }
 
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if ((l.type == LightType.Point || l.type == LightType.Spot) && IsLamp(l.transform))
                     lamps.Add(new LampState { light = l, intensity = l.intensity, range = l.range, color = l.color });
 
-            foreach (var zone in FindObjectsByType<ZombieRush.World.ZoneBoundaryFX>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var zone in FindObjectsByType<ZombieRush.World.ZoneBoundaryFX>(FindObjectsInactive.Include))
             {
                 var copy = WallCopy(zone.wallMaterial);
                 if (copy != null) zone.wallMaterial = copy;   // walls built later (the zone growing) use the copy too

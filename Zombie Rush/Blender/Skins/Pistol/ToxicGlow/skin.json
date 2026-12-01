@@ -1,0 +1,20 @@
+{
+ "name": "Toxic Glow",
+ "rarity": "Epic",
+ "coins": 6000,
+ "gems": 300,
+ "level": 0,
+ "emission": 2.5,
+ "weapon": "pistol",
+ "skin": "ToxicGlow",
+ "parts": [
+  {
+   "name": "Frame",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunFrame.mat"
+  },
+  {
+   "name": "Slide",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunSlide.mat"
+  }
+ ]
+}

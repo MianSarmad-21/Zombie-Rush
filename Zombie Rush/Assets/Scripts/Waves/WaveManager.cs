@@ -56,6 +56,10 @@ namespace ZombieRush.Waves
         public float lastZombiesSpeedBoost = 1.35f;
         [Tooltip("A hunting zombie further than this from every player climbs out of the ground near one instead.")]
         public float resurfaceDistance = 30f;
+        [Tooltip("A hunting zombie that moved less than this since the last check is wedged (behind a wall) and climbs out near a player too.")]
+        public float stuckMoveDistance = 1.5f;
+        [Tooltip("...unless it is this close to a player already (it is fighting, not stuck).")]
+        public float stuckIgnoreDistance = 3f;
 
         [Header("Difficulty")]
         [Tooltip("How zombies and the player grow wave by wave (health, damage, speed). Empty = the config's defaults.")]
@@ -118,32 +122,56 @@ namespace ZombieRush.Waves
             // Players gear up in the safe base first; the fight starts when someone steps out.
             while (SafeBase.Instance != null && !SafeBase.Instance.BattleStarted) yield return null;
 
+            bool firstWave = true;
             while (true)
             {
+                // base gates (BaseGatesConfig): open for a while, then sealed for the whole wave
+                if (BaseGates.Active)
+                {
+                    var gates = BaseGates.Instance;
+                    yield return StartCoroutine(gates.OpenFor(firstWave ? gates.config.firstWaveOpenSeconds : gates.config.openSeconds));
+                }
+                firstWave = false;
+
                 CurrentWave++;
                 WaveScaling.Balance = balance;
                 WaveScaling.Wave = CurrentWave;
                 var zone = ZoneManager.Instance;
-                if (spawnAtZoneEdge && zone != null) ArrangeSpawnPoints(zone.center, zone.CurrentRadius * edgeRadiusFactor, zone.Forward);
+                if (spawnAtZoneEdge && zone != null) ArrangeSpawnPoints(zone.center, zone.TargetRadius * edgeRadiusFactor, zone.Forward);
                 GameEvents.RaiseWaveAnnounced(CurrentWave);
                 yield return new WaitForSeconds(announceDuration);
 
                 int players = PlayerCount;
                 int count = Mathf.CeilToInt((baseZombiesPerWave + (CurrentWave - 1) * extraZombiesPerWave) * Difficulty.ZombieCountMultiplier(players));
+                // a boss wave: one giant plus a smaller horde
+                var bossCfg = BossWaveConfig.Current;
+                bool bossWave = bossCfg.prefab != null && bossCfg.IsBossWave(CurrentWave);
+                if (bossWave) count = Mathf.CeilToInt(count * bossCfg.hordeShare) + 1;
                 RemainingInWave = count;
                 GameEvents.RaiseWaveStarted(CurrentWave);
                 GameEvents.RaiseZombiesRemainingChanged(RemainingInWave);
+                if (bossWave) GameEvents.RaiseNotice(bossCfg.bossName, bossCfg.announceSubtitle);
 
                 // Spawn in rounds - one zombie from EVERY spawn point per round, all
                 // at once - so zombies converge on the player from every direction
                 // simultaneously instead of trickling in from one side.
                 int spawned = 0;
+                if (bossWave)
+                {
+                    var bossPad = spawnPoints[Random.Range(0, spawnPoints.Length)];   // (?? doesn't see a destroyed Unity object as null)
+                    if (bossPad == null) bossPad = FirstPoint();
+                    if (SpawnZombieAt(bossPad, bossCfg.prefab, bossCfg)) spawned++;
+                }
                 while (spawned < count)
                 {
+                    // crowd cap (WaveBalanceConfig): the rest of the wave waits until some zombies die
+                    int maxAlive = WaveScaling.Balance.MaxAlive(PlayerCount);
+                    if (AliveCount >= maxAlive) { yield return null; continue; }
+
                     int spawnedThisRound = 0;
                     foreach (var point in spawnPoints)
                     {
-                        if (spawned >= count) break;
+                        if (spawned >= count || AliveCount >= maxAlive) break;
                         if (point == null || !SpawnZombieAt(point)) continue;
                         spawned++;
                         spawnedThisRound++;
@@ -167,6 +195,7 @@ namespace ZombieRush.Waves
                 // Only zombies that actually spawned are counted. The last few can still be stuck somewhere or
                 // far off: after a while without a kill they hunt the players down (see HuntLastZombies).
                 hunted.Clear();
+                lastHuntPos.Clear();
                 int lastAlive = AliveCount;
                 float lastKillAt = Time.time;
                 while (AliveCount > 0)
@@ -180,8 +209,10 @@ namespace ZombieRush.Waves
                     yield return null;
                 }
 
-                GameEvents.RaiseWaveCompleted(CurrentWave, breatherDuration);
-                yield return new WaitForSeconds(breatherDuration);
+                // with the base gates on, their open window (at the top of the loop) is the breather
+                bool gated = BaseGates.Active;
+                GameEvents.RaiseWaveCompleted(CurrentWave, gated ? BaseGates.Instance.config.openSeconds : breatherDuration);
+                if (!gated) yield return new WaitForSeconds(breatherDuration);
             }
         }
 
@@ -214,9 +245,19 @@ namespace ZombieRush.Waves
             }
         }
 
-        bool SpawnZombieAt(Transform point)
+        Transform FirstPoint()
         {
-            var prefab = PickZombiePrefab();
+            foreach (var p in spawnPoints) if (p != null) return p;
+            return null;
+        }
+
+        int bossesSpawned;
+
+        /// Spawns one zombie by the pad: a wave type picked by weight, or `forced` (the boss, made big and strong by `boss`).
+        bool SpawnZombieAt(Transform point, GameObject forced = null, BossWaveConfig boss = null)
+        {
+            if (point == null) return false;
+            var prefab = forced != null ? forced : PickZombiePrefab();
             if (prefab == null) return false;
 
             // Each zombie gets its own checked spot around the pad, so a wave doesn't stack
@@ -243,15 +284,25 @@ namespace ZombieRush.Waves
             var zombie = pool.Get(prefab, spawnPos, Quaternion.identity);
             if (zombie == null) return false;
 
+            // pooled zombies are shared by bosses and normal spawns: the size is set every time
+            zombie.transform.localScale = prefab.transform.localScale * (boss != null ? boss.scale : 1f);
+
             var b = WaveScaling.Balance;
             float healthMultiplier = b.ZombieHealth(CurrentWave) * Difficulty.HealthMultiplier(PlayerCount);
+            if (boss != null) healthMultiplier *= boss.healthMultiplier * (1f + boss.healthGrowthPerBoss * bossesSpawned);
             zombie.ResetForSpawn(healthMultiplier);
+            if (boss != null)
+            {
+                zombie.IsBoss = true;
+                zombie.CoinMultiplier = boss.coinMultiplier;
+                bossesSpawned++;
+            }
 
             var ai = zombie.GetComponent<ZombieAI>();
             if (ai != null)
             {
-                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave);
-                ai.speedMultiplier = b.ZombieSpeed(CurrentWave);
+                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave) * (boss != null ? boss.damageMultiplier : 1f);
+                ai.speedMultiplier = b.ZombieSpeed(CurrentWave) * (boss != null ? boss.speedMultiplier : 1f);
                 ai.alwaysHunt = true; // wave zombies may surface beyond sight range; they must never idle and stall the wave
             }
 
@@ -324,7 +375,11 @@ namespace ZombieRush.Waves
 
                 Vector3 p = player.transform.position;
                 Vector3 around = p;
-                float min = nearPlayerMinDistance, max = Mathf.Max(min + 1f, nearPlayerMaxDistance);
+                // the opening waves surface further out (WaveBalanceConfig), so wave 1 gives time to aim
+                var bal = WaveScaling.Balance;
+                float ease = bal != null ? bal.Opening01(CurrentWave) : 1f;
+                float min = Mathf.Lerp(bal != null ? bal.openingSpawnDistance.x : nearPlayerMinDistance, nearPlayerMinDistance, ease);
+                float max = Mathf.Max(min + 1f, Mathf.Lerp(bal != null ? bal.openingSpawnDistance.y : nearPlayerMaxDistance, nearPlayerMaxDistance, ease));
                 var safe = SafeBase.Instance;
                 if (player.InSafeBase)
                 {
@@ -397,6 +452,7 @@ namespace ZombieRush.Waves
         }
 
         readonly System.Collections.Generic.HashSet<ZombieHealth> hunted = new System.Collections.Generic.HashSet<ZombieHealth>();
+        readonly System.Collections.Generic.Dictionary<ZombieHealth, Vector3> lastHuntPos = new System.Collections.Generic.Dictionary<ZombieHealth, Vector3>();
 
         /// The wave's last zombies speed up and head for the players; any that are far from every player
         /// (stuck behind a building, lost at the zone edge) climb out of the ground near one.
@@ -415,7 +471,14 @@ namespace ZombieRush.Waves
                 var ai = z.GetComponent<ZombieAI>();
                 if (ai != null && hunted.Add(z)) { ai.speedMultiplier *= lastZombiesSpeedBoost; ai.alwaysHunt = true; }
 
-                if (NearestPlayerDistance(z.transform.position) <= resurfaceDistance || zone == null) continue;
+                // far from every player, or wedged: hardly moved since the last check and not close enough to fight
+                // (stuck behind a wall near a player would otherwise stall the wave for good)
+                Vector3 now = z.transform.position;
+                float nearest = NearestPlayerDistance(now);
+                bool wedged = lastHuntPos.TryGetValue(z, out var before) && (now - before).sqrMagnitude < stuckMoveDistance * stuckMoveDistance
+                              && nearest > stuckIgnoreDistance;
+                lastHuntPos[z] = now;
+                if ((nearest <= resurfaceDistance && !wedged) || zone == null) continue;
                 if (!TryNearPlayer(zone, out var spot)) continue;
                 var rise = z.GetComponent<ZombieSpawnRise>();
                 if (rise != null) { rise.Begin(spot); resurfaced++; }

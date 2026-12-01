@@ -27,12 +27,52 @@ MonoBehaviour:
   palmOffset: 0.025
   rightElbowHint: {x: 0.35, y: -0.35, z: -0.1}
   leftElbowHint: {x: -0.1, y: -0.45, z: 0.2}
+  fingerGrip: -0.6
+  triggerFinger: 0.2
   recoilBack: 0.025
   recoilPitch: 2.5
   recoilReturn: 12
   carryTilt: 30
   reloadTilt: 35
   blendTime: 0.2
+  pistolKick: 1.6
+  rifleKick: 1
+  shotgunKick: 2.4
+  pumpDelay: 0.2
+  pumpTime: 0.45
+  pumpDistance: 0.09
+  reloadRoll: -12
+  magPouch: {x: -0.22, y: -0.45, z: 0.1}
+  swapTilt: 55
+  swapDrop: 0.2
+  swapTime: 0.2
+  breathe: 0.35
+  bobAmount: 1
+  eyeOffset: {x: 0, y: 0.09, z: 0.09}
+  anchorSmoothSide: 0.6
+  anchorSmoothHeight: 0.25
+  viewmodelFov: 55
   viewmodelNearClip: 0.18
   bobHeight: 0
   bobSide: 0
+  strideLength: 2.4
+  bobMaxRate: 1.6
+  bobFullSpeed: 4
+  eyeStepSmooth: 0.08
+  bodyAimBlendTime: 0.15
+  aimBendShare: {x: 0.3, y: 0.3, z: 0.4}
+  aimBendMax: 45
+  holdSteady: 0.85
+  holdSteadyMax: 0.15
+  mixamoLongGuns: 0
+  mixamoPistol: 0
+  mixamoBlendTime: 0.2
+  mixamoLayer: RifleHold
+  mixamoAimParam: RifleAim
+  eyeFromPivot: 1
+  fpArmsNearClip: 0.03
+  vmSway: 1.2
+  vmSwayMax: 3
+  vmSwayFollow: 10
+  vmBob: {x: 0.003, y: 0.002}
+  vmRunOffset: {x: 0, y: -0.01, z: -0.015}

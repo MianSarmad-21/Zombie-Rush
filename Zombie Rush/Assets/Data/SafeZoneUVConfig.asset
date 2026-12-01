@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1fe5f3bc30cb494f84559c29051a386, type: 3}
+  m_Name: SafeZoneUVConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.SafeZoneUVConfig
+  lightBand: 1.2
+  wallClearance: 0.3
+  flinchDepth: 0.5
+  pushBack: 4.5
+  stagger: 0.7
+  flinchCooldown: 1.4
+  waitDistance: 2
+  waitSpread: 1.2
+  burnRange: 0.15
+  burnCooldown: 1.1
+  smokeColor: {r: 0.42, g: 0.36, b: 0.5, a: 0.6}
+  sparkColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  sizzle: {fileID: 8300000, guid: da4bc33b57cad7c44a7737535409f559, type: 3}
+  sizzleVolume: 0.8
+  uvColor: {r: 0.55, g: 0.22, b: 1, a: 1}
+  lensGlow: 6
+  lightIntensity: 9
+  lightRange: 11
+  spotAngle: 75
+  flicker: 0.06
+  flickerSpeed: 7
+  curtainAlpha: 0.28
+  curtainPulse: 0.8
+  curtainPulseAmount: 0.25
+  curtainHeight: 3.2
+  groundAlpha: 0.55
+  lampSpacing: 9
+  lampHeight: 2.3
+  lampTilt: 55
+  noticeTitle: SAFE BASE
+  noticeInside: "UV PERIMETER  \xB7  ZOMBIES CAN'T GET IN  \xB7  NO FIRING HERE"
+  noticeStart: "UV PERIMETER IS UP  \xB7  GEAR UP  \xB7  STEP OUT TO FIGHT"

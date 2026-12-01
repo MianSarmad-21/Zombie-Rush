@@ -5,8 +5,9 @@ using ZombieRush.Core;
 
 namespace ZombieRush.Weapons
 {
-    /// The player's turret ability (paid item, StoreService.Turret). Press T or tap
-    /// the HUD turret button: if not bought yet it opens the purchase, otherwise it
+    /// The player's turret ability. Press T or tap the HUD turret button: while locked it is bought with scrap
+    /// for the rest of the match (EconomyConfig.turretCost; a store purchase, StoreService.Turret, unlocks it for
+    /// good once billing is connected), otherwise it
     /// places a turret on the ground in front of the player. Cooldown between
     /// placements, at most `maxActive` turrets standing at once.
     public class TurretDeployer : MonoBehaviour
@@ -19,8 +20,12 @@ namespace ZombieRush.Weapons
         public int maxActive = 2;
         public float placeDistance = 2.6f;
 
-        public bool Owned => StoreService.IsOwned(StoreService.Turret);
-        public string Price => StoreService.PriceLabel(StoreService.Turret);
+        /// Unlocked with scrap this match, or owned through the store (once billing is connected).
+        public bool Owned => boughtThisMatch || StoreService.IsOwned(StoreService.Turret);
+        /// Scrap to unlock it for this match (EconomyConfig.turretCost).
+        public int Cost => ZombieRush.Data.EconomyConfig.Current.turretCost;
+        public string Price => Cost.ToString();
+        bool boughtThisMatch;
         public float CooldownLeft => Mathf.Max(0f, readyAt - Time.time);
         public float Cooldown01 => cooldown > 0f ? Mathf.Clamp01(CooldownLeft / cooldown) : 0f;
         public int ActiveCount { get { Prune(); return active.Count; } }
@@ -46,11 +51,12 @@ namespace ZombieRush.Weapons
         {
             if (!Owned)
             {
-                StoreService.Buy(StoreService.Turret, ok =>
-                {
-                    if (ok) GameEvents.RaiseNotice("TURRET UNLOCKED", GameSettings.UseTouchControls ? "TAP THE TURRET BUTTON TO DEPLOY" : "PRESS T TO DEPLOY");
-                    else Deny("STORE UNAVAILABLE", "TRY AGAIN LATER");
-                });
+                var wallet = GetComponent<ZombieRush.Player.PlayerCurrency>() ?? ZombieRush.Player.PlayerCurrency.Instance;
+                if (wallet == null || !wallet.TrySpendCoins(Cost)) { Deny("NOT ENOUGH SCRAP", $"THE TURRET COSTS {Cost} SCRAP"); return; }
+                boughtThisMatch = true;
+                var lib = SoundManager.Library;
+                if (lib != null) SoundManager.PlayUI(lib.purchase, 0.8f);
+                GameEvents.RaiseNotice("TURRET UNLOCKED", GameSettings.UseTouchControls ? "TAP THE TURRET BUTTON TO DEPLOY" : "PRESS T TO DEPLOY");
                 return;
             }
 
@@ -63,6 +69,7 @@ namespace ZombieRush.Weapons
             Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             var rot = Quaternion.LookRotation(fwd, Vector3.up);
             readyAt = Time.time + cooldown;
+            GameEvents.RaiseTurretDeployed();
             if (ZombieRush.Net.NetSession.IsRunning && ZombieRush.Net.MatchNet.Instance != null)
             {
                 // in a match the host places it for everyone

@@ -16,9 +16,10 @@ namespace ZombieRush.UI
         public Text detailText;
         [Tooltip("Optional backing behind the subtitle: when set, it takes the subtitle colour instead of the text.")]
         public Graphic subtitleBack;
-        public Color incomingColor = UITheme.Blood;
-        public Color noticeColor = UITheme.Cyan;
-        public Color clearedColor = UITheme.Cyan;
+        // colours come from the style asset (UITheme): incoming = danger, notices and cleared = safety
+        static Color incomingColor => UITheme.Blood;
+        static Color noticeColor => UITheme.Cyan;
+        static Color clearedColor => UITheme.Gold;
         public float incomingHold = 2.6f;
         public float noticeHold = 2.4f;
         public float fadeSpeed = 5f;

@@ -5,24 +5,43 @@ using ZombieRush.Core;
 
 namespace ZombieRush.World
 {
-    /// "HOLD E  OPEN CHEST" under the crosshair while the player stands at a locked chest, with a bar that fills as
-    /// the key is held. On touch the prompt itself is the button: hold it. Builds its own overlay the first time
-    /// (HUD font borrowed from the wave banner), so the scene needs no setup.
+    /// "Press and hold [E] to open the supply crate" under the crosshair while the player stands at a locked
+    /// chest, with a thin line that fills as the key is held. On touch the prompt itself is the button: hold it.
+    /// Hand-built on the HUD canvas (ChestPrompt: Panel with Label and Bar/Fill); this sits on the always-on
+    /// root and shows or hides the panel.
     public class ChestPrompt : MonoBehaviour
     {
         public static LootChest Target { get; private set; }
         static ChestPrompt instance;
 
-        GameObject panel;
-        Text label;
-        RectTransform fill;
+        public GameObject panel;
+        public Text label;
+        [Tooltip("The progress line's fill: its right edge (anchorMax.x) follows the hold.")]
+        public RectTransform fill;
+        [Tooltip("Prompt with a keyboard; {0} is the interact key, {1} the price in scrap.")]
+        public string keyText = "Press and hold  [{0}]  to open the supply crate  ·  {1} SCRAP";
+        [Tooltip("Prompt on touch controls; {0} is the price in scrap.")]
+        public string touchText = "Hold here to open the supply crate  ·  {0} SCRAP";
+        [Tooltip("Shown when the player has too little scrap; {0} is the price, {1} what they have.")]
+        public string needText = "NEED {0} SCRAP TO OPEN  ·  YOU HAVE {1}";
+        [Tooltip("Label colour when the player can pay, and when they cannot.")]
+        public Color payColor = Color.white, needColor = new Color(1f, 0.35f, 0.3f);
+        [Tooltip("Fade speed of the prompt (per second) and the scale it grows in from.")]
+        public float fadeSpeed = 8f, startScale = 0.85f;
         float fade;
 
-        public static void Show(LootChest chest)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { instance = null; Target = null; }
+
+        void Awake()
         {
-            if (instance == null) Create();
-            Target = chest;
+            instance = this;
+            if (panel != null) panel.SetActive(false);
         }
+
+        void OnDestroy() { if (instance == this) instance = null; }
+
+        public static void Show(LootChest chest) => Target = chest;
 
         public static void Hide(LootChest chest)
         {
@@ -31,67 +50,25 @@ namespace ZombieRush.World
             GameInput.TouchRelease(TouchAction.Interact);
         }
 
-        static void Create()
-        {
-            var go = new GameObject("ChestPrompt");
-            DontDestroyOnLoad(go);
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 390;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            go.AddComponent<GraphicRaycaster>();
-
-            var p = new GameObject("Panel", typeof(RectTransform));
-            p.transform.SetParent(go.transform, false);
-            var rt = (RectTransform)p.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.36f);
-            rt.sizeDelta = new Vector2(440f, 92f);
-            var bg = p.AddComponent<Image>();
-            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.72f);
-            instance = go.AddComponent<ChestPrompt>();   // on the always-active root: it shows and hides the panel
-            instance.panel = p;
-            p.AddComponent<ChestPromptPress>();
-
-            var banner = FindAnyObjectByType<UI.WaveBannerUI>(FindObjectsInactive.Include);
-            var font = banner != null && banner.titleText != null ? banner.titleText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var t = new GameObject("Label", typeof(RectTransform));
-            t.transform.SetParent(p.transform, false);
-            var trt = (RectTransform)t.transform;
-            trt.anchorMin = new Vector2(0f, 0.3f); trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
-            var label = t.AddComponent<Text>();
-            label.font = font; label.fontSize = 36; label.alignment = TextAnchor.MiddleCenter;
-            label.color = new Color(1f, 0.82f, 0.35f); label.raycastTarget = false;
-            instance.label = label;
-
-            var barBg = new GameObject("Bar", typeof(RectTransform));
-            barBg.transform.SetParent(p.transform, false);
-            var brt = (RectTransform)barBg.transform;
-            brt.anchorMin = new Vector2(0.06f, 0.12f); brt.anchorMax = new Vector2(0.94f, 0.24f); brt.offsetMin = brt.offsetMax = Vector2.zero;
-            var bi = barBg.AddComponent<Image>(); bi.color = new Color(1f, 1f, 1f, 0.15f); bi.raycastTarget = false;
-            var f = new GameObject("Fill", typeof(RectTransform));
-            f.transform.SetParent(barBg.transform, false);
-            var frt = (RectTransform)f.transform;
-            frt.anchorMin = Vector2.zero; frt.anchorMax = new Vector2(0f, 1f); frt.offsetMin = frt.offsetMax = Vector2.zero;
-            var fi = f.AddComponent<Image>(); fi.color = new Color(1f, 0.75f, 0.25f); fi.raycastTarget = false;
-            instance.fill = frt;
-            p.SetActive(false);
-        }
-
         void LateUpdate()
         {
+            if (panel == null) return;
             bool show = Target != null && !Target.Opened;
-            fade = Mathf.MoveTowards(fade, show ? 1f : 0f, Time.unscaledDeltaTime * 8f);
+            fade = Mathf.MoveTowards(fade, show ? 1f : 0f, Time.unscaledDeltaTime * fadeSpeed);
             if (panel.activeSelf != fade > 0.01f) panel.SetActive(fade > 0.01f);
             if (!panel.activeSelf) return;
-            panel.transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, fade);
-            label.text = GameSettings.UseTouchControls ? "HOLD HERE  ·  OPEN CHEST" : $"HOLD [{GameInput.InteractKey}]  ·  OPEN CHEST";
-            float prog = Target != null ? Target.Progress : 1f;
-            fill.anchorMax = new Vector2(prog, 1f);
+            panel.transform.localScale = Vector3.one * Mathf.Lerp(startScale, 1f, fade);
+            if (label != null)
+            {
+                int cost = LootChest.Cost;
+                bool pay = LootChest.CanAfford;
+                int have = Player.PlayerCurrency.Instance != null ? Player.PlayerCurrency.Instance.Coins : 0;
+                label.text = !pay ? string.Format(needText, cost, have)
+                           : GameSettings.UseTouchControls ? string.Format(touchText, cost) : string.Format(keyText, GameInput.InteractKey, cost);
+                label.color = pay ? payColor : needColor;
+            }
+            if (fill != null) fill.anchorMax = new Vector2(Target != null ? Target.Progress : 1f, fill.anchorMax.y);
         }
-
     }
 
     /// Touch: holding the prompt panel is holding "open".

@@ -20,6 +20,11 @@ namespace ZombieRush.Zombie
         public int minCoins = 5;
         public int maxCoins = 15;
 
+        /// Set by the spawner for this life: a boss pays out more (BossWaveConfig.coinMultiplier). Reset on spawn.
+        public float CoinMultiplier { get; set; } = 1f;
+        /// This zombie is a wave boss (the HUD shows its bar). Reset on spawn.
+        public bool IsBoss { get; set; }
+
         [Header("Ammo drop")]
         [Range(0f, 1f)] public float ammoDropChance = 0.08f;   // rare: ammo should not come too easily (base tables are the main supply)
         public int minAmmo = 4;
@@ -42,6 +47,8 @@ namespace ZombieRush.Zombie
 
         /// Any zombie took damage: (zombie, damage, fired by the player). Health bars and damage numbers listen.
         public static event System.Action<ZombieHealth, float, bool> AnyDamaged;
+        /// Any zombie died (a real death or a mirror's), right after its own Died event.
+        public static event System.Action<ZombieHealth> AnyDied;
 
         /// Health left, 0 to 1.
         public float HealthFraction => MaxHealth > 0f ? Mathf.Clamp01(CurrentHealth / MaxHealth) : 0f;
@@ -143,6 +150,7 @@ namespace ZombieRush.Zombie
 
         void Awake()
         {
+            GameLayers.MakeZombie(gameObject);
             Anim = new ZombieAnimatorCache(gameObject);
             controller = GetComponent<CharacterController>();
             ai = GetComponent<ZombieAI>();
@@ -168,6 +176,8 @@ namespace ZombieRush.Zombie
             difficultyMultiplier = multiplier;
             CurrentHealth = MaxHealth;
             IsDead = false;
+            CoinMultiplier = 1f;
+            IsBoss = false;
 
             // The CharacterController is re-enabled by ZombieSpawnRise once the zombie surfaces.
             foreach (var col in colliders)
@@ -268,6 +278,7 @@ namespace ZombieRush.Zombie
             CurrentHealth = 0f;
             IsDead = true;
             Died?.Invoke(this);
+            AnyDied?.Invoke(this);
             if (ai != null) ai.enabled = false;
             foreach (var col in colliders) col.enabled = false;
             if (bleedsOnDeath) BloodEffect.SpawnDeath(lastHitPoint == Vector3.zero ? transform.position + Vector3.up * 0.8f : lastHitPoint, lastHitDir);
@@ -342,6 +353,7 @@ namespace ZombieRush.Zombie
         {
             IsDead = true;
             Died?.Invoke(this);
+            AnyDied?.Invoke(this);
 
             if (ai != null) ai.enabled = false;
             foreach (var col in colliders) col.enabled = false;
@@ -354,8 +366,10 @@ namespace ZombieRush.Zombie
             var killed = new ZombieKilledInfo
             {
                 Position = transform.position,
-                Coins = reward && Random.value <= coinDropChance ? Random.Range(minCoins, maxCoins + 1) : 0,
+                Coins = reward && Random.value <= coinDropChance ? Mathf.RoundToInt(Random.Range(minCoins, maxCoins + 1) * CoinMultiplier) : 0,
                 Ammo = reward && Random.value <= ammoDropChance ? Random.Range(minAmmo, maxAmmo + 1) : 0,
+                ZombieName = Config.zombieName,
+                Headshot = LastHitWasHeadshot,
             };
             if (net != null && net.IsSpawned) net.ServerDied(killed);   // the reward goes to the killer's machine
             else GameEvents.RaiseZombieKilled(killed);
@@ -386,7 +400,7 @@ namespace ZombieRush.Zombie
         float GroundHeightBelow()
         {
             Vector3 origin = transform.position + Vector3.up * 1.5f;
-            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 30f, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 30f, GameLayers.WorldMask, QueryTriggerInteraction.Ignore);
             float best = float.NegativeInfinity;
             for (int i = 0; i < count; i++)
             {
