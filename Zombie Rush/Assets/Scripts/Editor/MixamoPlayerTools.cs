@@ -62,6 +62,28 @@ namespace ZombieRush.EditorTools
             { "Reload", "Pistol/Pistol Reloading" }, { "Hit", "Pistol/Pistol Hit Reaction" },
         };
 
+        /// Ep2 moves (humanoid .anim clips, Ep2TppTools.Folder) laid over both sets by "3. Build Controllers With Ep2 Moves":
+        /// standing, walking, jogging, strafing, back and crouch. Sprint, air, death and the upper-body actions stay Mixamo
+        /// (Ep2 has none). The Ep2 back diagonals are the back run turned 45 degrees; the crouch back is the crouch walk reversed.
+        static readonly Dictionary<string, string> Ep2 = new Dictionary<string, string>
+        {
+            { "Idle", "Ep2/Idle" }, { "Walk", "Ep2/Run" }, { "Back", "Ep2/RunBack" },
+            { "StrafeLeft", "Ep2/LeftRun" }, { "StrafeRight", "Ep2/RightRun" },
+            { "BackLeft", "Ep2/RunBackLeft" }, { "BackRight", "Ep2/RunBackRight" }, { "SlowWalk", "Ep2/Walk" },
+            { "CrouchIdle", "Ep2/CrouchIdle" }, { "CrouchWalk", "Ep2/CrouchWalk" },
+            { "CrouchLeft", "Ep2/CrouchWalkLeft" }, { "CrouchRight", "Ep2/CrouchWalkRight" },
+        };
+        /// Mixamo slots with no Ep2 clip that would mix badly with it (forward diagonals: the blend of Ep2 run and side run covers them).
+        static readonly string[] Ep2Drops = { "FwdLeft", "FwdRight" };
+
+        static Dictionary<string, string> WithEp2(Dictionary<string, string> set)
+        {
+            var map = new Dictionary<string, string>(set);
+            foreach (var k in Ep2Drops) map.Remove(k);
+            foreach (var kv in Ep2) map[kv.Key] = kv.Value;
+            return map;
+        }
+
         static string ClipName(string path) { var f = System.IO.Path.GetFileNameWithoutExtension(path); return f.Substring(f.IndexOf('@') + 1); }
 
         [MenuItem("Zombie Rush/Player/Mixamo/1. Import Mixamo Clips")]
@@ -69,6 +91,9 @@ namespace ZombieRush.EditorTools
 
         [MenuItem("Zombie Rush/Player/Mixamo/2. Build Mixamo Controllers")]
         static void BuildMenu() => Debug.Log("Zombie Rush: " + Build());
+
+        [MenuItem("Zombie Rush/Player/Mixamo/3. Build Controllers With Ep2 Moves")]
+        static void BuildEp2Menu() => Debug.Log("Zombie Rush: " + Build(true));
 
         internal static string Import()
         {
@@ -117,12 +142,14 @@ namespace ZombieRush.EditorTools
         }
 
         static AnimationClip Load(string key) =>
+            key.StartsWith("Ep2/") ? Ep2TppTools.Clip(key.Substring(4)) :
             AssetDatabase.LoadAllAssetsAtPath($"{Folder}/{key.Split('/')[0]}/Y Bot@{key.Split('/')[1]}.fbx")
                 .OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview"));
 
-        internal static string Build()
+        internal static string Build(bool ep2 = false)
         {
-            var sb = new StringBuilder("Mixamo controllers:\n");
+            var sb = new StringBuilder(ep2 ? "Controllers with Ep2 moves:\n" : "Mixamo controllers:\n");
+            if (ep2) sb.Append(Ep2TppTools.PrepareClips());
             var body = AssetDatabase.LoadAssetAtPath<GameObject>(BodyModel);
             var pc = Object.FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
             if (pc != null && !Mathf.Approximately(pc.crouchSpeed, PlayerCrouchSpeed))
@@ -139,7 +166,7 @@ namespace ZombieRush.EditorTools
             {
                 { "Walk", jog }, { "Run", sprint }, { "StrafeLeft", jog * sf }, { "StrafeRight", jog * sf }, { "Back", jog * bf },
                 { "CrouchWalk", crouch }, { "FwdLeft", diagF }, { "FwdRight", diagF }, { "BackLeft", diagB }, { "BackRight", diagB },
-                { "SlowWalk", SlowWalkSpeed },
+                { "SlowWalk", SlowWalkSpeed }, { "CrouchLeft", crouch * sf }, { "CrouchRight", crouch * sf },
             };
             var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(SurvivorRigTools.UpperBodyMaskPath);
             RuntimeAnimatorController Make(string setName, Dictionary<string, string> map)
@@ -156,7 +183,7 @@ namespace ZombieRush.EditorTools
                 {
                     if (!slots.TryGetValue(kv.Key, out var clip)) continue;
                     float ground = MeshyBodyTools.MeasureGroundSpeed(body, clip, 1.9f);
-                    float rate = ground > 0.2f ? Mathf.Clamp(kv.Value / ground, MinRate, kv.Key == "CrouchWalk" ? CrouchMaxRate : MaxRate) : 1f;
+                    float rate = ground > 0.2f ? Mathf.Clamp(kv.Value / ground, MinRate, kv.Key.StartsWith("Crouch") ? CrouchMaxRate : MaxRate) : 1f;
                     speed[kv.Key] = rate;
                     sb.AppendLine($"  {setName} {kv.Key} = {clip.name}: feet {ground:0.00} m/s, player {kv.Value:0.00} m/s, plays x{rate:0.00}" +
                                   (ground > 0.2f && Mathf.Abs(kv.Value / ground - rate) > 0.01f ? "  (CLAMPED)" : ""));
@@ -172,8 +199,8 @@ namespace ZombieRush.EditorTools
                 sb.AppendLine($"  -> {path}");
                 return ac;
             }
-            var rifle = Make("Rifle", Rifle);
-            var pistol = Make("Pistol", Pistol);
+            var rifle = Make("Rifle", ep2 ? WithEp2(Rifle) : Rifle);
+            var pistol = Make("Pistol", ep2 ? WithEp2(Pistol) : Pistol);
             AssetDatabase.SaveAssets();
 
             var cfg = AssetDatabase.LoadAssetAtPath<PlayerClipSetConfig>(ConfigPath);

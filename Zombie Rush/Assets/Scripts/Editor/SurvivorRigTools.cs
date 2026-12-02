@@ -121,8 +121,11 @@ namespace ZombieRush.EditorTools
             // the crouch walk sits where the body animator's MoveY lands at crouch speed (crouch / jog speed), so full
             // crouch speed plays the clip whole instead of half mixed with the crouched idle (sliding feet)
             float cw = speed != null && speed.TryGetValue("CrouchWalkAt", out var cat) ? cat : 1f;
+            // optional real crouch side steps (CrouchLeft/CrouchRight); without them the forward crouch walk plays sideways
+            var cl = c.TryGetValue("CrouchLeft", out var cL) && cL != null ? (cL, S("CrouchLeft")) : (c["CrouchWalk"], S("CrouchWalk"));
+            var cr = c.TryGetValue("CrouchRight", out var cR) && cR != null ? (cR, S("CrouchRight")) : (c["CrouchWalk"], S("CrouchWalk"));
             Directional(ctree, (c["CrouchIdle"], 0f, 0f, 1f), (c["CrouchWalk"], 0f, cw, S("CrouchWalk")), (c["CrouchWalk"], 0f, -cw, -S("CrouchWalk")),
-                        (c["CrouchWalk"], -cw, 0f, S("CrouchWalk")), (c["CrouchWalk"], cw, 0f, S("CrouchWalk")));
+                        (cl.Item1, -cw, 0f, cl.Item2), (cr.Item1, cw, 0f, cr.Item2));
             var air = sm.AddState("Air");
             air.motion = c["Air"];
             var die = sm.AddState("Die");

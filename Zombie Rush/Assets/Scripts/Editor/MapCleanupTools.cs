@@ -73,6 +73,12 @@ namespace ZombieRush.EditorTools
             if (mode == "hudcentre") return ZombieRush.EditorTools.HudCentreTools.Run();
             if (mode == "uvperimeter") return ZombieRush.EditorTools.SafeZoneUVTools.Run();
             if (mode == "net") return ZombieRush.EditorTools.NetSetupTools.Run();
+            if (mode == "ep2bake") return ZombieRush.EditorTools.Ep2TppTools.Bake();
+            if (mode.StartsWith("ep2bake "))
+            {
+                var a = mode.Substring(8).Trim().Split('|');
+                return ZombieRush.EditorTools.Ep2TppTools.Bake(a[0].Trim(), a.Length > 1 ? a[1].Trim() : "Blender/Ep2Bake_Other");
+            }
             if (mode == "buildwin") return ZombieRush.EditorTools.BuildTools.Windows();
             if (mode == "buildandroid") return ZombieRush.EditorTools.BuildTools.Android();
             if (mode == "buildsizes") return ZombieRush.EditorTools.BuildTools.LastBuildSizes();
