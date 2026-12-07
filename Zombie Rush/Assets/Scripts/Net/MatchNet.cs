@@ -82,6 +82,35 @@ namespace ZombieRush.Net
             if (g != null) g.Apply((World.GatePhase)phase, powerDown, (float)(closeAt - NetworkManager.ServerTime.Time));
         }
 
+        /// This player threw a gate switch (World.GateCurrent): the host checks the rules and cuts that gate for everyone.
+        public void RequestGateSwitch(int gate, bool fromOutside) => GateSwitchRpc(gate, fromOutside);
+
+        [Rpc(SendTo.Server)]
+        void GateSwitchRpc(int gate, bool fromOutside, RpcParams p = default)
+        {
+            var g = World.GateCurrent.ByIndex(gate);
+            if (g == null || !g.CanSwitch(fromOutside, out _)) return;
+            GateStateRpc(gate, true, g.config.switchOffSeconds, p.Receive.SenderClientId, fromOutside);
+        }
+
+        /// The player who cut a gate is through: the current comes back for everyone.
+        public void RequestGateOn(int gate) => GateOnRpc(gate);
+
+        [Rpc(SendTo.Server)]
+        void GateOnRpc(int gate, RpcParams p = default)
+        {
+            var g = World.GateCurrent.ByIndex(gate);
+            if (g == null || !g.SwitchedOff) return;
+            GateStateRpc(gate, false, 0f, p.Receive.SenderClientId, false);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void GateStateRpc(int gate, bool off, float seconds, ulong by, bool fromOutside)
+        {
+            var g = World.GateCurrent.ByIndex(gate);
+            if (g != null) g.Apply(off, seconds, by == NetworkManager.LocalClientId, fromOutside);
+        }
+
         void ServerZoneChanged(float radius, float max, int nextExpandWave)
         {
             zoneRadius.Value = radius;

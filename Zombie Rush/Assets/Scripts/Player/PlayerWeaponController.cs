@@ -107,7 +107,7 @@ namespace ZombieRush.Player
             var view = PlayerViewSwitcher.Local;
             float aim = view != null ? view.AimAmount : 0f;
             float k = Mathf.Lerp(1f, weapon.data.recoilAimScale, aim);
-            mover.AddRecoil(weapon.data.recoilUp * k * Random.Range(0.85f, 1.15f), weapon.data.recoilSide * k * Random.Range(-1f, 1f));
+            mover.AddRecoil(weapon.data.recoilUp * k * Random.Range(0.85f, 1.15f), weapon.data.recoilSide * k * Random.Range(-1f, 1f), weapon.data.recoilKeep);
         }
 
         public void SelectWeapon(int index) => SelectWeapon(index, drawSound: true);

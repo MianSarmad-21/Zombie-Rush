@@ -126,6 +126,7 @@ namespace ZombieRush.Weapons
 
         void TryPullPin()
         {
+            if (!WaveUnlocks.GrenadesOpen) { Note(string.Format(UnlockConfig.Current.grenadesLockedText, UnlockConfig.Current.grenadeWave)); return; }
             if (Count <= 0) { Note("NO GRENADES"); return; }
             if (!World.SafeBase.FiringAllowedAt(transform.position)) { Note("NO GRENADES IN THE SAFE BASE"); return; }
             state = State.Cooking;

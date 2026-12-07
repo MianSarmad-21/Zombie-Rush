@@ -125,11 +125,14 @@ namespace ZombieRush.Waves
             bool firstWave = true;
             while (true)
             {
-                // base gates (BaseGatesConfig): open for a while, then sealed for the whole wave
+                // base gates (BaseGatesConfig): open for a while, then sealed for the whole wave; no window at all
+                // (0 seconds) seals them straight away
                 if (BaseGates.Active)
                 {
                     var gates = BaseGates.Instance;
-                    yield return StartCoroutine(gates.OpenFor(firstWave ? gates.config.firstWaveOpenSeconds : gates.config.openSeconds));
+                    float open = firstWave ? gates.config.firstWaveOpenSeconds : gates.config.openSeconds;
+                    if (open > 0f) yield return StartCoroutine(gates.OpenFor(open));
+                    else gates.SealNow();
                 }
                 firstWave = false;
 

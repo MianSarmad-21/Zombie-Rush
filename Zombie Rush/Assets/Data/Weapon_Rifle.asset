@@ -45,9 +45,12 @@ MonoBehaviour:
   sightForward: -0.08
   sightPitch: -5.01
   redDotReticle: 1
+  hipStraighten: 0
+  aimLevelRoll: 1
   recoilUp: 1.2
   recoilSide: 0.45
   recoilAimScale: 0.7
+  recoilKeep: 0.55
   gunKickBack: 0.03
   gunKickPitch: 3
   bodyKickPitch: 2.5

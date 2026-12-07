@@ -920,7 +920,7 @@ namespace ZombieRush.EditorTools
                 var sbase = ZombieRush.World.SafeBase.Instance;
                 var ph = switcher.GetComponent<PlayerHealth>();
                 var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>();
-                var uvp = Object.FindAnyObjectByType<ZombieRush.World.UVPerimeter>();
+                var gc0 = ZombieRush.World.GateCurrent.All.Count > 0 ? ZombieRush.World.GateCurrent.All[0] : null;
                 var gui = Object.FindAnyObjectByType<ZombieRush.UI.GateStatusUI>();
                 System.Action<string> st = tag =>
                 {
@@ -931,7 +931,7 @@ namespace ZombieRush.EditorTools
                         zall++; if (sbase.Contains(z.transform.position)) zin++;
                         near = Mathf.Min(near, Vector3.Distance(z.transform.position, ph.transform.position));
                     }
-                    float light = uvp != null && uvp.lights.Length > 0 && uvp.lights[0] != null ? uvp.lights[0].intensity : -1f;
+                    float light = gc0 != null && gc0.glow != null ? gc0.glow.intensity : -1f;
                     log.AppendLine($"  [{tag}] gates={gates.Phase} left={gates.SecondsLeft:0.0} warn={gates.Warning} powerDown={gates.PowerDown} " +
                                    $"wave={wm.CurrentWave} remaining={wm.RemainingInWave} inBase={ph.InSafeBase} lockedOut={ph.LockedOut} protected={ph.Protected} " +
                                    $"fireOK={ZombieRush.World.SafeBase.FiringAllowedAt(ph.transform.position)} hp={ph.CurrentHealth:0} light={light:0.0} " +
@@ -1905,6 +1905,106 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
+            if (mode == "fencelook" || mode == "fencegates")
+            {
+                // The power fence. "fencelook": shots of a gate and the wall (Docs/Look/Fence_*.png). "fencegates": the gate
+                // switch rules, logged: walking into a live gate zaps you back; the inside switch cuts it and it comes back
+                // once you're through; left alone it comes back after switchOffSeconds; the outside switch works until the
+                // gates seal, then not. Prompt shots with the HUD (Fence_Prompt_*.png).
+                var sbase = ZombieRush.World.SafeBase.Instance;
+                var ph = switcher.GetComponent<PlayerHealth>();
+                var gate = ZombieRush.World.GateCurrent.All.Count > 0 ? ZombieRush.World.GateCurrent.All[0] : null;
+                p.Clear();
+                if (gate == null || sbase == null) { p.Add((0.5f, () => log.AppendLine("  FAILED: no gate current or safe base"))); return p; }
+                var cfg = gate.config;
+                Vector3 mid = (gate.lineA + gate.lineB) * 0.5f, outD = gate.outward;
+                Vector3 alongD = (gate.lineB - gate.lineA); alongD.y = 0f; alongD.Normalize();
+                ZombieRush.World.GateSwitch swIn = null, swOut = null;
+                foreach (var sw in gate.GetComponentsInChildren<ZombieRush.World.GateSwitch>(true)) { if (sw.outsideSwitch) swOut = sw; else swIn = sw; }
+                System.Func<float, Vector3> across = d => mid + outD * d;
+                System.Action<Vector3> put = pos =>
+                {
+                    if (Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.down, out var g, 4f, ~0, QueryTriggerInteraction.Ignore)) pos = g.point;
+                    var cc = switcher.GetComponent<CharacterController>();
+                    cc.enabled = false; switcher.transform.position = pos + Vector3.up * 0.05f; cc.enabled = true;
+                };
+                System.Action<Vector3> face = at =>
+                {
+                    Vector3 d = at - switcher.transform.position; d.y = 0f;
+                    if (d.sqrMagnitude > 1e-4f) switcher.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+                };
+                System.Func<float> side = () => Vector3.Dot(switcher.transform.position - mid, outD);
+                var gates = ZombieRush.World.BaseGates.Instance;
+                System.Action<string> st = tag => log.AppendLine($"  [{tag}] across={side():0.00} live={gate.Live} off={gate.SwitchedOff} left={gate.OffSecondsLeft:0.0} " +
+                    $"phase={(gates != null ? gates.Phase.ToString() : "-")} near={(ZombieRush.World.GateSwitch.Near != null ? ZombieRush.World.GateSwitch.Near.name : "-")} " +
+                    $"prompt='{(ZombieRush.World.GateSwitch.Near != null ? ZombieRush.World.GateSwitch.Near.PromptText(out _) : "")}'");
+                System.Action<string> hud = n => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Fence_{n}.png"); };
+                Camera lc = null;
+                System.Action<Vector3, Vector3, string> look = (from, at, name) =>
+                {
+                    if (lc == null) { lc = new GameObject("FenceLookCam").AddComponent<Camera>(); lc.CopyFrom(cam); lc.fieldOfView = 60f; lc.enabled = false; }
+                    lc.transform.position = from; lc.transform.LookAt(at);
+                    Shot(lc, "Fence_" + name);
+                };
+                p.Add((1.5f, () => { log.AppendLine($"  gate 0: {Vector3.Distance(gate.lineA, gate.lineB):0.0} m wide, switches in={swIn != null} out={swOut != null}"); put(across(-3f)); face(mid); st("inside, 3 m back"); }));
+                if (mode == "fencelook")
+                {
+                    float gy = mid.y;
+                    p.Add((1.0f, () => look(across(-5f) + Vector3.up * 1.7f, mid + Vector3.up * 1.2f, "GateInside")));
+                    p.Add((0.3f, () => look(across(6f) + alongD * 2.5f + Vector3.up * 1.8f, mid + Vector3.up * 1.2f, "GateOutside")));
+                    p.Add((0.3f, () => look(across(7f) - alongD * 6f + Vector3.up * 2.0f, mid - alongD * 25f + Vector3.up * 2.5f, "Wall")));
+                    p.Add((0.3f, () => look(across(22f) + Vector3.up * 14f, sbase.Center + Vector3.up * 2f, "High")));
+                    if (swIn != null) p.Add((0.3f, () => look(swIn.transform.position + swIn.front * 1.3f + Vector3.up * 0.25f, swIn.transform.position, "SwitchInside")));
+                    if (swOut != null) p.Add((0.3f, () => look(swOut.transform.position + swOut.front * 1.3f + Vector3.up * 0.25f, swOut.transform.position, "SwitchOutside")));
+                    p.Add((0.2f, () => { if (lc != null) Object.Destroy(lc.gameObject); }));
+                    return p;
+                }
+                // walk into the live current from inside: expect zapped back inside
+                p.Add((0.2f, () => { put(across(-0.2f)); st("stepped into the live current"); }));
+                p.Add((0.5f, () => st("next frames (expect across < -0.9, live)")));
+                // the inside switch: stand at it, look at it, prompt shot, throw it
+                if (swIn != null)
+                {
+                    p.Add((0.8f, () => { put(swIn.transform.position + swIn.front * 1.0f); face(swIn.transform.position); st("at the inside switch"); }));
+                    p.Add((0.3f, () => hud("Prompt_Inside")));
+                    p.Add((0.6f, () => { gate.RequestOff(false); st("threw the inside switch"); }));
+                    p.Add((0.6f, () => { st("after the switch (expect off)"); hud("Prompt_InsideOff"); }));
+                    p.Add((0.3f, () => { put(across(-0.2f)); st("in the gate, current off (no zap)"); }));
+                    p.Add((0.5f, () => { put(across(cfg.passThrough + 0.6f)); st("through to the outside"); }));
+                    p.Add((0.8f, () => st("next frames (expect live again)")));
+                    // left alone: back after switchOffSeconds
+                    // (each step waits its own time after it runs)
+                    p.Add((cfg.switchOffSeconds - 1.0f, () => { put(swIn.transform.position + swIn.front * 1.0f); gate.RequestOff(false); st("inside switch again, then wait"); }));
+                    p.Add((1.5f, () => st($"{cfg.switchOffSeconds - 1f:0} s later (expect still off, sputtering)")));
+                    p.Add((0.3f, () => st("past switchOffSeconds (expect live)")));
+                }
+                // no open window before wave 1: stepping out sealed the gates; the outside switch is refused until the wave
+                // is cleared
+                if (swOut != null)
+                {
+                    p.Add((0.5f, () => { put(swOut.transform.position + swOut.front * 1.1f); face(swOut.transform.position); st("outside after the first step out (expect sealed)"); }));
+                    p.Add((0.5f, () => { gate.RequestOff(true); st("tried the outside switch in wave 1 (expect live, refused)"); }));
+                    for (int i = 0; i < 12; i++)
+                        p.Add((1.5f, () => { foreach (var z in ZombieRush.Zombie.ZombieHealth.Active.ToArray()) if (z != null && !z.IsDead) z.TakeDamage(100000f); }));
+                    p.Add((1.0f, () => st("wave 1 cleared (expect open)")));
+                }
+                // the outside switch, while the gates are open: throw it, walk in
+                if (swOut != null)
+                {
+                    p.Add((0.5f, () => { put(swOut.transform.position + swOut.front * 1.0f); face(swOut.transform.position); st("at the outside switch"); }));
+                    p.Add((0.3f, () => hud("Prompt_Outside")));
+                    p.Add((0.5f, () => { gate.RequestOff(true); st("threw the outside switch"); }));
+                    p.Add((0.5f, () => { put(across(-(cfg.passThrough + 0.6f))); st("walked in"); }));
+                    p.Add((0.8f, () => st("next frames (expect live again)")));
+                    // wait for the seal with the player outside, then try the outside switch
+                    p.Add((ZombieRush.World.BaseGates.Instance.config.openSeconds + 1f, () => { put(swOut.transform.position + swOut.front * 1.6f); st("outside, waiting for the seal"); }));
+                    p.Add((0.5f, () => { put(swOut.transform.position + swOut.front * 1.1f); face(swOut.transform.position); st("after the seal, at the outside switch"); }));
+                    p.Add((0.3f, () => hud("Prompt_OutsideSealed")));
+                    p.Add((0.3f, () => { gate.RequestOff(true); st("tried the outside switch while sealed (expect live, refused)"); }));
+                }
+                return p;
+            }
+
             if (mode == "looks")
             {
                 // Every look in LookConfig from the same four spots (Docs/Look/Looks_<n>_<view>.png): first person
@@ -2691,6 +2791,256 @@ namespace ZombieRush.EditorTools
                     p.Add((0.02f, () => { Shot($"Edge_{tag}", "trigger held 0.6 s"); log.AppendLine($"  {tag}: {Vector3.ProjectOnPlane(switcher.transform.position - ZombieRush.World.SafeBase.Instance.Center, Vector3.up).magnitude:0.0} m from centre, inside base {ZombieRush.World.SafeBase.Instance.Contains(switcher.transform.position)}, shots fired {magBefore - weapons.CurrentWeapon.CurrentMagazine}"); }));
                     p.Add((0.3f, () => ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire)));
                 }
+                return p;
+            }
+
+            if (mode == "pacing")
+            {
+                // Wave pacing as played: the player outside the base, unhurt; a zombie that comes within KillRange
+                // dies after a short reaction delay (a decent shooter). Logs, per wave: seconds from the announce to
+                // the first zombie up and to the first one within reach, the longest stretch with no zombie within
+                // SightRange while the wave ran, and the wave's length. The player's saved profile, best wave and
+                // hint counters are put back afterwards (kills during the test would add to them).
+                const float KillRange = 10f, SightRange = 30f, Reaction = 1.0f, RunFor = 180f;
+                var saved = new Dictionary<string, object>();
+                string[] intKeys = { "zr.profile.xp", "zr.profile.kills", "zr.profile.waves", "zr.profile.highScore", "zr.profile.turrets", "zr.profile.rewardLevel", "zr.bestWave", "zr.wallet.coins", "zr.wallet.gems",
+                                     "zr.hint.crateIntro", "zr.hint.crateAfford", "zr.hint.workbench", "zr.hint.crateDone", "zr.hint.workbenchDone" };
+                float t0 = 0f, waveAt = 0f, firstUp = -1f, firstNear = -1f, lastSeen = 0f, longestGap = 0f;
+                int wave = 0; bool running = false;
+                var seenSince = new Dictionary<ZombieRush.Zombie.ZombieHealth, float>();
+                System.Action<int> onAnnounce = w => { log.AppendLine($"  [announce {w} at {Time.time:0.0}]"); wave = w; waveAt = Time.time; firstUp = firstNear = -1f; lastSeen = Time.time; longestGap = 0f; running = true; };
+                System.Action<int, float> onDone = (w, b) =>
+                {
+                    running = false;
+                    log.AppendLine($"  wave {w}: first zombie up {(firstUp < 0 ? -1 : firstUp - waveAt):0.0} s, first within {KillRange} m {(firstNear < 0 ? -1 : firstNear - waveAt):0.0} s, longest stretch with none within {SightRange} m {longestGap:0.0} s, wave took {Time.time - waveAt:0.0} s");
+                };
+                bool tickFailed = false;
+                EditorApplication.CallbackFunction tick = () =>
+                {
+                  try
+                  {
+                    if (!EditorApplication.isPlaying) return;
+                    // the player stays a target (zombies hunt PlayerHealth.All) but never goes down
+                    var phh = PlayerHealth.Instance; if (phh != null && !phh.IsDead) phh.FullHeal();
+                    if (!running)
+                    {
+                        // a wave that began before the test was listening (the player was outside early): track it now
+                        var wmn = ZombieRush.Waves.WaveManager.Instance;
+                        if (wmn == null || wmn.CurrentWave <= wave || wmn.AliveCount + wmn.RemainingInWave <= 0) return;
+                        onAnnounce(wmn.CurrentWave);
+                    }
+                    var me = switcher.transform.position;
+                    bool any = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>())
+                    {
+                        if (z == null || z.IsDead) continue;
+                        if (firstUp < 0f) firstUp = Time.time;
+                        float d = Vector3.Distance(z.transform.position, me);
+                        if (d <= SightRange) any = true;
+                        if (d <= KillRange)
+                        {
+                            if (firstNear < 0f) firstNear = Time.time;
+                            if (!seenSince.ContainsKey(z)) seenSince[z] = Time.time;
+                            else if (Time.time - seenSince[z] >= Reaction) z.TakeHit(99999f, true, z.transform.position + Vector3.up, Vector3.forward);
+                        }
+                    }
+                    if (any) lastSeen = Time.time;
+                    else longestGap = Mathf.Max(longestGap, Time.time - lastSeen);
+                  }
+                  catch (System.Exception e) { if (!tickFailed) { tickFailed = true; log.AppendLine("  [tick error] " + e.Message); } }
+                };
+                p.Add((0.6f, () =>
+                {
+                    foreach (var k in intKeys) if (PlayerPrefs.HasKey(k)) saved[k] = PlayerPrefs.GetInt(k);
+                    saved["zr.profile.weapons"] = PlayerPrefs.GetString("zr.profile.weapons", "");
+                    foreach (var w in ((string)saved["zr.profile.weapons"]).Split('|')) if (w.Length > 0 && PlayerPrefs.HasKey("zr.profile.wk." + w)) saved["zr.profile.wk." + w] = PlayerPrefs.GetInt("zr.profile.wk." + w);
+                    switcher.SetView(CharacterView.FirstPerson);
+                }));
+                p.Add((25.0f, () =>
+                {
+                    ZombieRush.Core.GameEvents.OnWaveAnnounced += onAnnounce;
+                    ZombieRush.Core.GameEvents.OnWaveCompleted += onDone;
+                    // out of the base (the fight starts once someone steps out): the nearest walkable open spot outside it
+                    var sbase = ZombieRush.World.SafeBase.Instance;
+                    Vector3 spot = switcher.transform.position;
+                    bool found = false;
+                    for (float r = 20f; r <= 80f && !found; r += 4f)
+                        for (int a = 0; a < 24 && !found; a++)
+                        {
+                            Vector3 c = sbase.Center + Quaternion.Euler(0f, a * 15f, 0f) * Vector3.forward * r;
+                            if (!UnityEngine.AI.NavMesh.SamplePosition(c, out var nh, 3f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                            if (sbase.Contains(nh.position, 6f)) continue;
+                            if (Physics.CheckSphere(nh.position + Vector3.up * 1.2f, 1f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            spot = nh.position; found = true;
+                        }
+                    var pcc = switcher.GetComponent<CharacterController>();
+                    if (pcc != null) pcc.enabled = false;
+                    switcher.transform.position = spot + Vector3.up * 0.05f;
+                    if (pcc != null) pcc.enabled = true;
+                    EditorApplication.update += tick;
+                    // a wave that already began before the test was listening counts from now
+                    var wmNow = ZombieRush.Waves.WaveManager.Instance;
+                    if (wmNow != null && wmNow.CurrentWave > 0 && wmNow.AliveCount + wmNow.RemainingInWave > 0) onAnnounce(wmNow.CurrentWave);
+                    t0 = Time.time;
+                    log.AppendLine($"  outside at {switcher.transform.position:F1} (found {found}, inside base {sbase.Contains(switcher.transform.position)})");
+                }));
+                p.Add((RunFor, () => { }));
+                p.Add((0.1f, () =>
+                {
+                    EditorApplication.update -= tick;
+                    ZombieRush.Core.GameEvents.OnWaveAnnounced -= onAnnounce;
+                    ZombieRush.Core.GameEvents.OnWaveCompleted -= onDone;
+                    log.AppendLine($"  [end: wave {ZombieRush.Waves.WaveManager.Instance?.CurrentWave}, running {running}, alive {ZombieRush.Waves.WaveManager.Instance?.AliveCount}]");
+                    if (running) log.AppendLine($"  wave {wave} still running after {Time.time - waveAt:0.0} s: first up {(firstUp < 0 ? -1 : firstUp - waveAt):0.0} s, longest gap {longestGap:0.0} s, alive {ZombieRush.Waves.WaveManager.Instance?.AliveCount}, left {ZombieRush.Waves.WaveManager.Instance?.RemainingInWave}");
+                    // the player's own saved state back
+                    foreach (var k in intKeys) { if (saved.TryGetValue(k, out var v)) PlayerPrefs.SetInt(k, (int)v); else PlayerPrefs.DeleteKey(k); }
+                    foreach (var kv in saved) if (kv.Key.StartsWith("zr.profile.wk.")) PlayerPrefs.SetInt(kv.Key, (int)kv.Value);
+                    PlayerPrefs.SetString("zr.profile.weapons", (string)saved["zr.profile.weapons"]);
+                    PlayerPrefs.Save();
+                    log.AppendLine("  profile restored");
+                }));
+                return p;
+            }
+
+            if (mode == "reload")
+            {
+                // The pistol reload at the same moments twice: the hip straightening off (the hand pack's own hold,
+                // as before) and on. The motion must be the same; only the whole hold is turned a little.
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    MoveToOpenSpot(switcher.transform, true);
+                }));
+                p.Add((25.0f, () => { }));
+                var pd = weapons.weapons[0].data;
+                float keep = pd.hipStraighten;
+                foreach (float straight in new[] { 0f, keep })
+                {
+                    float s = straight;
+                    p.Add((0.5f, () => { pd.hipStraighten = s; weapons.SelectWeapon(0); weapons.RefillAmmo(); }));
+                    p.Add((1.0f, () => { var w = weapons.CurrentWeapon; for (int k = 0; k < 3; k++) w.TryUse(); }));
+                    p.Add((0.6f, () => weapons.CurrentWeapon.TryReload()));
+                    foreach (float at in new[] { 0.25f, 0.6f, 1.0f })
+                    {
+                        float a = at;
+                        p.Add((at == 0.25f ? 0.25f : at == 0.6f ? 0.35f : 0.4f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Reload_{(s > 0f ? "On" : "Off")}_{a:0.00}.png"); }));
+                    }
+                    p.Add((1.5f, () => { }));
+                }
+                p.Add((0.1f, () => pd.hipStraighten = keep));
+                return p;
+            }
+
+            if (mode == "racks")
+            {
+                // The base wall racks and wave unlocks: in front of the AK rack before anything opens (locked, taking
+                // it refused), then wave 2 cleared (the AK opens: notice and arrow), then the player steps up to it
+                // and takes it. The weapon panel's squares show in every shot.
+                var rackT = GameObject.Find("PlayerBase/WallRacks/Rack_Rifle");
+                var rackGun = weapons.weapons.FirstOrDefault(w => w != null && w.data != null && w.data.name == "Weapon_Rifle");
+                void Stand(float dist)
+                {
+                    if (rackT == null) return;
+                    var cc = switcher.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
+                    Vector3 at = rackT.transform.position - Vector3.up * 0.45f + rackT.transform.forward * dist;
+                    switcher.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-rackT.transform.forward));
+                    if (cc != null) cc.enabled = true;
+                }
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                }));
+                p.Add((25.0f, () => Stand(2.6f)));   // past the loading screen
+                p.Add((1.0f, () =>
+                {
+                    log.AppendLine($"  start: rack {(rackT != null)}, AK open {ZombieRush.Core.WaveUnlocks.IsOpen(rackGun != null ? rackGun.data : null)}, grenades open {ZombieRush.Core.WaveUnlocks.GrenadesOpen}");
+                    Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Racks_Locked.png");
+                }));
+                p.Add((0.3f, () => Stand(0.6f)));
+                p.Add((1.0f, () => log.AppendLine($"  at the locked rack: AK carried {weapons.IsUnlocked(rackGun.data)} (must be False)")));
+                p.Add((0.2f, () => { Stand(2.6f); ZombieRush.Core.GameEvents.RaiseWaveCompleted(1, 20f); ZombieRush.Core.GameEvents.RaiseWaveCompleted(2, 20f); }));
+                p.Add((1.0f, () =>
+                {
+                    log.AppendLine($"  wave 2 cleared: AK open {ZombieRush.Core.WaveUnlocks.IsOpen(rackGun.data)}, grenades open {ZombieRush.Core.WaveUnlocks.GrenadesOpen}");
+                    Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Racks_Open.png");
+                }));
+                p.Add((0.3f, () => Stand(0.6f)));
+                p.Add((1.2f, () => log.AppendLine($"  at the open rack: AK carried {weapons.IsUnlocked(rackGun.data)} (must be True), in hand {weapons.CurrentWeapon.name}")));
+                p.Add((0.6f, () => { Stand(2.6f); Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Racks_Taken.png"); }));
+                return p;
+            }
+
+            if (mode == "notices")
+            {
+                // The top-centre notice feed (sample lines, Game view) and the recoil climb: a rifle burst from a
+                // standing aim, the look pitch before, at the end and 1 s after (the kept share must stay).
+                p.Add((0.6f, () =>
+                {
+                    switcher.SetView(CharacterView.FirstPerson);
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.enabled = false;
+                    foreach (var z in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) Object.Destroy(z.gameObject);
+                    var ph = switcher.GetComponent<PlayerHealth>(); if (ph != null) ph.enabled = false;
+                    MoveToOpenSpot(switcher.transform, true);
+                }));
+                p.Add((25.0f, () => { }));   // past the loading screen
+                p.Add((0.1f, () =>
+                {
+                    ZombieRush.UI.PickupToast.Show("+12 RIFLE AMMO");
+                    ZombieRush.UI.PickupToast.Notice("SAFE BASE", "STEP OUT TO FIGHT. GATES OPEN BETWEEN WAVES", new Color(0.3f, 0.8f, 0.4f));
+                    ZombieRush.UI.PickupToast.Show("NO FIRING IN THE SAFE BASE", new Color(1f, 0.45f, 0.35f));
+                    // two kill feed lines (straight into the feed: a real kill event would add to the player's profile)
+                    var feed = Object.FindAnyObjectByType<ZombieRush.UI.KillFeedUI>();
+                    var add = typeof(ZombieRush.UI.KillFeedUI).GetMethod("Add", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    if (feed != null && add != null) { add.Invoke(feed, new object[] { "You [Pistol] Runner" }); add.Invoke(feed, new object[] { "You [Pistol] Wanderer (headshot)" }); }
+                }));
+                p.Add((0.8f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Notices.png"); }));
+                var pcr = switcher.GetComponent<PlayerController>();
+                float pitch0 = 0f, yaw0 = 0f;
+                int ri = Mathf.Max(0, System.Array.FindIndex(weapons.weapons, w => w != null && w.data != null && w.data.name.Contains("Rifle")));
+                p.Add((0.3f, () => { weapons.Unlock(weapons.weapons[ri].data); weapons.SelectWeapon(ri); weapons.RefillAmmo(); }));
+                p.Add((1.0f, () => { pitch0 = pcr.Pitch; yaw0 = switcher.transform.eulerAngles.y; ZombieRush.Core.GameInput.TouchPress(ZombieRush.Core.TouchAction.Fire); }));
+                p.Add((1.0f, () =>
+                {
+                    ZombieRush.Core.GameInput.TouchRelease(ZombieRush.Core.TouchAction.Fire);
+                    log.AppendLine($"  burst 1 s: aim climbed {pitch0 - pcr.Pitch:0.00} deg, turned {Mathf.DeltaAngle(yaw0, switcher.transform.eulerAngles.y):0.00} deg, mag {weapons.CurrentWeapon.CurrentMagazine}");
+                }));
+                p.Add((1.0f, () => log.AppendLine($"  1 s later: aim still {pitch0 - pcr.Pitch:0.00} deg above the start (kept share {weapons.CurrentWeapon.data.recoilKeep:0.00})")));
+                // hints: scrap for an upgrade, then a wave ends: the workbench line and the arrow on the workbench;
+                // a level-up line. The hint counters are cleared before and after (the player's own state).
+                p.Add((0.2f, () =>
+                {
+                    ZombieRush.UI.FeatureHints.ResetAll();
+                    var cur = ZombieRush.Player.PlayerCurrency.Instance; if (cur != null) cur.AddCoins(2000);
+                    ZombieRush.Core.GameEvents.RaiseWaveCompleted(1, 20f);
+                    var lvl = typeof(ZombieRush.UI.FeatureHints).GetMethod("HandleLevelUp", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                    lvl?.Invoke(null, new object[] { 4 });
+                    switcher.transform.rotation = Quaternion.LookRotation(-switcher.transform.forward);   // the base behind: the arrow on the screen edge
+                }));
+                p.Add((0.8f, () =>
+                {
+                    Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Hints.png");
+                    log.AppendLine($"  hints: workbench affordable {ZombieRush.UI.WorkbenchUI.AnyAffordable()}, workbench in scene {Object.FindAnyObjectByType<ZombieRush.World.Workbench>() != null}");
+                }));
+                p.Add((0.2f, () => ZombieRush.UI.FeatureHints.ResetAll()));
+                // workbench upgrades on the gun in hand: two damage levels and one magazine level; the weapon plate's
+                // upgrade line must show them
+                p.Add((0.3f, () =>
+                {
+                    var up = ZombieRush.Player.WeaponUpgrades.Local;
+                    var gun = weapons.CurrentWeapon.data;
+                    var cur = ZombieRush.Player.PlayerCurrency.Instance; if (cur != null) cur.AddCoins(2000);
+                    bool a = up != null && up.TryBuy(gun, ZombieRush.Data.UpgradeStat.Damage);
+                    bool b = up != null && up.TryBuy(gun, ZombieRush.Data.UpgradeStat.Damage);
+                    bool c = up != null && up.TryBuy(gun, ZombieRush.Data.UpgradeStat.Magazine);
+                    log.AppendLine($"  bought on {gun.weaponName}: damage {a}/{b}, magazine {c}; magazine now {weapons.CurrentWeapon.MagazineSize}");
+                }));
+                p.Add((0.5f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Upgrades_Plate.png"); }));
                 return p;
             }
 

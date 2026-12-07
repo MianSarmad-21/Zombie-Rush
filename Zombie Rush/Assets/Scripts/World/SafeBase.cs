@@ -8,8 +8,8 @@ namespace ZombieRush.World
     /// The players' base: a fixed-size safe zone around the PlayerBase marker.
     ///   - zombies can never enter it (ZombieAI keeps them at the edge) and players
     ///     inside can't be hurt;
-    ///   - with an outline (Level > Safe Zone UV Perimeter) the zone is the yard wall's line plus the strip the UV
-    ///     perimeter lights outside it (SafeZoneUVConfig.lightBand): the reason the dead stay out (UVPerimeter);
+    ///   - with an outline (Level > Safe Zone Power Fence) the zone is the yard wall's line plus the reach of the power
+    ///     fence on it (SafeZonePowerConfig.shockReach): the reason the dead stay out (PowerFence, GateCurrent);
     ///     without one it is the old circle (radius, half circle);
     ///   - the starting gear (BasePickup) lives here;
     ///   - waves don't start until a player first steps out into the fight zone.
@@ -34,17 +34,17 @@ namespace ZombieRush.World
         [Tooltip("Where players start (and come back after falling): inside the hall, facing the door. Set by the compound tool.")]
         public Transform playerStart;
 
-        [Header("UV perimeter (Level > Safe Zone UV Perimeter)")]
-        [Tooltip("Light strip width, zombie flinch and wait distances, lamp look.")]
-        public SafeZoneUVConfig uv;
+        [Header("Power fence (Level > Safe Zone Power Fence)")]
+        [Tooltip("Shock reach, zombie flinch and wait distances, fence look, gate switches.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("uv")] public SafeZonePowerConfig power;
         [Tooltip("The yard wall's outer line, world X/Z, in order round the base (gates bridged). Empty: the circle.")]
         public Vector2[] outline = new Vector2[0];
 
         public bool HasOutline => outline != null && outline.Length >= 3;
-        /// False while the UV power is down (BaseGates: someone was inside when the gates sealed): no protection, firing allowed, zombies walk in.
+        /// False while the fence power is down (BaseGates: someone was inside when the gates sealed): no protection, firing allowed, zombies walk in.
         public bool Powered => !BaseGates.PowerIsDown;
-        /// Metres the safe zone reaches past the wall line: clearance off the stone plus the UV light strip.
-        public float LightBand => HasOutline && uv != null ? uv.wallClearance + uv.lightBand : 0f;
+        /// Metres the safe zone reaches past the wall line: clearance off the stone plus the fence's shock reach.
+        public float LightBand => HasOutline && power != null ? power.wallClearance + power.shockReach : 0f;
 
         /// A free spot at the start point (or right next to it) for a player capsule, facing the start's way.
         public bool TryGetStart(out Vector3 position, out Quaternion rotation)
@@ -114,7 +114,7 @@ namespace ZombieRush.World
                 ring.SetZone(shape.center, radius, false);
             }
             GameEvents.RaiseSafeBaseChanged(true);
-            if (HasOutline && uv != null) GameEvents.RaiseNotice(uv.noticeTitle, uv.noticeStart);
+            if (HasOutline && power != null) GameEvents.RaiseNotice(power.noticeTitle, power.noticeStart);
             else GameEvents.RaiseNotice("SAFE BASE", noFiringInside ? "GEAR UP  ·  NO FIRING IN THE BASE  ·  STEP OUT TO FIGHT" : "GEAR UP  ·  STEP OUT TO START THE WAVE");
             ZombieRush.UI.SafeZoneLabel.Ensure(this); // floating "SAFE ZONE" sign over the base building
         }
@@ -202,7 +202,7 @@ namespace ZombieRush.World
             GameEvents.RaiseSafeBaseChanged(inside);
             if (inside && BattleStarted && Powered && !local.LockedOut)
             {
-                if (HasOutline && uv != null) GameEvents.RaiseNotice(uv.noticeTitle, uv.noticeInside);
+                if (HasOutline && power != null) GameEvents.RaiseNotice(power.noticeTitle, power.noticeInside);
                 else GameEvents.RaiseNotice("SAFE BASE", noFiringInside ? "ZOMBIES CAN'T GET IN  ·  NO FIRING HERE" : "ZOMBIES CAN'T GET IN");
             }
         }

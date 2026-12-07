@@ -385,8 +385,10 @@ namespace ZombieRush.Player
                         // first-person arms: their clip at the gun's moment, the camera's gun on their Gun bone
                         UpdateArmsRoot(cfg);
                         var fc = rig.fpClips[clip] ?? rig.fpClips[0];
+                        if (!shown.levelReady) MeasureRest(shown, camRig, rig, cfg);   // once, on the idle pose
                         ClipSampler.Sample(shown.go, fc, t * fc.length);
                         LineUpUnderScope(shown, camRig);
+                        LevelGun(shown, camRig, rig, cfg);
                         KickArms();
                         Place(camRig.transform, camRig, shown.gun.localToWorldMatrix);
                         CopyFpParts(shown, camRig, rig.fpParts);
@@ -415,7 +417,7 @@ namespace ZombieRush.Player
         static void DrawGun(GunRig g, bool on)
         {
             foreach (var r in g.GetComponentsInChildren<Renderer>(true))
-                if (r is MeshRenderer || r is SkinnedMeshRenderer) r.forceRenderingOff = !on;
+                if (r is MeshRenderer || r is SkinnedMeshRenderer) r.forceRenderingOff = !on || g.fpOwnGun;   // an own-gun rig's camera model never shows
         }
 
         // ---------------------------------------------------------------- first-person arms
@@ -426,6 +428,10 @@ namespace ZombieRush.Player
             public Transform gun;
             public Transform[] parts, camParts;   // FP_<part> bones and the camera gun's parts they drive
             public GunRig partsFor;
+            // LevelGun: the turn that straightens the gun in the idle pose (arms' own space) and the point it turns about
+            public bool levelReady;
+            public Quaternion levelTurn = Quaternion.identity;
+            public Vector3 levelPivot;
         }
 
         /// Gun parts the first-person take moves (the hand pack's magazines): each FP_<part> bone's place on the
@@ -623,6 +629,82 @@ namespace ZombieRush.Player
             // turning the holder about the eye (the camera's origin) turns everything under it the same way
             armsRoot.localPosition = q * armsRoot.localPosition + t;
             armsRoot.localRotation = q * armsRoot.localRotation;
+        }
+
+        /// The hip-fire gun straightened (WeaponData.hipStraighten): the whole arms turned by one fixed turn, measured
+        /// once on the idle pose (MeasureRest), about the gun's middle, so the gun points at the crosshair
+        /// WeaponHoldConfig.hipAimDistance ahead and stands upright. A fixed turn leaves every clip (reload, fire,
+        /// draw) playing as made; it fades out while aiming (the aim line-up takes over) and while reloading (the
+        /// reload stays exactly the hand pack's own, WeaponHoldConfig.straightenFadeTime).
+        float levelReloadOff;   // 0..1: how far the hip straightening is faded out for a reload
+
+        void LevelGun(FpArms arms, GunRig camRig, GunRig rig, WeaponHoldConfig cfg)
+        {
+            var data = weapons != null && weapons.CurrentWeapon != null ? weapons.CurrentWeapon.data : null;
+            if (data == null || armsRoot == null || !arms.levelReady) return;
+            float aimW = data.AimsAtEye ? scopeBlend : 0f;
+            // the reload plays in the hand pack's own hold, exactly as made: the straightening fades out for it
+            bool reloading = weapons.CurrentWeapon.IsReloading;
+            float fade = cfg != null ? cfg.straightenFadeTime : 0.15f;
+            levelReloadOff = Mathf.MoveTowards(levelReloadOff, reloading ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, fade));
+            float k = levelReloadOff * levelReloadOff * (3f - 2f * levelReloadOff);
+            float w = data.hipStraighten * (1f - aimW) * (1f - k);
+            if (w <= 0f) return;
+            // the arms' own space -> the camera's (the holder's parent): the holder's pose this frame
+            Quaternion r = armsRoot.localRotation;
+            Vector3 pivot = armsRoot.localPosition + r * arms.levelPivot;
+            Quaternion q = Quaternion.Slerp(Quaternion.identity, r * arms.levelTurn * Quaternion.Inverse(r), w);
+            armsRoot.localPosition = q * (armsRoot.localPosition - pivot) + pivot;
+            armsRoot.localRotation = q * r;
+        }
+
+        /// The idle pose (first frame of the arms' idle clip): where the gun's barrel, top and middle are in the arms'
+        /// own space, and the turn that would point it at the crosshair, upright. The current clip is sampled after.
+        void MeasureRest(FpArms arms, GunRig camRig, GunRig rig, WeaponHoldConfig cfg)
+        {
+            arms.levelReady = true;
+            if (arms.gun == null || rig.fpClips == null || rig.fpClips.Length == 0 || rig.fpClips[0] == null) return;
+            if (!barrels.TryGetValue(camRig, out var b)) barrels[camRig] = b = BarrelOf(camRig);
+            if (b.dir == Vector3.zero) return;
+            ClipSampler.Sample(arms.go, rig.fpClips[0], 0f);
+            Transform space = arms.go.transform;
+            // of the two other bone axes, the one the camera gun's meshes reach further along is the gun's height
+            Vector3 a1 = Mathf.Abs(b.dir.x) > 0.5f ? Vector3.up : Vector3.right;
+            Vector3 a2 = Vector3.Cross(b.dir, a1).normalized;
+            Vector3 upAxis = BoundsExtent(camRig, a1) >= BoundsExtent(camRig, a2) ? a1 : a2;
+            Vector3 f = space.InverseTransformDirection(arms.gun.TransformDirection(b.dir)).normalized;
+            Vector3 u = space.InverseTransformDirection(arms.gun.TransformDirection(upAxis)).normalized;
+            Vector3 c = space.InverseTransformPoint(arms.gun.TransformPoint(b.centre));
+            if (Vector3.Dot(u, Vector3.up) < 0f) u = -u;   // the gun's top: the side facing up
+            float dist = cfg != null ? cfg.hipAimDistance : 20f;
+            Quaternion q = Quaternion.FromToRotation(f, (new Vector3(0f, 0f, dist) - c).normalized);
+            f = q * f; u = q * u;
+            Vector3 have = Vector3.ProjectOnPlane(u, f), want = Vector3.ProjectOnPlane(Vector3.up, f);
+            if (have.sqrMagnitude > 1e-6f && want.sqrMagnitude > 1e-6f) q = Quaternion.AngleAxis(Vector3.SignedAngle(have, want, f), f) * q;
+            arms.levelTurn = q;
+            arms.levelPivot = c;
+        }
+
+        /// How far the camera gun's meshes reach along one Gun-bone axis.
+        static float BoundsExtent(GunRig rig, Vector3 axis)
+        {
+            Transform bone = rig.GunBone;
+            if (bone == null) return 0f;
+            float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+            foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
+            {
+                Mesh mesh = r is SkinnedMeshRenderer sk ? sk.sharedMesh : r.TryGetComponent(out MeshFilter mf) ? mf.sharedMesh : null;
+                if (mesh == null || r is ParticleSystemRenderer) continue;
+                Bounds mb = mesh.bounds;
+                Matrix4x4 m = bone.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    float d = Vector3.Dot(m.MultiplyPoint3x4(corner), axis);
+                    lo = Mathf.Min(lo, d); hi = Mathf.Max(hi, d);
+                }
+            }
+            return hi > lo ? hi - lo : 0f;
         }
 
         int redDotFrame = -1;

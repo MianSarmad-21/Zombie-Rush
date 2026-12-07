@@ -8,8 +8,10 @@ Writes Assets/Models/2026-11-30_UVPerimeter/:
                (Unity +Z). Materials UV_LampBody (dark gunmetal), UV_Lens (violet; the game drives its glow).
   UVSign.fbx   a gate sign, "UV PERIMETER" / "THE DEAD BURN IN THE LIGHT" in raised letters on a dark plate with a
                violet band. Faces -Y. Materials UV_SignPlate, UV_SignText, UV_SignBand.
-  Textures/UV_Curtain.png      gate light curtain: white, alpha bright at the foot fading up, soft sides, faint streaks.
-  Textures/UV_GroundStrip.png  ground glow: white, alpha bright at the wall side (v 0) fading out (v 1); tiles along u.
+  Textures/UV_Pool.png   one lamp's light on the ground: white, alpha a soft oval, brightest near the wall (v 0.3) and
+                         fading out to every edge, with faint grain so it reads as light on paving, not a decal.
+  Textures/UV_Beam.png   one lamp's beam in the night haze: white, alpha soft across (u) and fading from the lens (v 0)
+                         to the ground (v 1), with faint streaks.
 Saves Blender/UVPerimeter.blend.
 """
 import math
@@ -43,10 +45,10 @@ def mat(name, rgb, metal=0.0, rough=0.5, emit=None):
 
 
 BODY = mat("UV_LampBody", (0.075, 0.078, 0.085), metal=0.65, rough=0.42)
-LENS = mat("UV_Lens", (0.30, 0.12, 0.55), rough=0.15, emit=(0.55, 0.22, 1.0))
+LENS = mat("UV_Lens", (0.22, 0.12, 0.50), rough=0.15, emit=(0.40, 0.18, 1.0))
 PLATE = mat("UV_SignPlate", (0.10, 0.11, 0.10), metal=0.4, rough=0.55)
 TEXT = mat("UV_SignText", (0.86, 0.86, 0.82), rough=0.6)
-BAND = mat("UV_SignBand", (0.42, 0.16, 0.85), rough=0.4, emit=(0.4, 0.15, 0.8))
+BAND = mat("UV_SignBand", (0.30, 0.14, 0.75), rough=0.4, emit=(0.30, 0.14, 0.75))
 
 
 def box(name, size, loc, material, bevel=0.0, parent=None):
@@ -186,34 +188,38 @@ def save(name, rgba):
     print("ZR_UV texture", im.filepath_raw)
 
 
-# curtain: rows go bottom (v 0) to top
-W, H = 128, 256
+# pool: u across the wall, v out from the wall (0 at the wall face)
+W, H = 256, 256
 u = (np.arange(W) + 0.5) / W
 v = (np.arange(H) + 0.5) / H
-rise = np.exp(-v * 3.2)[:, None] * 0.85 + 0.15 * (1 - v)[:, None]
-sides = np.clip(np.minimum(u, 1 - u) / 0.1, 0, 1)[None, :] ** 1.5
-streak = np.zeros(W)
-for k in range(6):
-    streak += np.sin(u * math.pi * 2 * rng.integers(3, 14) + rng.uniform(0, 6.3)) * rng.uniform(0.04, 0.1)
-streak = (1 + streak)[None, :]
-a = np.clip(rise * sides * streak, 0, 1)
+du = ((u - 0.5) / 0.5)[None, :]
+dv = np.where(v < 0.3, (v - 0.3) / 0.3, (v - 0.3) / 0.7)[:, None]
+r = np.sqrt(du ** 2 + dv ** 2)
+core = np.clip(1 - r, 0, 1) ** 2.2                       # smooth falloff to every edge
+hot = np.exp(-(r / 0.35) ** 2) * 0.35                     # brighter right under the lamp
+grain = 1 - rng.random((H, W)) * 0.10
+blot = np.ones((H, W))
+for k in range(4):                                        # uneven paving: broad soft patches
+    blot += (np.sin(u[None, :] * math.pi * rng.uniform(2, 5) + rng.uniform(0, 6.3))
+             * np.sin(v[:, None] * math.pi * rng.uniform(2, 5) + rng.uniform(0, 6.3))) * 0.05
+a = np.clip((core + hot) * grain * blot, 0, 1)
 img = np.ones((H, W, 4), np.float32)
 img[..., 3] = a
-save("UV_Curtain", img)
+save("UV_Pool", img)
 
-# ground strip: u along the wall (tiles), v across (0 at the wall)
-W, H = 256, 64
+# beam: u across, v from the lens (row 0) to the ground
+W, H = 64, 256
 u = (np.arange(W) + 0.5) / W
 v = (np.arange(H) + 0.5) / H
-fall = ((1 - v) ** 1.6)[:, None] * np.clip(v / 0.06, 0, 1)[:, None]
-pools = np.ones(W)
+across = np.exp(-((u - 0.5) / 0.24) ** 2)[None, :]
+along = (((1 - v) ** 1.6) * 0.85 + 0.15 * (1 - v))[:, None] * np.clip(v / 0.04, 0, 1)[:, None]
+streak = np.ones(W)
 for k in range(5):
-    pools += np.sin(u * math.pi * 2 * (k + 1) + rng.uniform(0, 6.3)) * rng.uniform(0.03, 0.08)
-speck = 1 - rng.random((H, W)) * 0.12
-a = np.clip(fall * pools[None, :] * speck, 0, 1)
+    streak += np.sin(u * math.pi * 2 * rng.integers(2, 9) + rng.uniform(0, 6.3)) * rng.uniform(0.04, 0.09)
+a = np.clip(across * along * streak[None, :], 0, 1)
 img = np.ones((H, W, 4), np.float32)
-img[..., 3] = a
-save("UV_GroundStrip", img)
+img[..., 3] = a                                           # row 0 is the image bottom: Unity v 0, the lens end
+save("UV_Beam", img)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(PROJECT, "Blender", "UVPerimeter.blend"))
 print("ZR_UV done")

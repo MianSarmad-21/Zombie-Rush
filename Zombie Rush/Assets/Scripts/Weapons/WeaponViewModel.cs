@@ -78,6 +78,12 @@ namespace ZombieRush.Weapons
             weapon.Fired += HandleFired;
             draw = 1f;
             pumpTimer = -1f;
+            // first-person arms that bring their own gun: this camera model is never drawn (shots and the flash still
+            // leave from it). Hidden the moment the gun comes out, or the old model flashes for a frame on a switch.
+            var own = model != null ? GunRig.Of(model) : null;
+            if (own != null && own.fpOwnGun)
+                foreach (var r in own.GetComponentsInChildren<Renderer>(true))
+                    if (r is MeshRenderer || r is SkinnedMeshRenderer) r.forceRenderingOff = true;
         }
 
         void OnDisable()

@@ -24,7 +24,8 @@ namespace ZombieRush.Weapons
         /// Rounds per magazine, with the workbench upgrade.
         public int MagazineSize => data == null ? 0 : upgrades != null ? upgrades.MagazineSize(data) : data.magazineSize;
         /// Reload time in seconds, with the workbench upgrade.
-        public float ReloadTime => data == null ? 0f : upgrades != null ? upgrades.ReloadTime(data) : data.reloadTime;
+        public float ReloadTime => data == null ? 0f
+            : (upgrades != null ? upgrades.ReloadTime(data) : data.reloadTime);
         /// Damage of one shot (one pellet): the gun's damage, grown by the wave and the workbench upgrade.
         protected float ShotDamage => data == null ? 0f
             : data.damage * WaveScaling.PlayerDamage * (upgrades != null ? upgrades.DamageScale(data) : 1f);

@@ -213,6 +213,13 @@ namespace ZombieRush.Net
             view.skins.Open(() => Show(view.mainPanel));
         }
 
+        void OpenLeaderboard()
+        {
+            if (view.leaderboard == null) return;
+            Show(null);
+            view.leaderboard.Open(() => Show(view.mainPanel));
+        }
+
         void OpenProfileWindow()
         {
             if (view.profileWindow == null) return;
@@ -250,6 +257,13 @@ namespace ZombieRush.Net
             });
         }
 
+        /// EXIT asks first (a mis-tap on a phone shouldn't close the game).
+        void AskQuit()
+        {
+            if (view.quitConfirm != null) view.quitConfirm.Ask(view.quitQuestion, Quit);
+            else Quit();
+        }
+
         static void Quit()
         {
             GameSettings.Save();
@@ -269,7 +283,7 @@ namespace ZombieRush.Net
             On(view.startButton, () => Show(view.modePanel));
             On(view.settingsButton, OpenSettings);
             On(view.creditsButton, OpenCredits);
-            On(view.quitButton, Quit);
+            On(view.quitButton, AskQuit);
             On(view.soloButton, Solo);
             On(view.squadButton, () => { OnStatus(""); Show(view.squadPanel); });
             On(view.modeBackButton, () => Show(view.mainPanel));
@@ -279,6 +293,7 @@ namespace ZombieRush.Net
             On(view.squadBackButton, () => Show(view.modePanel));
             On(view.editProfileButton, OpenProfileEditor);
             On(view.skinsButton, OpenSkins);
+            On(view.leaderboardButton, OpenLeaderboard);
             On(view.profileBannerButton, OpenProfileWindow);
             On(view.customizeHudButton, OpenHudEditor);
             RefreshHudButton();

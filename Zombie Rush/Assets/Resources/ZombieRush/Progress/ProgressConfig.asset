@@ -12,16 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f430c012f90a6446afc6154cee755be, type: 3}
   m_Name: ProgressConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.ProgressConfig
-  pointsPerKill: 50
-  zombiePoints: []
-  headshotBonus: 25
-  waveClearPointsPerWave: 100
+  scorePerWave: 4
+  killsPerPoint: 8
+  headshotsPerPoint: 8
   xpPerKill: 10
   xpPerHeadshot: 5
   xpPerWavePerWave: 20
   firstLevelXp: 500
   levelXpGrowth: 250
   maxLevel: 99
+  levelRewards:
+  - level: 2
+    coins: 100
+  - level: 3
+    coins: 150
+  - level: 4
+    coins: 100
+  - level: 5
+    coins: 250
+  - level: 7
+    coins: 300
+  - level: 10
+    coins: 500
+  coinsPerLevel: 50
+  levelUpText: LEVEL {0} REACHED
+  coinsText: +{0} COINS
   defaultName: SURVIVOR
   maxNameLength: 16
   avatars:

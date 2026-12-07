@@ -43,9 +43,14 @@ MonoBehaviour:
   ironSights: 1
   sightHeight: 0.008
   sightForward: 0
+  sightPitch: 0
+  redDotReticle: 0
+  hipStraighten: 1
+  aimLevelRoll: 1
   recoilUp: 1.8
   recoilSide: 0.5
   recoilAimScale: 0.7
+  recoilKeep: 0.5
   gunKickBack: 0.035
   gunKickPitch: 5
   bodyKickPitch: 3

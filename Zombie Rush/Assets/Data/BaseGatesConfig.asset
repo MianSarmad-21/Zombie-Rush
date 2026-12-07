@@ -13,13 +13,27 @@ MonoBehaviour:
   m_Name: BaseGatesConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.BaseGatesConfig
   gatesEnabled: 1
-  openSeconds: 20
-  firstWaveOpenSeconds: 10
+  openSeconds: 15
+  firstWaveOpenSeconds: 0
   warnSeconds: 10
   pushOutside: 0.4
+  groundProbeHeight: 1.5
+  groundLift: 0.05
   lockedNoticeCooldown: 4
   powerFailSeconds: 1.8
   powerDownGlow: 0
+  breachStep: 1
+  breachSearch: 20
+  breachReach: 2
+  exitMarkerName: GuideExit
+  roofHeight: 2.5
+  roofClimbDelay: 4
+  roofClimbCooldown: 5
+  roofClimbers: 2
+  roofClimbDistance: {x: 2.5, y: 5}
+  roofSurfaceTolerance: 1
+  roofLeaveNear: 6
+  roofSpotTries: 16
   warnFlicker: 0.45
   warnFlickerSpeed: 18
   alarm: {fileID: 8300000, guid: b61197d79dd088540960e8b303ab4c6d, type: 3}
@@ -29,7 +43,7 @@ MonoBehaviour:
   openFormat: GATES OPEN  {0}
   closingFormat: GATES CLOSING  {0}
   sealedText: GATES SEALED
-  powerDownText: UV POWER DOWN
+  powerDownText: POWER DOWN
   hudPulseSpeed: 2.5
   hudPulseDepth: 0.45
   hudFadeSeconds: 0.25
@@ -37,7 +51,7 @@ MonoBehaviour:
   noticeOpenSub: "{0}s TO RESUPPLY  \xB7  BE OUT BEFORE THEY SEAL"
   noticeSealedTitle: GATES SEALED
   noticeSealedSub: NO WAY IN UNTIL THE WAVE IS CLEARED
-  noticePowerTitle: UV POWER DOWN
+  noticePowerTitle: FENCE POWER DOWN
   noticePowerSub: "GENERATORS OVERLOADED  \xB7  THE BASE IS NOT SAFE"
   noticeLockedTitle: GATES SEALED
   noticeLockedSub: CLEAR THE WAVE TO GET BACK IN

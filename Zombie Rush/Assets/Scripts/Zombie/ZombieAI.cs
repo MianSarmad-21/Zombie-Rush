@@ -219,9 +219,9 @@ namespace ZombieRush.Zombie
             guarding = best == null && nearestAny != null && safeBase != null;
             if (guarding)
             {
-                // wait just outside the base's edge (with a UV perimeter: outside its light, which burns)
-                var uv = safeBase.HasOutline ? safeBase.uv : null;
-                float wait = uv != null ? uv.waitDistance + Random.value * uv.waitSpread : 1.2f + Random.value;
+                // wait just outside the base's edge (with a power fence: out of its reach, which shocks)
+                var fence = safeBase.HasOutline ? safeBase.power : null;
+                float wait = fence != null ? fence.waitDistance + Random.value * fence.waitSpread : 1.2f + Random.value;
                 guardPoint = safeBase.EdgePoint(nearestAny.transform.position, wait);
             }
         }
@@ -438,21 +438,21 @@ namespace ZombieRush.Zombie
             if (lib != null) SoundManager.PlayAt(lib.zombieGroan, transform.position + Vector3.up * 1.6f, 0.85f, 30f, 4);
         }
 
-        float uvFlinchReadyAt;
+        float shockReadyAt;
 
-        /// The safe base is off-limits: anything that slides inside is pushed back to the edge. With a UV perimeter, a
-        /// zombie that steps up to the light flinches back first (pushed out, staggered; UVPerimeter draws the smoke).
+        /// The safe base is off-limits: anything that slides inside is pushed back to the edge. With a power fence, a
+        /// zombie that steps up to it is zapped back first (pushed out, staggered; PowerFence draws the sparks).
         void KeepOutOfSafeBase()
         {
             var safeBase = SafeBase.Instance;
-            if (safeBase == null || !safeBase.Powered) return;   // UV power down (BaseGates): the dead walk in
-            var uv = safeBase.HasOutline ? safeBase.uv : null;
-            if (uv != null && Time.time >= uvFlinchReadyAt && safeBase.Contains(transform.position, controller.radius + uv.flinchDepth))
+            if (safeBase == null || !safeBase.Powered) return;   // fence power down (BaseGates): the dead walk in
+            var fence = safeBase.HasOutline ? safeBase.power : null;
+            if (fence != null && Time.time >= shockReadyAt && safeBase.Contains(transform.position, controller.radius + fence.flinchDepth))
             {
-                uvFlinchReadyAt = Time.time + uv.flinchCooldown;
-                var away = safeBase.EdgePoint(transform.position, controller.radius + uv.flinchDepth + 1f) - transform.position;
+                shockReadyAt = Time.time + fence.flinchCooldown;
+                var away = safeBase.EdgePoint(transform.position, controller.radius + fence.flinchDepth + 1f) - transform.position;
                 away.y = 0f;
-                if (away.sqrMagnitude > 1e-4f) Knock(away.normalized * uv.pushBack, uv.stagger);
+                if (away.sqrMagnitude > 1e-4f) Knock(away.normalized * fence.pushBack, fence.stagger);
             }
             if (!safeBase.Contains(transform.position, controller.radius)) return;
             var push = safeBase.EdgePoint(transform.position, controller.radius + 0.05f) - transform.position;
@@ -505,7 +505,7 @@ namespace ZombieRush.Zombie
                 if (!ArenaNavMesh.TrySnap(transform.position, out var from)) RouteNote = "zombie off walk map";
                 else if (!ArenaNavMesh.TrySnap(targetPosition, out var to, 3f)
                          && !(player != null && !guarding && ArenaNavMesh.TrySnap(player.position, out to, 3f))   // its side spot is off the map: the player then
-                         && !(toBreach = player != null && !guarding && BaseGates.TryBreachPoint(player.position, out to)))   // UV down, player in the base: the gate
+                         && !(toBreach = player != null && !guarding && BaseGates.TryBreachPoint(player.position, out to)))   // fence power down, player in the base: the gate
                     RouteNote = "target off walk map";
                 else if (toBreach && FlatDistance(transform.position, to) <= BaseGates.Instance.config.breachReach)
                     RouteNote = "through the gate";   // at the gate: straight in

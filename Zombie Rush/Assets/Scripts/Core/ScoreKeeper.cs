@@ -3,18 +3,21 @@ using ZombieRush.Data;
 
 namespace ZombieRush.Core
 {
-    /// This run's score (kills, headshots, cleared waves) and the feed into the lasting PlayerProfile.
-    /// One per level; the score starts at 0 with every level load.
+    /// This run's counts (waves cleared, kills, headshots), its score from them (ProgressConfig.ScoreFor, added up
+    /// on the results screen, not shown during the run) and the feed into the lasting PlayerProfile.
+    /// One per level; everything starts at 0 with every level load.
     public class ScoreKeeper : MonoBehaviour
     {
-        public static int Score { get; private set; }
         public static int Kills { get; private set; }
+        public static int Headshots { get; private set; }
+        public static int WavesCleared { get; private set; }
+        public static int Score => ProgressConfig.Current.ScoreFor(WavesCleared, Kills, Headshots);
 
         string weapon = "";
 
         void Awake()
         {
-            Score = 0; Kills = 0;
+            Kills = 0; Headshots = 0; WavesCleared = 0;
             GameEvents.OnZombieKilled += OnKill;
             GameEvents.OnWaveCompleted += OnWave;
             GameEvents.OnAmmoChanged += OnAmmo;
@@ -40,16 +43,15 @@ namespace ZombieRush.Core
 
         void OnKill(ZombieKilledInfo info)
         {
-            var cfg = ProgressConfig.Current;
             Kills++;
-            Score += cfg.PointsFor(info.ZombieName) + (info.Headshot ? cfg.headshotBonus : 0);
+            if (info.Headshot) Headshots++;
             PlayerProfile.AddKill(weapon, info.Headshot);
             GameEvents.RaiseScoreChanged(Score, Kills);
         }
 
         void OnWave(int wave, float breather)
         {
-            Score += ProgressConfig.Current.waveClearPointsPerWave * Mathf.Max(1, wave);
+            WavesCleared = Mathf.Max(WavesCleared, wave);
             PlayerProfile.AddWave(wave);
             GameEvents.RaiseScoreChanged(Score, Kills);
         }
@@ -58,6 +60,12 @@ namespace ZombieRush.Core
 
         void OnState(GameState s) { if (s == GameState.GameOver) Submit(); }
 
-        static void Submit() { PlayerProfile.SubmitScore(Score); PlayerProfile.Save(); }
+        static void Submit()
+        {
+            bool best = Score > PlayerProfile.HighScore;
+            PlayerProfile.SubmitScore(Score);
+            PlayerProfile.Save();
+            if (best) _ = OnlineLeaderboard.SubmitAsync(Score);   // the online leaderboard keeps each player's best
+        }
     }
 }

@@ -166,6 +166,10 @@ namespace ZombieRush.Data
         [Range(0f, 1f)] public float aimSwayKeep = 0.1f;
         [Tooltip("Aiming at the eye: share of the walk bob kept.")]
         [Range(0f, 1f)] public float aimBobKeep = 0.15f;
+        [Tooltip("Hip, first person: the straightened gun (WeaponData.hipStraighten) points at the crosshair this far ahead, metres.")]
+        public float hipAimDistance = 20f;
+        [Tooltip("Seconds the hip straightening takes to fade out when a reload starts, and back in after it.")]
+        public float straightenFadeTime = 0.15f;
         [Tooltip("Arms bob while walking (side, up), metres at full walk speed.")]
         public Vector2 vmBob = new Vector2(0.003f, 0.002f);
         [Tooltip("Arms drop back and down while running, metres at full speed.")]

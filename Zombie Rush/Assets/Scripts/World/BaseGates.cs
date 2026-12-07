@@ -13,8 +13,8 @@ namespace ZombieRush.World
     /// The base gates (BaseGatesConfig). Idle until the fight starts (players gear up freely), then open for a set time
     /// before each wave and sealed while it runs:
     ///   - a player outside at the seal is locked out (PlayerHealth.LockedOut): walking into the zone puts them back out;
-    ///   - if any living player is inside at the seal, the UV power fails for that wave (PowerDown): the base protects
-    ///     nobody, firing is allowed in it, zombies walk in (SafeBase.Powered, ZombieAI, UVPerimeter);
+    ///   - if any living player is inside at the seal, the fence power fails for that wave (PowerDown): the base protects
+    ///     nobody, firing is allowed in it, zombies walk in (SafeBase.Powered, ZombieAI, PowerFence, GateCurrent);
     ///   - clearing the wave opens the gates again and brings the power back.
     /// The host runs the timer (WaveManager calls OpenFor); MatchNet passes each change to everyone else (Apply).
     public class BaseGates : MonoBehaviour
@@ -43,7 +43,7 @@ namespace ZombieRush.World
         readonly System.Collections.Generic.Dictionary<PlayerHealth, float> highSince = new System.Collections.Generic.Dictionary<PlayerHealth, float>();
         float nextClimb;
 
-        /// While the UV power is down and `target` is inside the base: the walkable spot at the gate zombies route to
+        /// While the fence power is down and `target` is inside the base: the walkable spot at the gate zombies route to
         /// (the walk map does not cover the base). From there they walk straight in (ZombieAI).
         public static bool TryBreachPoint(Vector3 target, out Vector3 point)
         {
@@ -138,6 +138,9 @@ namespace ZombieRush.World
             while (Time.time < closesAt) yield return null;
             SetState(GatePhase.Sealed, AnyoneInside(), 0f);
         }
+
+        /// Host: seal the gates now, with no open window first (and fail the power if anyone is inside).
+        public void SealNow() => SetState(GatePhase.Sealed, AnyoneInside(), 0f);
 
         bool AnyoneInside()
         {

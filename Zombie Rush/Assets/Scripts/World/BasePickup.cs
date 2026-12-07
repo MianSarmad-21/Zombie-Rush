@@ -6,7 +6,7 @@ using ZombieRush.Player;
 
 namespace ZombieRush.World
 {
-    public enum PickupKind { Weapon, Armor, Ammo, Medkit }
+    public enum PickupKind { Weapon, Armor, Ammo, Medkit, Grenade }
 
     /// Gear in the safe base: walk into it to take it. Only the local player picks things up on this machine
     /// (each player's own game handles them).
@@ -39,6 +39,12 @@ namespace ZombieRush.World
         public bool oncePerLife;
         [Tooltip("The model shown while it can be taken.")]
         public GameObject display;
+        [Tooltip("Each player can take it once per wave break (the grenade box on the wall).")]
+        public bool oncePerWave;
+        [Tooltip("Shown while the gun or the grenades are not open yet this match (padlock and label on the rack).")]
+        public GameObject lockedVisual;
+        [Tooltip("The locked label's text: UnlockConfig.rackLockedLabel is written into it.")]
+        public UnityEngine.UI.Text lockedLabel;
 
         [Header("Visual (beam pickups)")]
         public Transform icon;      // floating sprite, faces the camera
@@ -49,7 +55,7 @@ namespace ZombieRush.World
 
         float readyAt;
         bool taken;
-        int takenLife = -1;
+        int takenLife = -1, takenWave = -1;
         Vector3 iconBase;
         Camera cam;
         SphereCollider trigger;
@@ -93,8 +99,36 @@ namespace ZombieRush.World
             if (trigger != null) trigger.enabled = false;
         }
 
+        /// Not open yet this match (UnlockConfig).
+        bool Locked => kind == PickupKind.Weapon ? !WaveUnlocks.IsOpen(weapon)
+                     : kind == PickupKind.Grenade && !WaveUnlocks.GrenadesOpen;
+
+        static float nextLockedNote;
+
+        static void LockedNote(string text)
+        {
+            if (Time.time < nextLockedNote) return;
+            nextLockedNote = Time.time + 3f;
+            UI.PickupToast.Show(text);
+        }
+
+        void UpdateLock()
+        {
+            if (lockedVisual == null) return;
+            bool show = Locked && !taken;
+            if (lockedVisual.activeSelf != show) lockedVisual.SetActive(show);
+            if (show && lockedLabel != null)
+            {
+                var cfg = UnlockConfig.Current;
+                int wave = kind == PickupKind.Grenade ? cfg.grenadeWave : cfg.WaveFor(weapon);
+                string t = string.Format(cfg.rackLockedLabel, wave);
+                if (lockedLabel.text != t) lockedLabel.text = t;
+            }
+        }
+
         void Update()
         {
+            UpdateLock();
             if (taken && backAt > 0f && Time.time >= backAt)
             {
                 // back on the table for the players who don't have this gun yet
@@ -129,10 +163,13 @@ namespace ZombieRush.World
             var player = other.GetComponentInParent<PlayerHealth>();
             if (player == null || player != PlayerHealth.Instance || player.IsDead) return;
             if (oncePerLife && takenLife == player.Life) return;
+            int wave = GameManager.Instance != null ? GameManager.Instance.ReachedWave : 0;
+            if (oncePerWave && takenWave == wave) return;
 
             string gained = TryGive(player);
             if (gained == null) return;
 
+            if (oncePerWave) takenWave = wave;
             if (oncePerLife) takenLife = player.Life;
             else if (takeOnce)
             {
@@ -168,9 +205,26 @@ namespace ZombieRush.World
                     var ammoOwner = player.GetComponentInChildren<PlayerWeaponController>();
                     return ammoOwner != null && ammoOwner.RefillAmmo() ? "AMMO REFILLED" : null;
 
+                case PickupKind.Grenade:
+                    if (!WaveUnlocks.GrenadesOpen)
+                    {
+                        LockedNote(string.Format(UnlockConfig.Current.grenadesLockedText, UnlockConfig.Current.grenadeWave));
+                        return null;
+                    }
+                    var thrower = ZombieRush.Weapons.GrenadeThrower.Local;
+                    int got = thrower != null ? thrower.Add(Mathf.Max(1, Mathf.RoundToInt(amount))) : 0;
+                    if (got <= 0) { LockedNote("GRENADES FULL"); return null; }
+                    return got == 1 ? "+1 GRENADE" : $"+{got} GRENADES";
+
                 case PickupKind.Weapon:
                     var owner = player.GetComponentInChildren<PlayerWeaponController>();
                     if (owner == null || weapon == null) return null;
+                    if (!WaveUnlocks.IsOpen(weapon))
+                    {
+                        // not open yet this match: say when it opens (not every frame while standing at it)
+                        LockedNote(string.Format(UnlockConfig.Current.gunLockedText, weapon.weaponName, UnlockConfig.Current.WaveFor(weapon)));
+                        return null;
+                    }
                     // a gun never held before starts with full spare ammo (PlayerInventory); no refill of the others
                     if (owner.Unlock(weapon)) return "WEAPON TAKEN";
                     return null;

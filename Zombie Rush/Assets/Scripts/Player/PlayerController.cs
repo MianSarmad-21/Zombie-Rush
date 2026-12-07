@@ -101,18 +101,42 @@ namespace ZombieRush.Player
         [Tooltip("Most degrees a long burst can climb.")]
         public float recoilMax = 4f;
         Vector2 recoilWant, recoilNow, recoilVel;   // x = degrees up, y = degrees right
+        Vector2 recoilCarry;                        // kick still to be moved into the real aim (pitch and body turn)
 
-        /// One shot's kick: `up` degrees up, `side` degrees right (negative = left).
-        public void AddRecoil(float up, float side)
+        /// One kick that springs fully back: `up` degrees up, `side` degrees right (negative = left).
+        public void AddRecoil(float up, float side) => AddRecoil(up, side, 0f);
+
+        /// One shot's kick: `up` degrees up, `side` degrees right. The `keep` share moves the real aim and stays
+        /// (the crosshair and the shots climb); the rest is a view kick that springs back.
+        public void AddRecoil(float up, float side, float keep)
         {
-            recoilWant.x = Mathf.Min(recoilWant.x + up, recoilMax);
-            recoilWant.y = Mathf.Clamp(recoilWant.y + side, -recoilMax * 0.5f, recoilMax * 0.5f);
+            keep = Mathf.Clamp01(keep);
+            recoilWant.x = Mathf.Min(recoilWant.x + up * (1f - keep), recoilMax);
+            recoilWant.y = Mathf.Clamp(recoilWant.y + side * (1f - keep), -recoilMax * 0.5f, recoilMax * 0.5f);
+            recoilCarry += new Vector2(up, side) * keep;
+        }
+
+        /// Moves the kept kick into the look angles over the kick's rise time.
+        void CarryRecoil(float dt)
+        {
+            if (recoilCarry == Vector2.zero) return;
+            Vector2 step = recoilCarry.sqrMagnitude < 1e-6f ? recoilCarry
+                         : recoilCarry * (1f - Mathf.Exp(-dt / Mathf.Max(0.005f, recoilRise)));
+            recoilCarry -= step;
+            if (step.y != 0f)
+            {
+                transform.Rotate(0f, step.y, 0f);
+                planarVelocity = Quaternion.Euler(0f, step.y, 0f) * planarVelocity;
+            }
+            pitch -= step.x;
+            ClampPitch();
         }
 
         void UpdateRecoil()
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            CarryRecoil(dt);
             recoilNow = Vector2.SmoothDamp(recoilNow, recoilWant, ref recoilVel, recoilRise, Mathf.Infinity, dt);
             // the wanted kick drains back to rest all the time, so single shots bob and a burst climbs a little
             recoilWant *= Mathf.Exp(-dt / Mathf.Max(0.01f, recoilSettle));

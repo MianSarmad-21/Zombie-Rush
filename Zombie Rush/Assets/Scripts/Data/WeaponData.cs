@@ -78,6 +78,9 @@ namespace ZombieRush.Data
         public float sightPitch = 0.0f;
         [Tooltip("The gun carries a red dot sight: aiming shows the HUD's red dot at the screen centre (set by the gun install).")]
         public bool redDotReticle = false;
+        [Tooltip("Hip (not aiming), first person: how far the gun's idle hold is turned to point at the crosshair and stand " +
+                 "upright (0 = the hand pack's own hold, 1 = fully straight). One fixed turn: the clips (reload, fire) play as made.")]
+        [Range(0f, 1f)] public float hipStraighten = 0f;
 
         /// Aiming brings the gun to the eye (a scope, or iron sights).
         public bool AimsAtEye => hasScope || ironSights;
@@ -89,6 +92,9 @@ namespace ZombieRush.Data
         public float recoilSide = 0.25f;
         [Tooltip("Kick while aiming / scoped, as a share of the hip kick.")]
         [Range(0f, 1f)] public float recoilAimScale = 0.7f;
+        [Tooltip("Share of each kick the aim keeps once it settles (0 = springs back to the same spot, 1 = stays up): " +
+                 "a burst climbs off the target and the player pulls down to stay on it.")]
+        [Range(0f, 1f)] public float recoilKeep = 0.5f;
         [Tooltip("First-person gun kick per shot: metres back and degrees muzzle-up (on top of the gun's own fire clip).")]
         public float gunKickBack = 0.02f;
         public float gunKickPitch = 2f;

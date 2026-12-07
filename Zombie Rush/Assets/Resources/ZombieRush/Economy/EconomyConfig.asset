@@ -15,20 +15,29 @@ MonoBehaviour:
   turretCost: 250
   damage:
     label: DAMAGE
-    maxLevel: 5
-    baseCost: 100
-    costPerLevel: 80
-    bonusPerLevel: 0.15
+    maxLevel: 4
+    baseCost: 120
+    costPerLevel: 110
+    bonusPerLevel: 0.25
   magazine:
     label: MAGAZINE
-    maxLevel: 4
-    baseCost: 80
-    costPerLevel: 60
-    bonusPerLevel: 0.25
+    maxLevel: 3
+    baseCost: 90
+    costPerLevel: 80
+    bonusPerLevel: 0.35
   reload:
     label: RELOAD SPEED
-    maxLevel: 4
-    baseCost: 60
-    costPerLevel: 50
-    bonusPerLevel: 0.12
+    maxLevel: 3
+    baseCost: 80
+    costPerLevel: 70
+    bonusPerLevel: 0.18
+  boughtText: "{0} {1} {2}  \xB7  LEVEL {3}/{4}"
+  shortNames:
+  - DMG
+  - MAG
+  - RLD
   minReloadScale: 0.4
+  coinsPerWave: 20
+  coinsPerWaveNumber: 5
+  coinsPerKill: 2
+  coinsPerHeadshot: 1

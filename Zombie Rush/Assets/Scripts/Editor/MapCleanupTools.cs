@@ -71,7 +71,7 @@ namespace ZombieRush.EditorTools
             if (mode == "balance") return WaveBalance();
             if (mode == "fx") return ZombieRush.EditorTools.FxSetupTools.Run();
             if (mode == "hudcentre") return ZombieRush.EditorTools.HudCentreTools.Run();
-            if (mode == "uvperimeter") return ZombieRush.EditorTools.SafeZoneUVTools.Run();
+            if (mode == "powerfence" || mode == "uvperimeter") return ZombieRush.EditorTools.PowerFenceTools.Run();
             if (mode == "net") return ZombieRush.EditorTools.NetSetupTools.Run();
             if (mode == "ep2bake") return ZombieRush.EditorTools.Ep2TppTools.Bake();
             if (mode.StartsWith("ep2bake "))

@@ -112,7 +112,17 @@ namespace ZombieRush.UI
         {
             var up = WeaponUpgrades.Local;
             var lib = SoundManager.Library;
-            if (up != null && up.TryBuy(Gun, stat)) { if (lib != null) SoundManager.PlayUI(lib.purchase, 0.8f); Haptics.Pulse(); }
+            if (up != null && up.TryBuy(Gun, stat))
+            {
+                if (lib != null) SoundManager.PlayUI(lib.purchase, 0.8f);
+                Haptics.Pulse();
+                // say what it did: "Pistol damage +50% · level 2/4"
+                var eco = EconomyConfig.Current;
+                int level = up.Level(Gun, stat);
+                string who = EconomyConfig.IsPlayerStat(stat) ? "" : Gun.weaponName;
+                PickupToast.Show(string.Format(eco.boughtText, who, eco.Track(stat).label, eco.EffectText(stat, level), level, eco.Track(stat).maxLevel).Trim(),
+                                 new Color(0.94f, 0.78f, 0.37f));
+            }
             else if (lib != null) SoundManager.PlayUI(lib.denied, 0.8f);
             Refresh();
         }
@@ -148,11 +158,14 @@ namespace ZombieRush.UI
             var wc = PlayerWeapons;
             if (up == null || wc == null || wc.weapons == null || PlayerCurrency.Instance == null) return false;
             int coins = PlayerCurrency.Instance.Coins;
+            foreach (var s in AllStats)
+                if (EconomyConfig.IsPlayerStat(s)) { int c = up.NextCost(null, s); if (c >= 0 && c <= coins) return true; }
             foreach (var w in wc.weapons)
             {
                 if (w == null || w.data == null || w.data.unlimitedUses || !wc.IsUnlocked(w.data)) continue;
                 foreach (var s in AllStats)
                 {
+                    if (EconomyConfig.IsPlayerStat(s)) continue;
                     int cost = up.NextCost(w.data, s);
                     if (cost >= 0 && cost <= coins) return true;
                 }

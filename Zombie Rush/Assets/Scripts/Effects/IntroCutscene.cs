@@ -38,7 +38,7 @@ namespace ZombieRush.Effects
             new Line { at = 7.0f, until = 8.9f, speaker = "HAWK 4-7", text = "{riders} PASSENGERS ABOARD. YOUR REPLACEMENTS.", who = Who.Squad },
             new Line { at = 9.0f, until = 10.7f, speaker = "HAVEN", text = "GOOD. WE LOST THREE ON THE LINE LAST NIGHT." },
             new Line { at = 11.3f, until = 14.0f, speaker = "HAWK 4-7", text = "THIRTY SECONDS. CHECK YOUR WEAPONS." },
-            new Line { at = 15.0f, until = 17.6f, speaker = "HAVEN", text = "PAD'S CLEAR. UV LIGHTS ARE UP, THE DEAD WON'T CROSS." },
+            new Line { at = 15.0f, until = 17.6f, speaker = "HAVEN", text = "PAD'S CLEAR. THE FENCE IS LIVE, THE DEAD WON'T CROSS." },
             new Line { at = 19.0f, until = 20.9f, speaker = "HAWK 4-7", text = "SKIDS DOWN. GO, GO!" },
             new Line { at = 21.7f, until = 26.6f, text = "HOLD THE ZONE. SURVIVE EVERY WAVE.", style = Style.Orders },
             new Line { at = 22.3f, until = 24.4f, text = "EVERY {waves} WAVES, THE ZONE EXPANDS.", style = Style.OrdersSub },

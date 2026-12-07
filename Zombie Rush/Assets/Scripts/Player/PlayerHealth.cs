@@ -31,7 +31,7 @@ namespace ZombieRush.Player
         public bool InSafeBase => SafeBase.Instance != null && SafeBase.Instance.Contains(transform.position);
 
         /// Inside the safe base for at least its reentryGrace: zombies can't hurt or target this player.
-        /// Right after stepping back in the player is still fair game (no doorway peeking). Never while the UV power
+        /// Right after stepping back in the player is still fair game (no doorway peeking). Never while the fence power
         /// is down or while this player is locked out by the sealed gates (BaseGates).
         public bool Protected => InSafeBase && !LockedOut && SafeBase.Instance.Powered
                                  && Time.time - enteredBaseAt >= SafeBase.Instance.reentryGrace;
@@ -117,8 +117,25 @@ namespace ZombieRush.Player
         void HandleWaveAnnounced(int wave)
         {
             if (IsDead && forwardDamage == null && ZombieRush.Net.NetSession.InSquad) Revive();
-            maxHealth = WaveScaling.Balance.PlayerMaxHealth(baseMaxHealth, wave);
+            maxHealth = MaxHealthFor(wave);
             FullHeal();
+        }
+
+        /// Max health on `wave`, with the workbench's MAX HEALTH upgrade.
+        float MaxHealthFor(int wave)
+        {
+            var up = GetComponent<WeaponUpgrades>();
+            return WaveScaling.Balance.PlayerMaxHealth(baseMaxHealth, wave) * (up != null ? up.HealthScale : 1f);
+        }
+
+        /// A MAX HEALTH upgrade was bought: the new top comes at once, and the extra is added to the current health.
+        public void RefreshMaxHealth()
+        {
+            if (IsDead) return;
+            float before = maxHealth;
+            maxHealth = MaxHealthFor(Mathf.Max(1, WaveScaling.Wave));
+            CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + Mathf.Max(0f, maxHealth - before));
+            RaiseHealth();
         }
 
         public void FullHeal()

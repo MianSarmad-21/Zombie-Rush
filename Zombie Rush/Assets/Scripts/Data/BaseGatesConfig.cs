@@ -3,9 +3,9 @@ using UnityEngine;
 namespace ZombieRush.Data
 {
     /// The base gates: open between waves for a set time, sealed while a wave runs. A player outside at the seal can't
-    /// get back in until the wave is cleared; if anyone is still inside at the seal, the generators overload and the UV
-    /// perimeter goes dark for that wave (no protection, firing allowed, zombies come in). Used by BaseGates,
-    /// WaveManager, UVPerimeter and GateStatusUI.
+    /// get back in until the wave is cleared; if anyone is still inside at the seal, the generators overload and the power
+    /// fence goes dead for that wave (no protection, firing allowed, zombies come in). Players cross the gates with the
+    /// gate switches (GateCurrent, GateSwitch). Used by BaseGates, WaveManager, PowerFence, GateCurrent and GateStatusUI.
     [CreateAssetMenu(fileName = "BaseGatesConfig", menuName = "Zombie Rush/Base Gates Config")]
     public class BaseGatesConfig : ScriptableObject
     {
@@ -14,8 +14,9 @@ namespace ZombieRush.Data
         public bool gatesEnabled = true;
         [Tooltip("Seconds the gates stay open between waves (replaces the breather).")]
         public float openSeconds = 20f;
-        [Tooltip("Seconds from the first step out of the base to the gates sealing for wave 1.")]
-        public float firstWaveOpenSeconds = 10f;
+        [Tooltip("Seconds from the first step out of the base to the gates sealing for wave 1. 0: no window, the gates " +
+                 "seal and wave 1 starts as soon as someone steps out.")]
+        public float firstWaveOpenSeconds = 0f;
         [Tooltip("The last this-many seconds of an open window: alarm, HUD countdown, lamps flicker.")]
         public float warnSeconds = 10f;
 
@@ -30,9 +31,9 @@ namespace ZombieRush.Data
         public float lockedNoticeCooldown = 4f;
 
         [Header("Power failure (someone inside at the seal)")]
-        [Tooltip("Seconds the UV lamps stutter before going dark.")]
+        [Tooltip("Seconds the fence sputters before going dead.")]
         public float powerFailSeconds = 1.8f;
-        [Tooltip("Lamp brightness while the power is down (0 = dark).")]
+        [Tooltip("Fence brightness while the power is down (0 = dead).")]
         [Range(0f, 1f)] public float powerDownGlow = 0f;
         [Tooltip("The walk map stops at the gate: zombies route to the first walkable spot found stepping out from the base's " +
                  "exit marker (SafeBase/GuideExit) away from the start point, this many metres a step...")]
@@ -62,7 +63,7 @@ namespace ZombieRush.Data
         public float roofLeaveNear = 6f;
         [Tooltip("Spots tried round the player for each climber.")]
         public int roofSpotTries = 16;
-        [Tooltip("How hard the lamps flicker in the warning seconds (share of the brightness).")]
+        [Tooltip("How hard the fence flickers in the warning seconds (share of the brightness).")]
         [Range(0f, 1f)] public float warnFlicker = 0.45f;
         public float warnFlickerSpeed = 18f;
 
@@ -79,7 +80,7 @@ namespace ZombieRush.Data
         [Tooltip("{0} = seconds left.")]
         public string closingFormat = "GATES CLOSING  {0}";
         public string sealedText = "GATES SEALED";
-        public string powerDownText = "UV POWER DOWN";
+        public string powerDownText = "POWER DOWN";
         [Tooltip("HUD pill pulses this many times a second while the gates are closing or the power is down.")]
         public float hudPulseSpeed = 2.5f;
         [Tooltip("How far the pill fades on each pulse (share of full).")]
@@ -93,7 +94,7 @@ namespace ZombieRush.Data
         public string noticeOpenSub = "{0}s TO RESUPPLY  ·  BE OUT BEFORE THEY SEAL";
         public string noticeSealedTitle = "GATES SEALED";
         public string noticeSealedSub = "NO WAY IN UNTIL THE WAVE IS CLEARED";
-        public string noticePowerTitle = "UV POWER DOWN";
+        public string noticePowerTitle = "FENCE POWER DOWN";
         public string noticePowerSub = "GENERATORS OVERLOADED  ·  THE BASE IS NOT SAFE";
         public string noticeLockedTitle = "GATES SEALED";
         public string noticeLockedSub = "CLEAR THE WAVE TO GET BACK IN";

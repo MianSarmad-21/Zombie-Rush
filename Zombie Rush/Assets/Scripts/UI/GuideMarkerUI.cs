@@ -35,6 +35,23 @@ namespace ZombieRush.UI
         float nextSearch;
         BasePickup gunTarget;
 
+        // a hint's target (FeatureHints): shown during the fight too, until it times out
+        static Transform hintTarget;
+        static string hintText;
+        static float hintUntil;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { hintTarget = null; hintText = null; hintUntil = 0f; }
+
+        /// Points the marker at `target` with `text` for `seconds` (a hint), before or during the fight.
+        public static void PointAt(Transform target, string text, float seconds)
+        {
+            hintTarget = target; hintText = text; hintUntil = Time.unscaledTime + seconds;
+        }
+
+        /// Stops pointing at a hint's target.
+        public static void ClearPoint() => hintTarget = null;
+
         void Awake()
         {
             area = (RectTransform)transform;
@@ -49,7 +66,12 @@ namespace ZombieRush.UI
             bool playing = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
             Vector3? target = null;
             string text = null;
-            if (before && playing && cam != null && player != null && !player.IsDead && !GameInput.MenuOpen)
+            if (hintTarget != null && Time.unscaledTime < hintUntil && hintTarget.gameObject.activeInHierarchy
+                && playing && cam != null && player != null && !player.IsDead && !GameInput.MenuOpen)
+            {
+                target = hintTarget.position; text = hintText;
+            }
+            else if (before && playing && cam != null && player != null && !player.IsDead && !GameInput.MenuOpen)
             {
                 if (Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 0.5f; gunTarget = NearestFreeGun(player); }
                 if (gunTarget != null) { target = gunTarget.transform.position; text = gunText; }
@@ -90,6 +112,7 @@ namespace ZombieRush.UI
                 if (p.kind != PickupKind.Weapon || p.weapon == null || !p.isActiveAndEnabled) continue;
                 if (p.display != null && !p.display.activeInHierarchy) continue;     // taken off the table
                 if (weapons != null && weapons.IsUnlocked(p.weapon)) continue;
+                if (!WaveUnlocks.IsOpen(p.weapon)) continue;   // not open yet this match
                 float d = (p.transform.position - player.transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = p; }
             }

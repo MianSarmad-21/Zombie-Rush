@@ -20,6 +20,8 @@ namespace ZombieRush.Net
         public Button quitButton;
         [Tooltip("SKINS side tile.")]
         public Button skinsButton;
+        [Tooltip("LEADERBOARD side tile.")]
+        public Button leaderboardButton;
 
         [Header("Start game: solo or squad")]
         public GameObject modePanel;
@@ -62,6 +64,14 @@ namespace ZombieRush.Net
 
         [Header("Skins")]
         public SkinsMenuUI skins;
+
+        [Header("Leaderboard")]
+        public LeaderboardMenuUI leaderboard;
+
+        [Header("Leave the game")]
+        [Tooltip("The yes / no question before quitting.")]
+        public ConfirmDialogUI quitConfirm;
+        public string quitQuestion = "LEAVE THE GAME?";
 
         [Header("Ads")]
         [Tooltip("The small slot kept for a banner ad.")]

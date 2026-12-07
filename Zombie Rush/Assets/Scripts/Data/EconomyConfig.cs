@@ -4,7 +4,8 @@ using UnityEngine;
 namespace ZombieRush.Data
 {
     /// The three things a gun can be upgraded in at the base workbench.
-    public enum UpgradeStat { Damage, Magazine, Reload }
+    /// Damage, Magazine and Reload are per gun; Health and Scavenger are for the player (every gun).
+    public enum UpgradeStat { Damage, Magazine, Reload, Health, Scavenger }
 
     /// One upgrade line on the workbench (damage, magazine or reload): its levels, prices and how much each level adds.
     [Serializable]
@@ -40,8 +41,27 @@ namespace ZombieRush.Data
         public UpgradeTrack damage = new UpgradeTrack { label = "DAMAGE", maxLevel = 5, baseCost = 100, costPerLevel = 80, bonusPerLevel = 0.15f };
         public UpgradeTrack magazine = new UpgradeTrack { label = "MAGAZINE", maxLevel = 4, baseCost = 80, costPerLevel = 60, bonusPerLevel = 0.25f };
         public UpgradeTrack reload = new UpgradeTrack { label = "RELOAD SPEED", maxLevel = 4, baseCost = 60, costPerLevel = 50, bonusPerLevel = 0.12f };
+        [Tooltip("Notice on a bought upgrade: {0} gun, {1} upgrade, {2} its total effect, {3} level, {4} top level.")]
+        public string boughtText = "{0} {1} {2}  ·  LEVEL {3}/{4}";
+        [Tooltip("Short names on the weapon plate's upgrade line, in UpgradeStat order (damage, magazine, reload).")]
+        public string[] shortNames = { "DMG", "MAG", "RLD", "HP", "SCRAP" };
+
+        /// The total effect of `level` levels in `stat`, as shown ("+50%", "-36%").
+        public string EffectText(UpgradeStat stat, int level)
+        {
+            int pct = Mathf.RoundToInt(Track(stat).bonusPerLevel * level * 100f);
+            return (stat == UpgradeStat.Reload ? "-" : "+") + pct + "%";
+        }
+
         [Tooltip("Shortest reload, as a share of the gun's base reload time.")]
         [Range(0.1f, 1f)] public float minReloadScale = 0.4f;
+        [Tooltip("The player's max health, +share per level (for the whole match, every gun).")]
+        public UpgradeTrack health = new UpgradeTrack { label = "MAX HEALTH", maxLevel = 3, baseCost = 100, costPerLevel = 90, bonusPerLevel = 0.2f };
+        [Tooltip("Scrap from kills, +share per level (for the whole match).")]
+        public UpgradeTrack scavenger = new UpgradeTrack { label = "SCAVENGER", maxLevel = 3, baseCost = 80, costPerLevel = 70, bonusPerLevel = 0.25f };
+
+        /// A line for the player, not for one gun.
+        public static bool IsPlayerStat(UpgradeStat stat) => stat == UpgradeStat.Health || stat == UpgradeStat.Scavenger;
 
         [Header("Match rewards (lasting coins, paid when a match ends: Core.MatchRewards)")]
         [Tooltip("Coins for every wave the match cleared.")]
@@ -53,7 +73,9 @@ namespace ZombieRush.Data
         [Tooltip("Extra coins for each of those kills that was a headshot.")]
         [Min(0)] public int coinsPerHeadshot = 1;
 
-        public UpgradeTrack Track(UpgradeStat stat) => stat == UpgradeStat.Damage ? damage : stat == UpgradeStat.Magazine ? magazine : reload;
+        public UpgradeTrack Track(UpgradeStat stat) =>
+            stat == UpgradeStat.Damage ? damage : stat == UpgradeStat.Magazine ? magazine : stat == UpgradeStat.Reload ? reload
+          : stat == UpgradeStat.Health ? health : scavenger;
 
         static EconomyConfig current;
         public static EconomyConfig Current

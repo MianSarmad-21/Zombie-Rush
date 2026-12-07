@@ -137,10 +137,9 @@ namespace ZombieRush.Net
 
         static async Task SignIn()
         {
-            // a fresh anonymous player per run, so two copies of the game on one PC are two players
-            if (UnityServices.State != ServicesInitializationState.Initialized)
-                await UnityServices.InitializeAsync(new InitializationOptions().SetProfile("zr" + Guid.NewGuid().ToString("N").Substring(0, 12)));
-            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            // one anonymous player per device, shared with the online leaderboard (start with -freshid for a new
+            // player every run: two copies of the game on one PC playing a squad)
+            await ZombieRush.Core.PlayerServices.EnsureSignedIn();
         }
 
         /// Hosts a squad over the internet (Unity Relay). Returns the join code, or null on failure.

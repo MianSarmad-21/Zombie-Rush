@@ -16,6 +16,11 @@ namespace ZombieRush.World
     public class LootChest : MonoBehaviour
     {
         public static readonly List<LootChest> All = new List<LootChest>();
+        /// Raised when the local player opens (pays for) any chest.
+        public static event System.Action AnyOpened;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetEvents() => AnyOpened = null;
 
         [Header("Parts (set by Loot Chests setup)")]
         public Transform lid;
@@ -141,6 +146,7 @@ namespace ZombieRush.World
         {
             if (PlayerCurrency.Instance != null && !PlayerCurrency.Instance.TrySpendCoins(Cost)) { Progress = 0f; return; }
             Opened = true;
+            AnyOpened?.Invoke();
             ChestPrompt.Hide(this);
             SetStage(Stage.Breaking);
             if (padlock != null)
@@ -252,7 +258,7 @@ namespace ZombieRush.World
             // a frag grenade too, in about one chest in three (GrenadeConfig.chestChance). Rolled after the other loot,
             // so their rolls (the same on every machine, seeded from the chest's spot) don't change.
             var grenadeCfg = GrenadeConfig.Get();
-            if (grenadeCfg != null && rng.NextDouble() < grenadeCfg.chestChance)
+            if (grenadeCfg != null && rng.NextDouble() < grenadeCfg.chestChance && WaveUnlocks.GrenadesOpen)
             {
                 Vector3 gdir = Quaternion.Euler(0f, 85f, 0f) * transform.forward;
                 Vector3 gland = transform.position + gdir * 1.5f;

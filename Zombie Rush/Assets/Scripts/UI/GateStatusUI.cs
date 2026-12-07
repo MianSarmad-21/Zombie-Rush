@@ -6,7 +6,7 @@ using ZombieRush.World;
 namespace ZombieRush.UI
 {
     /// The HUD pill under the WAVE sign that tells the base gate state (BaseGates): open with the time left, closing
-    /// with a pulsing countdown, sealed, or UV power down. Hidden before the fight starts and with the gates off.
+    /// with a pulsing countdown, sealed, or the fence power down. Hidden before the fight starts and with the gates off.
     /// Lives on the hand-built HUD/Gates object; text and timing in BaseGatesConfig, colours in KitStyle.
     public class GateStatusUI : MonoBehaviour
     {
@@ -17,7 +17,7 @@ namespace ZombieRush.UI
         public Sprite openIcon;
         [Tooltip("Closing and sealed.")]
         public Sprite lockIcon;
-        [Tooltip("UV power down.")]
+        [Tooltip("Fence power down.")]
         public Sprite powerIcon;
 
         void Awake()

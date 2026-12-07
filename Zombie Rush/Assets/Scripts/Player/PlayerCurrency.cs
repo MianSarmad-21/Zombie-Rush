@@ -26,7 +26,12 @@ namespace ZombieRush.Player
 
         void Start() => GameEvents.RaiseCoinsChanged(Coins);
 
-        void HandleZombieKilled(ZombieKilledInfo info) => AddCoins(info.Coins);
+        // the workbench's SCAVENGER upgrade raises the scrap from kills
+        void HandleZombieKilled(ZombieKilledInfo info)
+        {
+            var up = GetComponent<WeaponUpgrades>() ?? WeaponUpgrades.Local;
+            AddCoins(Mathf.RoundToInt(info.Coins * (up != null ? up.ScrapScale : 1f)));
+        }
 
         public void AddCoins(int amount)
         {
