@@ -12,7 +12,8 @@ namespace ZombieRush.Net
     ///   health       : current and max, for the health bars;
     ///   hits         : a player's shot on another machine is sent here and applied by the host;
     ///   death        : sent to everyone (death animation, blood or poison burst); the kill reward goes
-    ///                  to the player who landed the killing shot.
+    ///                  to the player who landed the killing shot;
+    ///   size, elite  : a boss's or elite's size and the elite tint (NetworkTransform does not sync scale).
     [RequireComponent(typeof(ZombieHealth))]
     public class ZombieNet : NetworkBehaviour
     {
@@ -23,6 +24,8 @@ namespace ZombieRush.Net
         readonly NetworkVariable<byte> speed = new NetworkVariable<byte>();
         readonly NetworkVariable<bool> headPopped = new NetworkVariable<bool>();   // before `dead`: set first, read when it dies
         readonly NetworkVariable<bool> dead = new NetworkVariable<bool>();
+        readonly NetworkVariable<float> size = new NetworkVariable<float>(1f);
+        readonly NetworkVariable<bool> elite = new NetworkVariable<bool>();
 
         ZombieHealth zh;
         /// Who landed the last hit (gets the kill reward). ulong.MaxValue = a turret or nobody.
@@ -52,6 +55,9 @@ namespace ZombieRush.Net
                 maxHealth.OnValueChanged += (_, __) => PullHealth();
                 speed.OnValueChanged += (_, v) => zh.Anim.SetSpeed(v / 255f);
                 dead.OnValueChanged += (_, v) => { if (v) zh.NetDie(headPopped.Value); };
+                size.OnValueChanged += (_, v) => PullLook();
+                elite.OnValueChanged += (_, v) => PullLook();
+                PullLook();
                 PullHealth();
                 zh.Anim.SetSpeed(speed.Value / 255f);
                 if (dead.Value) zh.NetDie(headPopped.Value);
@@ -82,6 +88,12 @@ namespace ZombieRush.Net
         }
 
         void PullHealth() => zh.SetNetHealth(health.Value, maxHealth.Value);
+
+        void PullLook()
+        {
+            transform.localScale = Vector3.one * Mathf.Max(0.1f, size.Value);
+            zh.SetElite(elite.Value, Data.ZombieRosterConfig.Current.eliteTint);
+        }
 
         /// Host: the zombie died.
         public void ServerDied(ZombieKilledInfo reward)
@@ -158,6 +170,8 @@ namespace ZombieRush.Net
             LastAttacker = ulong.MaxValue;
             headPopped.Value = false;
             dead.Value = false;
+            size.Value = transform.localScale.x;
+            elite.Value = zh.IsElite;
             PushHealth();
         }
 

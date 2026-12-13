@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: pistol
   icon: {fileID: 21300000, guid: f402d752f6f61a54392c43665ca97a8b, type: 3}
   rarity: 3
+  pack: inferno
   coinPrice: 15000
   gemPrice: 800
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
-    to: {fileID: 2100000, guid: f4073002a50a1064c834b6cca20c62e1, type: 2}
   - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
-    to: {fileID: 2100000, guid: db28e06776cafeb448395f76997798ce, type: 2}
   fx:
     enabled: 1
     glow: 1

@@ -24,11 +24,13 @@ namespace ZombieRush.UI
         public Color readyColor = new Color(1f, 0.78f, 0.55f);
         [Tooltip("Colour while the turret still has to be bought.")]
         public Color lockedColor = new Color(0.95f, 0.92f, 0.86f);
-        [Tooltip("Colour while the turret recharges.")]
+        [Tooltip("Colour while the turret recharges, or the player is in the base (no turrets there).")]
         public Color coolingColor = new Color(0.6f, 0.6f, 0.6f);
+        [Tooltip("Label of a bought turret while the player is in the base, where it can't be placed.")]
+        public string inBaseText = "OUTSIDE ONLY";
 
         int lastSeconds = -1;
-        bool lastOwned, lastReady, first = true;
+        bool lastOwned, lastReady, lastInBase, first = true;
 
         void Awake() => GameSettings.Changed += RefreshVisibility;
         void OnDestroy() => GameSettings.Changed -= RefreshVisibility;
@@ -52,15 +54,16 @@ namespace ZombieRush.UI
             float left = d.CooldownLeft;
             bool ready = owned && left <= 0f;
             int seconds = Mathf.CeilToInt(left);
+            bool inBase = TurretDeployer.InBase(d.transform.position);   // can't be bought or placed there: greyed
 
             if (cooldownFill != null) cooldownFill.fillAmount = owned ? d.Cooldown01 : 0f;
-            if (!first && owned == lastOwned && ready == lastReady && seconds == lastSeconds) return;
+            if (!first && owned == lastOwned && ready == lastReady && seconds == lastSeconds && inBase == lastInBase) return;
             first = false;
-            lastOwned = owned; lastReady = ready; lastSeconds = seconds;
+            lastOwned = owned; lastReady = ready; lastSeconds = seconds; lastInBase = inBase;
 
             if (lockBadge != null) lockBadge.SetActive(!owned);
-            if (label != null) label.text = !owned ? readyText + " · " + d.Price : ready ? readyText : seconds + "s";
-            Color c = !owned ? lockedColor : ready ? readyColor : coolingColor;
+            if (label != null) label.text = !owned ? readyText + " · " + d.Price : ready ? (inBase ? inBaseText : readyText) : seconds + "s";
+            Color c = inBase ? coolingColor : !owned ? lockedColor : ready ? readyColor : coolingColor;
             if (label != null) label.color = c;
             if (frame != null) frame.color = c;
             if (icon != null) icon.color = c;

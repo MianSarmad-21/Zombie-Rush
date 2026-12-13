@@ -127,7 +127,8 @@ namespace ZombieRush.World
             Jag(crackles[slot], a, b, 5, config.arcJitter * 0.35f);
             crackles[slot].enabled = true;
             crackleUntil[slot] = t + config.crackleSeconds;
-            if (config.zap != null) SoundManager.PlayAt(config.zap, (a + b) * 0.5f, config.crackleVolume, config.humDistance);
+            // silent through the intro: its crackle every second or two, heard from the helicopter far out over the city, was noise
+            if (config.zap != null && !ZombieRush.Effects.IntroCutscene.Playing) SoundManager.PlayAt(config.zap, (a + b) * 0.5f, config.crackleVolume, config.humDistance);
         }
 
         /// A jagged line from a to b: `points` points, the inner ones pushed sideways at random up to `jitter` metres.

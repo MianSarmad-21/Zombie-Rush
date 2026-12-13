@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_desertcamo
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_desertcamo
+  m_GUID: acd3833d1e25f354894177b89eff2f6d
+  m_SerializeEntries:
+  - m_GUID: 2b08f2e555226ba4690a100f279ae5ba
+    m_Address: pistol.desertcamo
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_desertcamo
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 44e4f826e792bfa4abb1f9e887b633f9
+    m_Address: rifle.desertcamo
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_desertcamo
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d6ea81b51b7273c459d02e404ddf381f
+    m_Address: shotgun.desertcamo
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_desertcamo
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 1b36c6f9c6dc14d41af65ed7ff3447cc, type: 2}
+    - {fileID: 11400000, guid: c20643746ea1fe848aab6e155c3c2a77, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_desertcamo_BundledAssetGroupSchema
+    - SkinPack_desertcamo_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

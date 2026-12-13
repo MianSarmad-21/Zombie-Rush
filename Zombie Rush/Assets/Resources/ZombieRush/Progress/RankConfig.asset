@@ -15,71 +15,94 @@ MonoBehaviour:
   tiers:
   - name: BRONZE III
     minScore: 0
+    par: 0
     color: {r: 0.72, g: 0.45, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 1850b95d378655748bf4637f097ddb61, type: 3}
   - name: BRONZE II
     minScore: 5
+    par: 3
     color: {r: 0.72, g: 0.45, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 11d5f12b56d6ca843b886ec734586be5, type: 3}
   - name: BRONZE I
     minScore: 10
+    par: 6
     color: {r: 0.72, g: 0.45, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 0a99e94afd8f9034180e9b651aa5eb40, type: 3}
   - name: SILVER III
     minScore: 15
+    par: 10
     color: {r: 0.75, g: 0.78, b: 0.82, a: 1}
     icon: {fileID: 21300000, guid: 90afca0bb511a32488ecddd3489ddc03, type: 3}
   - name: SILVER II
     minScore: 20
+    par: 13
     color: {r: 0.75, g: 0.78, b: 0.82, a: 1}
     icon: {fileID: 21300000, guid: acf20cfc8f5c15d428ce21c66d859842, type: 3}
   - name: SILVER I
     minScore: 25
+    par: 16
     color: {r: 0.75, g: 0.78, b: 0.82, a: 1}
     icon: {fileID: 21300000, guid: f542b7d239e0bb343add9c57308a0587, type: 3}
   - name: GOLD III
     minScore: 30
+    par: 20
     color: {r: 0.95, g: 0.75, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 174290ccb3f3544488be2fa9788a6bac, type: 3}
   - name: GOLD II
     minScore: 36
+    par: 24
     color: {r: 0.95, g: 0.75, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 3a2367c282753a147ad9d435f50a6b71, type: 3}
   - name: GOLD I
     minScore: 42
+    par: 28
     color: {r: 0.95, g: 0.75, b: 0.25, a: 1}
     icon: {fileID: 21300000, guid: 235cf4c89e787d748bb01ca0fa0f4432, type: 3}
   - name: PLATINUM III
     minScore: 48
+    par: 32
     color: {r: 0.35, g: 0.85, b: 0.8, a: 1}
     icon: {fileID: 21300000, guid: 5cc905e4d778dd04eb28e3ae13ee3f13, type: 3}
   - name: PLATINUM II
     minScore: 54
+    par: 36
     color: {r: 0.35, g: 0.85, b: 0.8, a: 1}
     icon: {fileID: 21300000, guid: b86635d783e8a0d49bc6f2a8863f5c9b, type: 3}
   - name: PLATINUM I
     minScore: 60
+    par: 40
     color: {r: 0.35, g: 0.85, b: 0.8, a: 1}
     icon: {fileID: 21300000, guid: b9131000c0abfb64aacec625743726a9, type: 3}
   - name: DIAMOND III
     minScore: 66
+    par: 45
     color: {r: 0.45, g: 0.6, b: 1, a: 1}
     icon: {fileID: 21300000, guid: 21b2393c27526e64e9d4e44cebec234d, type: 3}
   - name: DIAMOND II
     minScore: 72
+    par: 50
     color: {r: 0.45, g: 0.6, b: 1, a: 1}
     icon: {fileID: 21300000, guid: 87c904e6cb6c16542be8345bf9fd73bf, type: 3}
   - name: DIAMOND I
     minScore: 80
+    par: 56
     color: {r: 0.45, g: 0.6, b: 1, a: 1}
     icon: {fileID: 21300000, guid: 06ca5eaec51de0a4392d812dcb1d4746, type: 3}
   - name: LEGEND
     minScore: 90
+    par: 64
     color: {r: 0.95, g: 0.25, b: 0.3, a: 1}
     icon: {fileID: 21300000, guid: 599ea11f2fa18c84d8798fac6384c667, type: 3}
   badge: {fileID: 21300000, guid: 9def2cd9f4fa83c4db4ba13df5856b35, type: 3}
+  maxGain: 12
+  maxLoss: 10
+  tiersPerMajor: 3
+  protectMajorRank: 0
+  rankDownText: RANK DOWN  {0}
+  rpChangeText: '{0:+0;-0;0} RP'
+  resultValueText: "{0}  \xB7  {1}"
   rankUpText: RANK UP!  {0}
-  nextRankText: 'NEXT: {0} AT {1:N0}'
+  nextRankText: NEXT {0} AT {1:N0}
   topRankText: TOP RANK
   leaderboardId: high_scores
   topCount: 100

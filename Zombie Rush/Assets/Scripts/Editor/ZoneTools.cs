@@ -349,23 +349,63 @@ namespace ZombieRush.EditorTools
             return mat;
         }
 
+        /// World bounds of all solid colliders under `building`.
+        static bool TryBuildingBounds(Transform building, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+            foreach (var c in building.GetComponentsInChildren<Collider>(true))
+            {
+                if (c.isTrigger) continue;
+                if (any) bounds.Encapsulate(c.bounds); else { bounds = c.bounds; any = true; }
+            }
+            return any;
+        }
+
         /// Bakes the walk map from the map's colliders (terrain + buildings) inside a square
         /// around the base, and saves it as an asset the ArenaNavMesh component loads.
         internal static NavMeshData BakeNavMesh(GameObject map, Vector3 center, float radius, out string note)
         {
             var sources = new List<NavMeshBuildSource>();
-            // the base building (the fortress: decks, stairs, roof) is an obstacle, never a walkway: zombies that can
-            // climb its stairs path over its roof deck, above the safe base's reach
             var markups = new List<NavMeshBuildMarkup>();
-            var safe = Object.FindAnyObjectByType<ZombieRush.World.SafeBase>(FindObjectsInactive.Include);
-            if (safe != null && safe.building != null && safe.building.IsChildOf(map.transform))
-                markups.Add(new NavMeshBuildMarkup { root = safe.building, overrideArea = true, area = 1 });   // 1 = Not Walkable
             UnityEngine.AI.NavMeshBuilder.CollectSources(map.transform, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 markups, sources);
             if (sources.Count == 0)
             {
                 note = "Zombie paths: the map has no colliders, so no walk map was baked.";
                 return null;
+            }
+
+            // The base building (the fortress): its ground floor (yard, hall, gates) is the base area, which zombies
+            // only use while the fence power is down (ArenaNavMesh.WalkMask), so a breach routes round pillars and walls
+            // instead of walking straight at the player. Everything above the floor (decks, stairs, roof, helipad) is
+            // never walkable: zombies that could climb the stairs would path over the roof, out of the base's reach.
+            var safe = Object.FindAnyObjectByType<ZombieRush.World.SafeBase>(FindObjectsInactive.Include);
+            if (safe != null && safe.building != null && safe.building.IsChildOf(map.transform)
+                && TryBuildingBounds(safe.building, out var b))
+            {
+                float floorTop = safe.Center.y + safe.walkMapFloorHeight;
+                float below = floorTop - (b.min.y - 2f), above = b.max.y + 2f - floorTop;
+                var upper = new Vector3(b.center.x, floorTop + above * 0.5f, b.center.z);
+                // the base area follows the base's own outline (SafeBase.Contains) in small cells, so the street just
+                // outside its walls stays ordinary walk map
+                const float cell = 1f;
+                float y = floorTop - below * 0.5f;
+                for (float x = b.min.x + cell * 0.5f; x < b.max.x; x += cell)
+                    for (float z = b.min.z + cell * 0.5f; z < b.max.z; z += cell)
+                    {
+                        if (!safe.Contains(new Vector3(x, safe.Center.y, z))) continue;
+                        sources.Add(new NavMeshBuildSource
+                        {
+                            shape = NavMeshBuildSourceShape.ModifierBox, area = ZombieRush.World.ArenaNavMesh.BaseArea,
+                            transform = Matrix4x4.Translate(new Vector3(x, y, z)), size = new Vector3(cell, below, cell)
+                        });
+                    }
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox, area = 1,   // 1 = Not Walkable
+                    transform = Matrix4x4.Translate(upper), size = new Vector3(b.size.x, above, b.size.z)
+                });
             }
 
             var settings = NavMesh.GetSettingsByID(0); // Humanoid

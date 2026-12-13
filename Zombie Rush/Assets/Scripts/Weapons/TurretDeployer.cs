@@ -51,13 +51,15 @@ namespace ZombieRush.Weapons
         {
             if (!Owned)
             {
+                // no buying where it can't be placed: inside the base (sealed during a wave) the scrap would sit unused
+                if (InBase(transform.position)) { Deny("NO TURRETS IN THE BASE", "STEP OUTSIDE THE BASE TO BUY AND DEPLOY"); return; }
                 var wallet = GetComponent<ZombieRush.Player.PlayerCurrency>() ?? ZombieRush.Player.PlayerCurrency.Instance;
                 if (wallet == null || !wallet.TrySpendCoins(Cost)) { Deny("NOT ENOUGH SCRAP", $"THE TURRET COSTS {Cost} SCRAP"); return; }
                 boughtThisMatch = true;
                 var lib = SoundManager.Library;
                 if (lib != null) SoundManager.PlayUI(lib.purchase, 0.8f);
-                GameEvents.RaiseNotice("TURRET UNLOCKED", GameSettings.UseTouchControls ? "TAP THE TURRET BUTTON TO DEPLOY" : "PRESS T TO DEPLOY");
-                return;
+                GameEvents.RaiseNotice("TURRET UNLOCKED", "");
+                // bought: the same press puts it down
             }
 
             if (CooldownLeft > 0f) { Deny("TURRET RECHARGING", $"READY IN {Mathf.CeilToInt(CooldownLeft)}s"); return; }

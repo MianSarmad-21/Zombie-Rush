@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: dd2752fc2219a5e46aa470d364344515, type: 3}
   rarity: 3
+  pack: worngold
   coinPrice: 10000
   gemPrice: 450
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
-    to: {fileID: 2100000, guid: 177f0f1071a55824782fa0579d58de4c, type: 2}
   - from: {fileID: 2100000, guid: f2d4891900645fc458d586195ce3c8b8, type: 2}
-    to: {fileID: 2100000, guid: c874619f3fa99cc4e8a9fd08d651e020, type: 2}
   fx:
     enabled: 0
     glow: 0

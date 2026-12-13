@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_worngold
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_worngold
+  m_GUID: ea13b431581fc4c44bc940a55123b7cd
+  m_SerializeEntries:
+  - m_GUID: 36d5b77d6d51834448724686b0e06d9f
+    m_Address: shotgun.worngold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_worngold
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 67e817744bbaa2f419fed89d27db0de8
+    m_Address: pistol.worngold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_worngold
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c771de78c496eed48b751d5fc8ebbb7f
+    m_Address: rifle.worngold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_worngold
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 11219a1b1104d544ca1ebdec17e70e4b, type: 2}
+    - {fileID: 11400000, guid: 2541c6ce0a81dc349827ab19545f5726, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_worngold_BundledAssetGroupSchema
+    - SkinPack_worngold_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

@@ -15,6 +15,13 @@ namespace ZombieRush.World
         /// True while a walk map is loaded; everything falls back to straight-line behaviour without one.
         public static bool Ready { get; private set; }
 
+        /// Walk-map area of the safe base's ground floor (baked by ZoneTools.BakeNavMesh). Zombies may only use it
+        /// while the fence power is down; the rest of the time the base is off their map.
+        public const int BaseArea = 3;
+
+        /// Areas zombies can walk right now: everything, minus the base while its fence is powered.
+        public static int WalkMask => BaseGates.PowerIsDown ? NavMesh.AllAreas : NavMesh.AllAreas & ~(1 << BaseArea);
+
         void OnEnable()
         {
             if (data == null) return;
@@ -32,7 +39,7 @@ namespace ZombieRush.World
         /// Nearest point on the walk map within `range`, or false (always false without a walk map).
         public static bool TrySnap(Vector3 position, out Vector3 snapped, float range = 1.5f)
         {
-            if (Ready && NavMesh.SamplePosition(position, out var hit, range, NavMesh.AllAreas))
+            if (Ready && NavMesh.SamplePosition(position, out var hit, range, WalkMask))
             {
                 snapped = hit.position;
                 return true;
@@ -46,7 +53,7 @@ namespace ZombieRush.World
         {
             if (!Ready) return true;
             if (!TrySnap(from, out var a) || !TrySnap(to, out var b, 3f)) return false;
-            return NavMesh.CalculatePath(a, b, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+            return NavMesh.CalculatePath(a, b, WalkMask, path) && path.status == NavMeshPathStatus.PathComplete;
         }
     }
 

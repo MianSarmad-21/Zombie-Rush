@@ -21,50 +21,102 @@ namespace ZombieRush.Effects
         public enum Style { Caption, Title, Orders, OrdersSub }
         /// Who a line is for: every match, solo matches only, or squad matches only.
         public enum Who { Everyone, Solo, Squad }
-        /// One line on screen. `speaker` (optional) is who says it on the radio, shown in front of it in speakerColor.
+        /// One line on screen. `speaker` (optional) is who says it on the radio, shown in front of it in speakerColor;
+        /// `voice` (optional) the spoken take in Resources/ZombieRush/Cutscene/Voice ({n}: how many ride, as a digit),
+        /// made by Tools/Audio/intro_voices.ps1 + make_intro_radio.py: its words must match `text`.
         /// In `text`, {riders} is how many ride in the helicopter (as a word, from numberWords) and {waves} how many
         /// waves the zone takes to expand (ZoneExpandConfig.wavesPerExpand).
-        [Serializable] public class Line { public float at, until; public string speaker, text; public Style style; public Who who; }
+        [Serializable] public class Line { public float at, until; public string speaker, text, voice; public Style style; public Who who; }
 
-        // No title card and no narrator: the pilot (Hawk 4-7, the HV-47 on the tail) and the base (Haven) talk on the
-        // radio, and that is where the reason for the flight comes out (Haven lost fighters; the riders replace them).
-        // Each line sits inside its shot: the city on the way in, the riders in the door, the faces, the landing. The
-        // game's goal follows on black.
+        // Seen through night-vision cameras: the crew's helmet cam over the horde, then Haven's pad camera for
+        // the landing. The pilot (Hawk 4-7) and the base (Haven) talk on the radio, typed out as they speak; the
+        // picture fades to black after the landing, then play fades in (no text card: too much to read).
         public Line[] lines =
         {
-            new Line { at = 0.9f, until = 3.6f, speaker = "HAWK 4-7", text = "HAVEN, HAWK FOUR-SEVEN. INBOUND, LOW OVER THE CITY." },
-            new Line { at = 3.8f, until = 6.4f, speaker = "HAVEN", text = "COPY, HAWK. STREETS ARE CRAWLING TONIGHT." },
-            new Line { at = 7.0f, until = 8.9f, speaker = "HAWK 4-7", text = "ONE PASSENGER ABOARD. YOUR REPLACEMENT.", who = Who.Solo },
-            new Line { at = 7.0f, until = 8.9f, speaker = "HAWK 4-7", text = "{riders} PASSENGERS ABOARD. YOUR REPLACEMENTS.", who = Who.Squad },
-            new Line { at = 9.0f, until = 10.7f, speaker = "HAVEN", text = "GOOD. WE LOST THREE ON THE LINE LAST NIGHT." },
-            new Line { at = 11.3f, until = 14.0f, speaker = "HAWK 4-7", text = "THIRTY SECONDS. CHECK YOUR WEAPONS." },
-            new Line { at = 15.0f, until = 17.6f, speaker = "HAVEN", text = "PAD'S CLEAR. THE FENCE IS LIVE, THE DEAD WON'T CROSS." },
-            new Line { at = 19.0f, until = 20.9f, speaker = "HAWK 4-7", text = "SKIDS DOWN. GO, GO!" },
-            new Line { at = 21.7f, until = 26.6f, text = "HOLD THE ZONE. SURVIVE EVERY WAVE.", style = Style.Orders },
-            new Line { at = 22.3f, until = 24.4f, text = "EVERY {waves} WAVES, THE ZONE EXPANDS.", style = Style.OrdersSub },
-            new Line { at = 24.5f, until = 26.6f, text = "GRAB A GUN FROM THE TABLE.", style = Style.OrdersSub },
+            new Line { at = 0.6f, until = 3.25f, speaker = "HAWK 4-7", text = "HAVEN, HAWK FOUR-SEVEN. INBOUND.", voice = "hawk_01" },
+            new Line { at = 3.4f, until = 6.2f, speaker = "HAVEN", text = "COPY, HAWK. DEAD IN EVERY STREET.", voice = "haven_02" },
+            new Line { at = 6.4f, until = 8.0f, speaker = "HAWK 4-7", text = "ONE REPLACEMENT ABOARD.", voice = "hawk_03_1", who = Who.Solo },
+            new Line { at = 6.4f, until = 8.0f, speaker = "HAWK 4-7", text = "{riders} REPLACEMENTS ABOARD.", voice = "hawk_03_{n}", who = Who.Squad },
+            new Line { at = 8.6f, until = 10.9f, speaker = "HAVEN", text = "PAD'S CLEAR. BRING THEM IN.", voice = "haven_04" },
+            new Line { at = 11.0f, until = 12.6f, speaker = "HAWK 4-7", text = "SKIDS DOWN. GO!", voice = "hawk_05" },
         };
         [Tooltip("Colour of the radio speaker's name in front of a line (the line itself keeps the caption colour).")]
-        public Color speakerColor = new Color(0.95f, 0.72f, 0.3f);
+        public Color speakerColor = new Color(1f, 0.78f, 0.32f);
+        [Tooltip("Radio lines with no voice type out at this many letters per second (a voiced line types as it is " +
+                 "spoken), with a blinking cursor while they type.")]
+        public float typeSpeed = 48f;
+
+        [Header("Sound")]
+        [Tooltip("Spoken radio lines (their own radio hiss and release crackle are in the takes), and the soft static " +
+                 "swish on a cut between feeds.")]
+        [Range(0f, 1f)] public float voiceVolume = 1f, cutStaticVolume = 0.35f;
+        [Tooltip("Wind through the open door (Intro_Wind) on the helmet cam; gone on the pad cam.")]
+        [Range(0f, 1f)] public float windVolume = 0.45f;
+        [Tooltip("The goggles powering up as the feed comes on (Intro_NvOn).")]
+        [Range(0f, 1f)] public float nvOnVolume = 0.5f;
+
+
+        [Header("Camera feeds")]
+        [Tooltip("When each feed starts, seconds: the gunner's helmet cam looking out ahead (0), over the rider's " +
+                 "shoulder down at the streets, then Haven's camera on the pad for the landing.")]
+        public float shotShoulder = 4.6f, shotPadCam = 8.4f;
+        public string feedGunner = "HAWK 4-7 // DOOR CAM", feedPad = "HAVEN // PAD CAM 02";
+        [Tooltip("Day shown on the feed, and the feed clock's time at the start (hh:mm:ss; it runs with the intro).")]
+        public string feedDay = "DAY 47", feedClock = "23:47:12";
+        [Tooltip("Static over a cut between feeds: seconds it takes to clear, and how strong it starts.")]
+        public float cutStaticTime = 0.3f, cutStatic = 0.85f;
+        [Tooltip("Helmet cam on the first feed, in the helicopter's frame (x: out of the door side, z: forward, metres): where " +
+                 "it is, the point it looks at when the feed starts and when it ends, and its field of view. Further out and " +
+                 "looking more out of the door: less of the helicopter in frame (only its edge), more city and horde.")]
+        public Vector3 aheadCamAt = new Vector3(1.5f, 1.75f, 1.7f), aheadLookFrom = new Vector3(10f, -7f, 13f), aheadLookTo = new Vector3(10f, -7f, 9f);
+        public float aheadFov = 60f;
+        [Tooltip("Helmet cam on the second feed, turned down at the streets under the skids: where it is, the point it looks " +
+                 "at when the feed starts and when it ends, and its field of view at the start and the end.")]
+        public Vector3 shoulderCamAt = new Vector3(1.2f, 1.9f, 1.45f), shoulderLookFrom = new Vector3(11f, -6f, 5f), shoulderLookTo = new Vector3(11f, -6f, 1f);
+        public float shoulderFovFrom = 58f, shoulderFovTo = 52f;
+        [Tooltip("Helmet cam: how much it shakes (degrees) and how fast.")]
+        public float handShake = 0.7f, handShakeSpeed = 1.6f;
+
+        [Header("Night vision (a post-processing profile made for the intro camera)")]
+        public Color nvTint = new Color(0.42f, 1f, 0.5f);
+        public float nvExposure = 1.5f, nvContrast = 25f, nvBloom = 1.6f, nvBloomThreshold = 0.75f;
+        [Range(0f, 1f)] public float nvGrain = 0.7f, nvVignette = 0.45f, nvAberration = 0.25f;
+        [Range(-1f, 1f)] public float nvDistortion = -0.2f;
+
+        [Header("The horde below (visual copies of the zombie models, removed at the end)")]
+        [Tooltip("How many walk the streets under the flight, and the stretch of the flight they are placed under, seconds.")]
+        public int hordeCount = 46;
+        public float hordeFrom = 1.2f, hordeTo = 8.6f;
+        [Tooltip("How far they stand from the flight line on the door side, metres (nearest, farthest).")]
+        public float hordeNear = 6f, hordeFar = 26f;
+        [Tooltip("Walk and run speed, m/s; share of them that run.")]
+        public float hordeWalk = 1.1f, hordeRun = 3.4f;
+        [Range(0f, 1f)] public float hordeRunShare = 0.3f;
+        [Tooltip("How many crowd the outside of the fence for the pad camera.")]
+        public int fenceCount = 10;
+
+        [Header("Riders")]
+        [Tooltip("Show the player (and squad stand-ins) sitting in the cabin door. Off: the helicopter flies with them " +
+                 "aboard but unseen, so the cameras show only the city, the horde and the landing.")]
+        public bool showRiders = false;
+        [Tooltip("With showRiders off: the second the riders come into view, seated in the door (8.4 = the cut to Haven's " +
+                 "pad camera, so the player is seen riding in for the landing). Negative: never.")]
+        public float showRidersFrom = 8.4f;
         [Tooltip("Numbers as words for {riders}, by count (index 4 = FOUR).")]
         public string[] numberWords = { "NO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT" };
 
-        [Tooltip("When each shot starts, seconds: outside the cabin door on the player (sitting in it), close by the " +
-                 "cockpit door on the faces, the landing. The first shot (the helicopter coming in over the city) starts at 0. " +
-                 "Each caption fits inside its shot.")]
-        public float shotCabin = 6.6f, shotOverShoulder = 10.8f, shotLanding = 14.4f;
         [Tooltip("Frames held still at the start while the level finishes loading (its first frames are slow and would make the helicopter jump).")]
         public int warmupFrames = 4;
         [Tooltip("Longest step the intro clock takes in one frame, seconds: a slow frame slows the intro a touch instead of jerking the helicopter.")]
         public float maxClockStep = 1f / 30f;
         [Tooltip("The screen fades to black from `fadeOut` over `fadeOutTime` seconds; the orders show on black; the intro ends at `end` " +
                  "and play fades in from black over `fadeInTime` seconds.")]
-        public float fadeOut = 20f, fadeOutTime = 1.4f, end = 26.8f, fadeInTime = 1f;
+        public float fadeOut = 12.4f, fadeOutTime = 1.1f, end = 13.9f, fadeInTime = 1f;
         [Tooltip("Helicopter timeline, seconds: arrives in a hover over the pad, skids down.")]
-        public float heliHover = 16.2f, heliTouchdown = 19.4f;
+        public float heliHover = 9.8f, heliTouchdown = 11.8f;
         [Tooltip("Seconds it spends slowing from cruise speed into the hover (nose up, the flare). The braking eases in " +
                  "and out, so it levels off before it stops instead of stopping nose-up and snapping level.")]
-        public float slowDown = 6.5f;
+        public float slowDown = 4.5f;
         [Tooltip("Heights above the pad, metres: where it comes in, and the hover before it settles.")]
         public float flightAltitude = 26f, hoverHeight = 3f;
         [Tooltip("How far it drifts in the hover, metres (sideways, up and down), and how hard the camera shakes on touchdown.")]
@@ -88,10 +140,6 @@ namespace ZombieRush.Effects
         public float turnLength = 28f;
         [Tooltip("Seconds its heading takes to follow the way it flies (higher: calmer turns).")]
         public float headingSmooth = 0.8f;
-        [Tooltip("The fly-by camera tries this many spots round the passing point for one with a clear view, " +
-                 "and the view must be clear this wide (metres) all the way to the helicopter.")]
-        public int flyByTries = 24;
-        public float flyByClearRadius = 2.5f;
         [Tooltip("Riders sway with the helicopter instead of sitting bolted to it: degrees of spine lean per m/s2 of its " +
                  "acceleration (forward when it brakes, outward in a turn), the most lean, and seconds the lean takes to follow.")]
         public float riderLeanPerAccel = 1.2f, riderLeanMax = 7f, riderLeanSmooth = 0.3f;
@@ -118,20 +166,11 @@ namespace ZombieRush.Effects
             new Vector3(1.28f, 0.86f, 2.62f), new Vector3(1.28f, 0.86f, 1.84f),
             new Vector3(-1.28f, 0.86f, 2.62f), new Vector3(-1.28f, 0.86f, 1.84f),
         };
-        [Tooltip("What the cabin shots look at, from the player's door spot, metres: x inward from the sill, y up from the " +
-                 "floor (the chest), and in a squad match how far toward the tail it shifts to take in the rider behind.")]
-        public Vector3 riderFocus = new Vector3(0.3f, 0.5f, 0f);
-        public float squadFocusShift = 0.4f;
-        [Tooltip("The first cabin shot's camera, metres ahead of the rider toward the nose (more: the front door post " +
-                 "starts to cover them).")]
-        public float cabinShotAhead = 0.5f;
         [Tooltip("How many ride in the helicopter in a squad match (solo: the player alone). Seats with no squadmate yet " +
                  "get a stand-in operative.")]
         public int squadSeats = 4;
         [Tooltip("Seconds of black before the picture fades in, so the first frames (still loading) are never seen.")]
         public float holdBlack = 0.4f;
-        [Tooltip("How far beside the flight path the opening fly-by camera waits, metres.")]
-        public float flyByDistance = 18f;
         [Range(0f, 1f)] public float rotorVolume = 0.85f;
         [Tooltip("Share of the rotor volume left once the screen is black (the engine winding down).")]
         [Range(0f, 1f)] public float rotorVolumeOnBlack = 0.3f;
@@ -152,10 +191,12 @@ namespace ZombieRush.Effects
     /// mist wall from outside the city, crosses the zone and lands on the fortress helipad (FortressHaven/Helipad,
     /// or the yard in front of the base when there is none). The player rides sitting in the open cabin door, legs
     /// over the edge, the other knee up with the pistol hanging from the hand over it (IntroMoves.sit, made in
-    /// Blender/player_anim.py DOORS["Sit_Door"]): one shot from outside the door, one close by the cockpit door on
-    /// the faces, then the landing. After touchdown the screen goes
-    /// black, the orders show, and play fades in with the player at the weapon table. Letterbox bars and story lines
-    /// carry the "why". Built in code from Resources/ZombieRush/Cutscene (the helicopter, prepared by
+    /// Blender/player_anim.py DOORS["Sit_Door"]). It is all seen through night-vision camera feeds (IntroOverlay's
+    /// camera HUD): the crew's helmet cam looking out of the open door ahead, then down at a horde in the
+    /// streets (visual model copies), then Haven's pad camera for the landing. The riders are aboard but hidden
+    /// (IntroConfig.showRiders). Radio
+    /// lines type out as they are spoken; after touchdown the signal drops to black, the orders show, and play fades
+    /// in with the player at the weapon table. Built in code from Resources/ZombieRush/Cutscene (the helicopter, prepared by
     /// Blender/heli_prepare.py); nothing in the scene is changed and everything it makes is removed at the end. Runs
     /// while the game is in its Lobby state, so the HUD is hidden and nothing else moves; GameManager starts play
     /// when it ends.
@@ -200,7 +241,7 @@ namespace ZombieRush.Effects
         ParticleSystem dust;
         AudioSource rotorSound;
         // the flight: a flat path (in over the mist, a banked turn round the base, a straight final into the pad)
-        Vector3[] path; float[] pathLen; float pathTotal, cruiseSpeed, slowTime, turnSign;
+        Vector3[] path; float[] pathLen; float pathTotal, cruiseSpeed, slowTime;
         Vector3 entry; float entryDist;   // where the path comes out of the mist into the zone, and how far along it that is
         readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
 
@@ -264,12 +305,14 @@ namespace ZombieRush.Effects
             FindLanding();
             FindWeapons();
             PlanFlight();
-            PlanFlyBy();
             SpawnHelicopter();
             SitDown();
             HideSafeZoneSign(true);
             MakeCamera();
+            MakeNightVision();
             MakeOverlay();
+            SpawnHorde();
+            MakeSound();
             Debug.Log($"[Intro] door side {(doorSign > 0f ? "right" : "left")}, seated {seated} ({(moves != null && moves.sit != null ? moves.sit.name : "no sit clip")}), " +
                       $"{(squad ? "squad" : "solo")}: {sitters.Count} aboard, " +
                       $"pad {pad:F1}, play starts at {endSpot:F1}, ends {Config.end:0.0} s");
@@ -417,7 +460,6 @@ namespace ZombieRush.Effects
                 float turn = Mathf.Min(cfg.turnLength, inClear * 0.5f);
                 Vector3 q = f - inDir * turn;
                 Vector3 s0 = q - inDir * Mathf.Max(20f, Mathf.Min(inClear - turn, rad));
-                turnSign = Mathf.Sign(Vector3.Cross(inDir, fwd).y);
                 var cp = new List<Vector3>();
                 int nStraight = Mathf.Max(4, Mathf.RoundToInt(Vector3.Distance(s0, q) / 2f));
                 for (int i = 0; i < nStraight; i++) cp.Add(Vector3.Lerp(s0, q, i / (float)nStraight));
@@ -437,7 +479,6 @@ namespace ZombieRush.Effects
             Vector3 s = c + Quaternion.AngleAxis(Mathf.Clamp(cfg.entryAngle, 0f, 80f), Vector3.up) * -fwd * (rad + cfg.startBeyondZone);
             float k = Vector3.Distance(s, f);
             Vector3 b1 = s + Flat(f - s).normalized * k * 0.35f, b2 = f - fwd * Mathf.Min(k * 0.35f, 16f);
-            turnSign = Mathf.Sign(Vector3.Cross(b1 - s, fwd).y);   // +1: it turns right to line up
 
             var pts = new List<Vector3>();
             const int curve = 120, line = 30;
@@ -591,6 +632,9 @@ namespace ZombieRush.Effects
                 d = cruiseSpeed * (T - slowTime) + cruiseSpeed * slowTime * (x - (x4 * x * x - 3f * x4 * x + 2.5f * x4));
             }
             else d = pathTotal;
+            // the slow-down curve ends exactly on pathTotal only on paper: rounding can overshoot it by a hair, and a
+            // fractional power of the (then negative) distance left is NaN, which spreads to everything riding along
+            d = Mathf.Clamp(d, 0f, pathTotal);
             Vector3 flat = PathPoint(d);
             // height: an even glide down as it closes on the pad, then the last few metres straight down
             float h = t < T ? SoftMax(cfg.hoverHeight + (cfg.flightAltitude - cfg.hoverHeight) * Mathf.Pow((pathTotal - d) / pathTotal, 0.85f), RoofAt(d), 3f)
@@ -832,7 +876,7 @@ namespace ZombieRush.Effects
             if (!heliPlaced) { heliPitch = pitchTarget; heliRoll = rollTarget; pitchWas = heliPitch; rollWas = heliRoll; }
             float dt = Mathf.Max(frameStep, 1e-4f), pitchRate = (heliPitch - pitchWas) / dt, rollRate = (heliRoll - rollWas) / dt;
             if (heliPlaced && t < Config.heliTouchdown) { wobbleSum += Mathf.Abs(pitchRate - lastPitchRate) + Mathf.Abs(rollRate - lastRollRate); wobbleFrames++; }
-            if (heliPlaced && frameStep > 0f && t >= Config.shotLanding && t <= Config.heliTouchdown)
+            if (heliPlaced && frameStep > 0f && t >= Config.shotPadCam && t <= Config.heliTouchdown)
             {
                 float vy = (p.y - lastY) / frameStep, ay = (vy - lastVy) / (0.5f * (frameStep + lastStep));   // the two speeds are half a step apart each way
                 if (landFrames > 1) landAccelJump = Mathf.Max(landAccelJump, Mathf.Abs(ay - lastAy));
@@ -918,7 +962,7 @@ namespace ZombieRush.Effects
             foreach (var c in FindObjectsByType<Canvas>())
                 if (c != own && c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; hiddenCanvases.Add(c); }
             title = overlay.title; caption = overlay.caption; orders = overlay.orders; ordersSub = overlay.ordersSub; skipHint = overlay.skipHint;
-            overlay.Begin(GameSettings.UseTouchControls ? "TAP TO SKIP" : "PRESS ANY KEY TO SKIP");
+            overlay.Begin(GameSettings.UseTouchControls ? "[ TAP TO SKIP ]" : "[ PRESS ANY KEY TO SKIP ]");
         }
 
         void Shoot(Vector3 pos, Vector3 look, float fov, float smooth)
@@ -947,8 +991,20 @@ namespace ZombieRush.Effects
         // ------------------------------------------------------------------ the timeline
 
         int shot = -1;
-        // the fly-by: where the camera waits, and where it is looking (eased after the helicopter)
-        Vector3 flyBy, flyLook, flyLookVel; bool flyBySet; int flyByBlocked;
+
+        /// The crew's helmet cam: `local` and `lookLocal` in the helicopter's frame for the right door (x mirrored
+        /// by the caller), riding every tilt, with a little hand shake.
+        /// A point given for the right-hand door, mirrored to the door the camera is on (side: +1 right, -1 left).
+        static Vector3 Side(Vector3 v, float side) => new Vector3(v.x * side, v.y, v.z);
+
+        void HelmetCam(Vector3 local, Vector3 lookLocal, float fov)
+        {
+            var cfg = Config;
+            Ride(heli.TransformPoint(local), heli.TransformPoint(local + lookLocal), fov, 0.8f);
+            float amp = cfg.handShake, s = clock * cfg.handShakeSpeed;
+            var shake = Quaternion.Euler((Mathf.PerlinNoise(s, 0.3f) - 0.5f) * 2f * amp, (Mathf.PerlinNoise(0.7f, s) - 0.5f) * 2f * amp, 0f);
+            cam.transform.rotation *= shake;
+        }
 
         void Update()
         {
@@ -966,46 +1022,32 @@ namespace ZombieRush.Effects
             if (tailRotor != null) tailRotor.localRotation *= Quaternion.AngleAxis(cfg.tailRotorSpeed * Time.deltaTime, Vector3.right);
             Seat();
             if (squad) HideTeammates();
+            if (hiddenRiders.Count > 0 && cfg.showRidersFrom >= 0f && clock >= cfg.showRidersFrom) ShowRiders();
 
-            int now = clock < cfg.shotCabin ? 0 : clock < cfg.shotOverShoulder ? 1 : clock < cfg.shotLanding ? 2 : 3;
-            if (now != shot) { shot = now; camSet = false; }
-            Vector3 hp = heli.position, hf = heli.forward;
-            float side = Mathf.Sign(playerSeat.x);
-            Vector3 outward = new Vector3(side, 0f, 0f);
-            // what the cabin shots look at: the player, or the two on the door side in a squad
-            Vector3 focus = playerSeat + new Vector3(-side * cfg.riderFocus.x, cfg.riderFocus.y, cfg.riderFocus.z - (squad && sitters.Count > 1 ? cfg.squadFocusShift : 0f));
+            int now = clock < cfg.shotShoulder ? 0 : clock < cfg.shotPadCam ? 1 : 2;
+            if (now != shot) { if (shot >= 0) CutFeed(); shot = now; camSet = false; }
+            float side = Mathf.Sign(playerSeat.x != 0f ? playerSeat.x : doorSign);
+            UpdateHorde();
             switch (now)
             {
-                case 0:   // a fly-by: the camera waits high over the streets just inside the zone; the helicopter comes at it out of the haze, passes close by and flies on toward the base
+                case 0:   // the crew's helmet cam, leaning out of the open door: the streets ahead and below, the horde
                 {
-                    if (!flyBySet) { flyBySet = true; flyLook = hp; flyLookVel = Vector3.zero; }
-                    if (frameStep > 0f) flyLook = Vector3.SmoothDamp(flyLook, hp + Vector3.up * 0.6f, ref flyLookVel, 0.35f, Mathf.Infinity, frameStep);
-                    camSet = false;
-                    cam.transform.SetPositionAndRotation(flyBy, Quaternion.LookRotation(flyLook - flyBy, Vector3.up));
-                    cam.fieldOfView = 46f;
+                    float k = Mathf.SmoothStep(0f, 1f, clock / cfg.shotShoulder);
+                    HelmetCam(Side(cfg.aheadCamAt, side), Side(Vector3.Lerp(cfg.aheadLookFrom, cfg.aheadLookTo, k), side), cfg.aheadFov);
                     break;
                 }
-                case 1:   // alongside, outside the open door and a little toward the nose: the player on their seat, the city sliding past below
+                case 1:   // the same helmet cam turned down past the rider in the door: the horde running in the streets under the skids
                 {
-                    if (!seated) { Chase(hp, hf); break; }
-                    float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(cfg.shotCabin, cfg.shotOverShoulder, clock));   // a slow push in
-                    Vector3 at = heli.TransformPoint(focus + outward * Mathf.Lerp(4.4f, 3.6f, k) + new Vector3(0f, 0.15f, cfg.cabinShotAhead));
-                    Ride(at, heli.TransformPoint(focus), 44f, 0.5f);
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(cfg.shotShoulder, cfg.shotPadCam, clock));
+                    HelmetCam(Side(cfg.shoulderCamAt, side), Side(Vector3.Lerp(cfg.shoulderLookFrom, cfg.shoulderLookTo, k), side), Mathf.Lerp(cfg.shoulderFovFrom, cfg.shoulderFovTo, k));
                     break;
                 }
-                case 2:   // close, outside by the cockpit door: the faces of those on the door side, the cabin behind them
-                {
-                    if (!seated) { Chase(hp, hf); break; }
-                    float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(cfg.shotOverShoulder, cfg.shotLanding, clock));
-                    Vector3 at = heli.TransformPoint(new Vector3(side * Mathf.Lerp(3.0f, 2.7f, k), 1.7f, 3.3f));   // clear of the cockpit door
-                    Ride(at, heli.TransformPoint(focus + new Vector3(0f, 0.12f, 0f)), 50f, 0.6f);
-                    break;
-                }
-                case 3:   // above the deck, in front and on the door side: it comes in nose-on with them in the cabin, flares, hovers and settles
+                case 2:   // Haven's camera on the pad, high in front and on the door side: it comes in nose-on, flares, hovers and settles
                 {
                     Vector3 sideDir = Vector3.Cross(Vector3.up, padFwd) * doorSign;
                     Vector3 at = pad + padFwd * 11f + sideDir * 9f + Vector3.up * 7f;
-                    at -= Flat(at - pad).normalized * Mathf.InverseLerp(cfg.shotLanding, cfg.fadeOut, clock) * 3f;   // slow push in
+                    at -= Flat(at - pad).normalized * Mathf.InverseLerp(cfg.shotPadCam, cfg.fadeOut, clock) * 3f;   // slow zoom in
+                    Vector3 hp = heli.position;
                     Shoot(Clear(pad + Vector3.up * 1.5f, InsideZone(at, 3f)), hp + Vector3.up * 0.8f, 50f, 2.5f);
                     if (frameStep > 0f && clock <= cfg.heliTouchdown)
                     {
@@ -1020,58 +1062,166 @@ namespace ZombieRush.Effects
             }
 
             UpdateOverlay();
+            UpdateSound();
             if (clock >= cfg.end) { Debug.Log($"[Intro] ended at {clock:0.0} s; {Wobble()}"); Finish(); }
         }
 
-        /// Where the fly-by camera waits: beside the flight path a little past halfway through the shot, on the side
-        /// toward the zone's middle (the other side is in the mist, and pulling the spot back in from there would put
-        /// it on the path), a little above the helicopter as it passes. It never moves; only its look eases after the
-        /// helicopter, so the picture is steady.
-        void PlanFlyBy()
+        // ------------------------------------------------------------------ night vision, the feed cuts
+
+        float cutAt = -10f;
+
+        /// A cut between camera feeds: a burst of static on screen and a soft swish of it.
+        void CutFeed()
         {
-            float pass = Config.shotCabin * 0.55f;
-            Vector3 p = HeliAt(pass), ahead = HeliAt(pass + 0.5f);
-            Vector3 dir = Flat(ahead - p).sqrMagnitude > 0.01f ? Flat(ahead - p).normalized : padFwd;
-            Vector3 side = Vector3.Cross(Vector3.up, dir);
-            var zm = ZoneManager.Instance;
-            Vector3 middle = zm != null ? zm.center : pad;
-            if (Vector3.Dot(Flat(middle - p), side) < 0f) side = -side;
-            // a spot beside the pass with a clear view of the helicopter for the whole shot, not inside or behind a
-            // building: the zone side first, then further out, higher, the other side
-            Vector3 best = p + side * Config.flyByDistance + dir * 4f + Vector3.up * 3f; int bestBlocked = int.MaxValue; float bestSide = 1f, bestScore = float.MinValue;
-            for (int i = 0; i < Mathf.Max(1, Config.flyByTries); i++)
-            {
-                float sd = i % 2 == 0 ? 1f : -1f, far = 1f + (i / 2 % 3) * 0.5f, up = 3f + (i / 6) * 6f;
-                Vector3 c = p + side * sd * Config.flyByDistance * far + dir * 4f + Vector3.up * up;
-                if (Physics.CheckSphere(c, 1.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                int blocked = 0;
-                for (float t = 0f; t <= Config.shotCabin; t += 0.5f)
-                {
-                    // a wide tube, not a thin line: a ruined frame with gaps in it still fills the picture
-                    Vector3 h = HeliAt(t) + Vector3.up * 0.6f, dv = h - c;
-                    if (Physics.SphereCast(c, Config.flyByClearRadius, dv.normalized, out _, Mathf.Max(0f, dv.magnitude - 6f), ~0, QueryTriggerInteraction.Ignore)) blocked++;
-                }
-                // open space round the camera: a spot hemmed in by a building fills the picture with it
-                float free = 0f;
-                for (float r = 3f; r <= 15f; r += 3f) { if (Physics.CheckSphere(c, r, ~0, QueryTriggerInteraction.Ignore)) break; free = r; }
-                float score = free - blocked * 100f;
-                if (score > bestScore) { bestScore = score; bestBlocked = blocked; best = c; bestSide = sd; }
-            }
-            side *= bestSide;
-            flyBy = best;
-            flyByBlocked = bestBlocked;
-            // the player sits on the side that passes the camera: seen from the first shot, not hidden behind the cabin
-            doorSign = Mathf.Sign(Vector3.Dot(side, Vector3.Cross(Vector3.up, dir)));
+            cutAt = clock;
+            ZombieRush.Audio.SoundManager.PlayUI(ZombieRush.Audio.ProceduralSfx.FeedStatic, Config.cutStaticVolume * GameSettings.SfxVolume);
         }
 
-        /// Without the seated clip there is no one in the door: the cabin shots chase the helicopter from behind and
-        /// above as it banks round, the base ahead and below.
-        void Chase(Vector3 hp, Vector3 hf)
+        /// The night-vision look: a global post-processing profile, made for the intro and removed with it, over every
+        /// other volume in the level (green, bright, grainy, a dark rim, a touch of lens bend and colour fringe).
+        void MakeNightVision()
         {
-            Vector3 f = Flat(hf).sqrMagnitude > 0.01f ? Flat(hf).normalized : padFwd, side = Vector3.Cross(Vector3.up, f);
-            Vector3 at = InsideZone(hp - f * 16f + Vector3.up * 6f + side * 4f * -turnSign, 3f);
-            Shoot(Clear(hp, at), Vector3.Lerp(hp + f * 8f, pad, 0.35f), 48f, 2.5f);
+            var cfg = Config;
+            var go = new GameObject("IntroNightVision");
+            go.transform.SetParent(transform, false);
+            var vol = go.AddComponent<UnityEngine.Rendering.Volume>();
+            vol.isGlobal = true;
+            vol.priority = 1000f;
+            var prof = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            prof.name = "IntroNightVision";
+            made.Add(prof);
+            vol.sharedProfile = prof;
+
+            var colour = prof.Add<ColorAdjustments>(true);
+            colour.postExposure.Override(cfg.nvExposure);
+            colour.contrast.Override(cfg.nvContrast);
+            colour.colorFilter.Override(Color.white);
+            colour.saturation.Override(0f);
+            // grey first (every channel takes the same brightness mix), then tinted: URP grades the channel mix before
+            // lift/gamma/gain, so the tint survives (a saturation of -100 comes last and would wash it out again)
+            var mono = prof.Add<ChannelMixer>(true);
+            mono.redOutRedIn.Override(30f); mono.redOutGreenIn.Override(59f); mono.redOutBlueIn.Override(11f);
+            mono.greenOutRedIn.Override(30f); mono.greenOutGreenIn.Override(59f); mono.greenOutBlueIn.Override(11f);
+            mono.blueOutRedIn.Override(30f); mono.blueOutGreenIn.Override(59f); mono.blueOutBlueIn.Override(11f);
+            var tint = prof.Add<LiftGammaGain>(true);
+            tint.gain.Override(new Vector4(cfg.nvTint.r, cfg.nvTint.g, cfg.nvTint.b, 0f));
+            tint.gamma.Override(new Vector4(Mathf.Lerp(1f, cfg.nvTint.r, 0.5f), 1f, Mathf.Lerp(1f, cfg.nvTint.b, 0.5f), 0f));
+            tint.lift.Override(new Vector4(0f, 0.03f, 0.01f, 0f));
+            var bloom = prof.Add<Bloom>(true);
+            bloom.intensity.Override(cfg.nvBloom);
+            bloom.threshold.Override(cfg.nvBloomThreshold);
+            bloom.tint.Override(cfg.nvTint);
+            if (Application.isMobilePlatform)
+            {
+                // the same phone trims as the level's own bloom (MobilePerformance)
+                var perf = PerformanceConfig.Current;
+                bloom.highQualityFiltering.Override(perf.bloomHighQuality);
+                bloom.downscale.Override(perf.bloomDownscale);
+                bloom.maxIterations.Override(perf.bloomMaxIterations);
+            }
+            var grain = prof.Add<FilmGrain>(true);
+            grain.type.Override(FilmGrainLookup.Medium3);
+            grain.intensity.Override(cfg.nvGrain);
+            grain.response.Override(0.6f);
+            var vignette = prof.Add<Vignette>(true);
+            vignette.intensity.Override(cfg.nvVignette);
+            vignette.smoothness.Override(0.45f);
+            vignette.color.Override(Color.black);
+            prof.Add<LensDistortion>(true).intensity.Override(cfg.nvDistortion);
+            prof.Add<ChromaticAberration>(true).intensity.Override(cfg.nvAberration);
         }
+
+        // ------------------------------------------------------------------ the horde below
+
+        /// One walking figure in the streets: a copy of a zombie type's animated model only (no AI, health or network
+        /// parts), so nothing in the match counts or hears it.
+        class Extra { public Transform t; public Animator anim; public Vector3 dir; public float speed, nextSwing; public bool fence; }
+        readonly List<Extra> extras = new List<Extra>();
+
+        void SpawnHorde()
+        {
+            var cfg = Config;
+            var roster = ZombieRosterConfig.Current;
+            var kinds = new List<GameObject>();
+            if (roster != null && roster.zombies != null)
+                foreach (var z in roster.zombies)
+                    if (z != null && z.prefab != null && z.prefab.transform.Find("Model") != null) kinds.Add(z.prefab);
+            if (kinds.Count == 0) { Debug.LogWarning("[Intro] no zombie models in the roster: no horde below."); return; }
+
+            var root = new GameObject("IntroHorde").transform;
+            root.SetParent(transform, false);
+            var rng = new System.Random(clockSeed);
+            int streetMask = UnityEngine.AI.NavMesh.AllAreas & ~(1 << ArenaNavMesh.BaseArea);
+            var sb = SafeBase.Instance;
+
+            // the streets under the flight, on the door side (where the cameras look)
+            for (int i = 0; i < cfg.hordeCount; i++)
+            {
+                float t = Mathf.Lerp(cfg.hordeFrom, cfg.hordeTo, (i + (float)rng.NextDouble()) / Mathf.Max(1, cfg.hordeCount));
+                Vector3 p = Flat(HeliAt(t)), dir = Flat(HeliAt(t + 0.3f) - HeliAt(Mathf.Max(0f, t - 0.3f)));
+                dir = dir.sqrMagnitude > 0.01f ? dir.normalized : padFwd;
+                Vector3 sideDir = Vector3.Cross(Vector3.up, dir) * doorSign;
+                Vector3 want = p + sideDir * Mathf.Lerp(cfg.hordeNear, cfg.hordeFar, (float)rng.NextDouble()) + dir * Mathf.Lerp(-10f, 10f, (float)rng.NextDouble());
+                if (!UnityEngine.AI.NavMesh.SamplePosition(want + Vector3.up * 2f, out var hit, 5f, streetMask)) continue;
+                if (sb != null && sb.Contains(hit.position, 2f)) continue;
+                bool run = rng.NextDouble() < cfg.hordeRunShare;
+                Vector3 toBase = Flat(pad - hit.position).normalized;
+                Vector3 walk = (Quaternion.Euler(0f, Mathf.Lerp(-35f, 35f, (float)rng.NextDouble()), 0f) * toBase).normalized;
+                AddExtra(root, kinds[rng.Next(kinds.Count)], hit.position, walk, run ? cfg.hordeRun : cfg.hordeWalk, run ? 1f : 0.5f, false, rng);
+            }
+
+            // a crowd pressed against the outside of the fence, for the pad camera
+            if (sb != null)
+                for (int i = 0; i < cfg.fenceCount; i++)
+                {
+                    float a = (float)rng.NextDouble() * 360f;
+                    Vector3 far = sb.Center + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 80f;
+                    Vector3 edge = sb.EdgePoint(far, 1.4f + (float)rng.NextDouble() * 1.5f);
+                    if (!UnityEngine.AI.NavMesh.SamplePosition(edge + Vector3.up * 2f, out var hit, 3f, streetMask)) continue;
+                    AddExtra(root, kinds[rng.Next(kinds.Count)], hit.position, Flat(sb.Center - hit.position).normalized, 0f, 0f, true, rng);
+                }
+            Debug.Log($"[Intro] horde: {extras.Count} figures ({extras.FindAll(e => e.fence).Count} at the fence)");
+        }
+
+        // fixed: the same streets every match
+        const int clockSeed = 4747;
+
+        void AddExtra(Transform root, GameObject prefab, Vector3 at, Vector3 dir, float speed, float animSpeed, bool fence, System.Random rng)
+        {
+            var model = prefab.transform.Find("Model");
+            var rot = Quaternion.LookRotation(dir.sqrMagnitude > 0.01f ? dir : Vector3.forward, Vector3.up);
+            Vector3 scale = Vector3.Scale(prefab.transform.localScale, model.localScale);
+            var go = Instantiate(model.gameObject, at + rot * Vector3.Scale(prefab.transform.localScale, model.localPosition), rot * model.localRotation, root);
+            go.name = $"IntroZombie_{prefab.name}";
+            go.transform.localScale = scale;
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var anim = go.GetComponentInChildren<Animator>();
+            if (anim != null)
+            {
+                anim.applyRootMotion = false;
+                anim.SetFloat(ZombieRush.Zombie.ZombieAnimatorUtil.SpeedParam, animSpeed);
+                anim.speed = Mathf.Lerp(0.9f, 1.1f, (float)rng.NextDouble());
+                anim.Update((float)rng.NextDouble() * 2f);   // out of step with each other
+            }
+            extras.Add(new Extra { t = go.transform, anim = anim, dir = dir, speed = speed, fence = fence, nextSwing = (float)rng.NextDouble() * 2f });
+        }
+
+        void UpdateHorde()
+        {
+            if (frameStep <= 0f) return;
+            foreach (var e in extras)
+            {
+                if (e.t == null) continue;
+                if (e.fence)
+                {
+                    // clawing at the fence now and then
+                    if (clock >= e.nextSwing && e.anim != null) { e.anim.SetTrigger(ZombieRush.Zombie.ZombieAnimatorUtil.AttackParam); e.nextSwing = clock + 1.6f + Mathf.Repeat(e.t.position.x, 1.5f); }
+                    continue;
+                }
+                e.t.position += e.dir * e.speed * frameStep;
+            }
+        }
+
 
         /// Pulls a camera spot back inside the fight zone, `margin` metres in from its wall (out of the mist).
         Vector3 InsideZone(Vector3 p, float margin)
@@ -1158,6 +1308,7 @@ namespace ZombieRush.Effects
             if (s.body != null) s.body.enabled = false;
             sitters.Add(s);
             PlaceSitter(s);
+            if (!Config.showRiders) HideRider(who);
             return true;
         }
 
@@ -1210,8 +1361,26 @@ namespace ZombieRush.Effects
             }
         }
 
+        readonly List<Renderer> hiddenRiders = new List<Renderer>();
+
+        /// Aboard but unseen: forceRenderingOff, which nothing else in the game touches, so view switches and gun
+        /// poses that turn renderers on and off can't bring them back mid-intro.
+        void HideRider(Transform who)
+        {
+            foreach (var r in who.GetComponentsInChildren<Renderer>(true))
+                if (!r.forceRenderingOff) { r.forceRenderingOff = true; hiddenRiders.Add(r); }
+        }
+
+        /// Brings the hidden riders into view: only the renderers the intro hid.
+        void ShowRiders()
+        {
+            foreach (var r in hiddenRiders) if (r != null) r.forceRenderingOff = false;
+            hiddenRiders.Clear();
+        }
+
         void StopMoves()
         {
+            ShowRiders();
             foreach (var s in sitters)
             {
                 if (s.graph.IsValid()) s.graph.Destroy();
@@ -1247,17 +1416,79 @@ namespace ZombieRush.Effects
             if (body != null) body.enabled = true;
         }
 
+        // ------------------------------------------------------------------ sound
+
+        const string VoicePath = "ZombieRush/Cutscene/Voice/", WindPath = "ZombieRush/Cutscene/Intro_Wind", NvOnPath = "ZombieRush/Cutscene/Intro_NvOn";
+        /// Seconds from the radio key click to the first word.
+        const float VoiceDelay = 0.08f;
+        AudioSource radio, wind;
+        readonly Dictionary<string, AudioClip> voices = new Dictionary<string, AudioClip>();
+        bool nvOnPlayed;
+
+        /// The radio (2D, the spoken lines) and the wind through the door (2D loop); the clips from Resources.
+        void MakeSound()
+        {
+            radio = gameObject.AddComponent<AudioSource>();
+            radio.playOnAwake = false; radio.spatialBlend = 0f; radio.priority = 16;
+            var windClip = Resources.Load<AudioClip>(WindPath);
+            wind = gameObject.AddComponent<AudioSource>();
+            wind.playOnAwake = false; wind.spatialBlend = 0f; wind.loop = true; wind.clip = windClip; wind.volume = 0f;
+            if (windClip != null) wind.Play();
+        }
+
+        /// A line's spoken take ({n} = how many ride), or null when it has none or the file is missing.
+        AudioClip VoiceFor(IntroConfig.Line line)
+        {
+            if (string.IsNullOrEmpty(line.voice)) return null;
+            string id = line.voice.Replace("{n}", Mathf.Clamp(Mathf.Max(1, sitters.Count), 1, 4).ToString());
+            if (!voices.TryGetValue(id, out var clip)) voices[id] = clip = Resources.Load<AudioClip>(VoicePath + id);
+            return clip;
+        }
+
+        void UpdateSound()
+        {
+            var cfg = Config;
+            float sfx = GameSettings.SfxVolume;
+            // the goggles power up as the picture comes on
+            if (!nvOnPlayed && clock >= cfg.holdBlack)
+            {
+                nvOnPlayed = true;
+                var nv = Resources.Load<AudioClip>(NvOnPath);
+                if (nv != null) ZombieRush.Audio.SoundManager.PlayUI(nv, cfg.nvOnVolume * sfx);
+            }
+            // wind while the camera leans out of the open door; none on the pad camera or on black
+            if (wind != null)
+            {
+                float target = shot < 2 && clock < cfg.fadeOut ? cfg.windVolume * sfx : 0f;
+                wind.volume = Mathf.MoveTowards(wind.volume, target, Time.deltaTime * 1.5f);
+            }
+        }
+
         Text[] styleTexts;
         readonly string[] words = new string[4];
         readonly float[] alpha = new float[4];
+        IntroConfig.Line lastRadio;
+        bool feedOn;
+        TimeSpan feedStart;
 
         void UpdateOverlay()
         {
             var cfg = Config;
             float black = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((clock - cfg.fadeOut) / Mathf.Max(0.01f, cfg.fadeOutTime)));
-            float bars = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(clock / 1.2f));
-            overlay.SetBars(bars);
-            overlay.fader.color = new Color(0f, 0f, 0f, Mathf.Max(1f - Mathf.SmoothStep(0f, 1f, (clock - cfg.holdBlack) / 1.4f), black));
+            overlay.SetBars(0f);   // a camera feed fills the screen: no letterbox
+            // the picture comes up out of static after the first held-black moment, and goes out into static then black
+            float open = Mathf.Clamp01((clock - cfg.holdBlack) / 0.35f);
+            overlay.fader.color = new Color(0f, 0f, 0f, Mathf.Max(1f - open, black));
+            bool feed = black < 0.98f && clock >= cfg.holdBlack;
+            if (feed != feedOn) { feedOn = feed; overlay.SetFeed(feed); }
+            if (feed)
+            {
+                float stat = Mathf.Max(cfg.cutStatic * (1f - Mathf.Clamp01((clock - cfg.holdBlack) / cfg.cutStaticTime)),   // signal acquired
+                                       cfg.cutStatic * (1f - Mathf.Clamp01((clock - cutAt) / cfg.cutStaticTime)));            // a cut
+                stat = Mathf.Max(stat, 0.6f * Mathf.Clamp01((clock - cfg.fadeOut) / Mathf.Max(0.01f, cfg.fadeOutTime)));   // signal fading out
+                overlay.SetStatic(stat * (1f - black));
+                UpdateFeedHud();
+            }
             if (rotorSound != null) rotorSound.volume = cfg.rotorVolume * GameSettings.SfxVolume * Mathf.Lerp(1f, cfg.rotorVolumeOnBlack, black);
 
             var texts = styleTexts ??= new[] { caption, title, orders, ordersSub };   // by IntroConfig.Style
@@ -1268,21 +1499,66 @@ namespace ZombieRush.Effects
                 bool crew = squad && sitters.Count > 1;   // a squad match with no stand-ins aboard reads as solo
                 if (line.who == IntroConfig.Who.Solo && crew || line.who == IntroConfig.Who.Squad && !crew) continue;
                 int i = (int)line.style;
-                alpha[i] = Mathf.Clamp01((clock - line.at) / 0.6f) * Mathf.Clamp01((line.until - clock) / 0.6f);
-                // the speaker's name carries its own colour, so it gets the line's fade in its alpha too
-                var sc = cfg.speakerColor; sc.a *= alpha[i];
-                words[i] = string.IsNullOrEmpty(line.speaker) ? Fill(line.text)
-                         : $"<color=#{ColorUtility.ToHtmlStringRGBA(sc)}>{line.speaker}:</color>  {Fill(line.text)}";
+                string text = Fill(line.text);
+                if (line.style == IntroConfig.Style.Caption)
+                {
+                    // a radio line: the spoken take; the words type out as they are spoken
+                    // (a line with no take at typeSpeed), a block cursor while they type
+                    var voice = VoiceFor(line);
+                    if (lastRadio != line)
+                    {
+                        lastRadio = line;
+                        if (voice != null && radio != null) { radio.Stop(); radio.clip = voice; radio.volume = cfg.voiceVolume * GameSettings.SfxVolume; radio.PlayDelayed(VoiceDelay); }
+                    }
+                    float spoken = voice != null ? Mathf.Clamp01((clock - line.at - VoiceDelay) / Mathf.Max(0.2f, voice.length - 0.25f)) : -1f;
+                    int shown = spoken >= 0f ? Mathf.CeilToInt(text.Length * spoken)
+                                             : Mathf.FloorToInt((clock - line.at) * cfg.typeSpeed);
+                    shown = Mathf.Clamp(shown, 0, text.Length);
+                    bool typing = shown < text.Length;
+                    alpha[i] = Mathf.Clamp01((line.until - clock) / 0.3f);
+                    var sc = cfg.speakerColor; sc.a *= alpha[i];
+                    string cursor = typing || Mathf.Repeat(clock * 2.5f, 1f) < 0.5f ? "_" : " ";
+                    words[i] = (string.IsNullOrEmpty(line.speaker) ? "" : $"<color=#{ColorUtility.ToHtmlStringRGBA(sc)}>[{line.speaker}]</color>  ")
+                             + text.Substring(0, shown) + cursor;
+                }
+                else
+                {
+                    alpha[i] = Mathf.Clamp01((clock - line.at) / 0.35f) * Mathf.Clamp01((line.until - clock) / 0.5f);
+                    words[i] = text;
+                }
             }
             for (int i = 0; i < texts.Length; i++) { texts[i].text = words[i] ?? ""; SetAlpha(texts[i], alpha[i]); }
-            title.rectTransform.localScale = Vector3.one * (1f + 0.04f * (1f - alpha[(int)IntroConfig.Style.Title]));   // settles in as it fades up
-            SetAlpha(skipHint, Mathf.Clamp01((clock - 1.5f) / 1f) * 0.75f * bars);
+            orders.rectTransform.localScale = Vector3.one * (1f + 0.06f * (1f - alpha[(int)IntroConfig.Style.Orders]));   // stamps in
+            SetAlpha(skipHint, Mathf.Clamp01((clock - 1.5f) / 1f) * 0.75f);
 
             // the landing thump
             if (!touched && clock >= cfg.heliTouchdown) { touched = true; CameraShake.AddAt(pad, cfg.touchdownShake, 40f); }
         }
 
         static void SetAlpha(Text t, float a) { var c = t.color; c.a = a; t.color = c; }
+
+        /// The feed's live readouts: which camera, the clock, the helicopter's height, speed and heading, the REC blink.
+        void UpdateFeedHud()
+        {
+            var cfg = Config;
+            bool onPad = shot >= 2;
+            if (overlay.feedLabel != null) overlay.feedLabel.text = onPad ? cfg.feedPad : cfg.feedGunner;
+            if (overlay.clockText != null)
+            {
+                if (feedStart == default && !TimeSpan.TryParse(cfg.feedClock, out feedStart)) feedStart = new TimeSpan(23, 47, 12);
+                var now = feedStart + TimeSpan.FromSeconds(clock);
+                overlay.clockText.text = $"{cfg.feedDay}  {now.Hours:00}:{now.Minutes:00}:{now.Seconds:00}";
+            }
+            if (overlay.telemetry != null)
+            {
+                Vector3 v = (HeliAt(clock + 0.1f) - HeliAt(Mathf.Max(0f, clock - 0.1f))) / 0.2f;
+                float hdg = Mathf.Repeat(heli.eulerAngles.y, 360f);
+                overlay.telemetry.text = onPad ? $"PAD 01   WIND 04KT   FENCE LIVE"
+                                             : $"ALT {Mathf.Max(0f, heli.position.y - pad.y):000}M   SPD {Flat(v).magnitude * 3.6f:000}KM/H   HDG {hdg:000}";
+            }
+            if (overlay.status != null) overlay.status.text = onPad ? "NV GEN3   FIXED" : "NV GEN3   ZOOM x1";
+            if (overlay.recDot != null) { var c = overlay.recDot.color; c.a = Mathf.Repeat(clock, 1f) < 0.6f ? 1f : 0.15f; overlay.recDot.color = c; }
+        }
 
         /// A line's text with {riders} (how many ride, as a word) and {waves} (waves per zone expansion) filled in.
         string Fill(string text)
@@ -1296,7 +1572,7 @@ namespace ZombieRush.Effects
             return text.Replace("{riders}", riders).Replace("{waves}", waves.ToString());
         }
 
-        string Wobble() => $"flight wobble {(wobbleFrames > 0 ? wobbleSum / wobbleFrames : 0f):0.00} deg/s per frame over {wobbleFrames} frames; landing: biggest frame-to-frame change in vertical acceleration {landAccelJump:0.00} m/s2, in pitch rate {landPitchJump:0.00} deg/s; turning: fastest {landYawRate:0.0} deg/s, biggest frame-to-frame change {landYawJump:0.00} deg/s, most bank {landRoll:0.0} deg ({landFrames} frames); landing camera: biggest frame-to-frame change in speed {camJump:0.00} m/s, longest frame {longestFrame:0.000} s; lowest gap over a roof {(roofGap < 1e6f ? roofGap.ToString("0.0") : "-")} m; fly-by view blocked {flyByBlocked} of {Mathf.FloorToInt(Config.shotCabin / 0.5f) + 1} checks; path {pathTotal:0} m";
+        string Wobble() => $"flight wobble {(wobbleFrames > 0 ? wobbleSum / wobbleFrames : 0f):0.00} deg/s per frame over {wobbleFrames} frames; landing: biggest frame-to-frame change in vertical acceleration {landAccelJump:0.00} m/s2, in pitch rate {landPitchJump:0.00} deg/s; turning: fastest {landYawRate:0.0} deg/s, biggest frame-to-frame change {landYawJump:0.00} deg/s, most bank {landRoll:0.0} deg ({landFrames} frames); landing camera: biggest frame-to-frame change in speed {camJump:0.00} m/s, longest frame {longestFrame:0.000} s; lowest gap over a roof {(roofGap < 1e6f ? roofGap.ToString("0.0") : "-")} m; path {pathTotal:0} m; horde {extras.Count} figures";
 
         /// What skipped the intro (for the log): the keys typed, mouse buttons, touches.
         static string SkipCause()

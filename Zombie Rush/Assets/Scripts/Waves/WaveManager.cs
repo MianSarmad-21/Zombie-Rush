@@ -22,11 +22,11 @@ namespace ZombieRush.Waves
         public static WaveManager Instance { get; private set; }
 
         [Header("Spawning")]
-        [Tooltip("Zombie types; each is eligible from its minWave and picked by weight.")]
+        [Tooltip("Used only when the ZombieRosterConfig (Resources) lists no zombies: each type is eligible from its minWave and picked by weight.")]
         public ZombieSpawnEntry[] zombieTypes;
         public Transform[] spawnPoints;
-        public int baseZombiesPerWave = 5;
-        public int extraZombiesPerWave = 2;
+        public int baseZombiesPerWave = 8;
+        public int extraZombiesPerWave = 3;
         public float timeBetweenSpawns = 0.8f;
 
         [Header("Spawn placement")]
@@ -225,7 +225,7 @@ namespace ZombieRush.Waves
             if (spawnPoints != null)
                 foreach (var p in spawnPoints) hasPoint |= p != null;
 
-            bool hasPrefab = false;
+            bool hasPrefab = ZombieRosterConfig.Current.HasZombies;
             if (zombieTypes != null)
                 foreach (var t in zombieTypes) hasPrefab |= t != null && t.prefab != null;
 
@@ -237,12 +237,11 @@ namespace ZombieRush.Waves
         IEnumerator Prewarm()
         {
             if (prewarmPerType <= 0) yield break;
-            foreach (var t in zombieTypes)
+            foreach (var prefab in SpawnPrefabs())
             {
-                if (t == null || t.prefab == null) continue;
-                while (pool.FreeCount(t.prefab) < prewarmPerType)
+                while (pool.FreeCount(prefab) < prewarmPerType)
                 {
-                    pool.Prewarm(t.prefab, pool.FreeCount(t.prefab) + 1);
+                    pool.Prewarm(prefab, pool.FreeCount(prefab) + 1);
                     yield return null; // one per frame keeps startup smooth
                 }
             }
@@ -260,8 +259,10 @@ namespace ZombieRush.Waves
         bool SpawnZombieAt(Transform point, GameObject forced = null, BossWaveConfig boss = null)
         {
             if (point == null) return false;
-            var prefab = forced != null ? forced : PickZombiePrefab();
+            bool elite = false;
+            var prefab = forced != null ? forced : PickZombiePrefab(out elite);
             if (prefab == null) return false;
+            var roster = ZombieRosterConfig.Current;
 
             // Each zombie gets its own checked spot around the pad, so a wave doesn't stack
             // on one point and nobody surfaces inside a building or a walled-off pocket.
@@ -288,12 +289,18 @@ namespace ZombieRush.Waves
             if (zombie == null) return false;
 
             // pooled zombies are shared by bosses and normal spawns: the size is set every time
-            zombie.transform.localScale = prefab.transform.localScale * (boss != null ? boss.scale : 1f);
+            zombie.transform.localScale = prefab.transform.localScale * (boss != null ? boss.scale : elite ? roster.eliteScale : 1f);
 
             var b = WaveScaling.Balance;
             float healthMultiplier = b.ZombieHealth(CurrentWave) * Difficulty.HealthMultiplier(PlayerCount);
             if (boss != null) healthMultiplier *= boss.healthMultiplier * (1f + boss.healthGrowthPerBoss * bossesSpawned);
+            if (elite) healthMultiplier *= roster.eliteHealthMultiplier;
             zombie.ResetForSpawn(healthMultiplier);
+            if (elite)
+            {
+                zombie.SetElite(true, roster.eliteTint);
+                zombie.CoinMultiplier = roster.eliteCoinMultiplier;
+            }
             if (boss != null)
             {
                 zombie.IsBoss = true;
@@ -304,8 +311,8 @@ namespace ZombieRush.Waves
             var ai = zombie.GetComponent<ZombieAI>();
             if (ai != null)
             {
-                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave) * (boss != null ? boss.damageMultiplier : 1f);
-                ai.speedMultiplier = b.ZombieSpeed(CurrentWave) * (boss != null ? boss.speedMultiplier : 1f);
+                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave) * (boss != null ? boss.damageMultiplier : elite ? roster.eliteDamageMultiplier : 1f);
+                ai.speedMultiplier = b.ZombieSpeed(CurrentWave) * (boss != null ? boss.speedMultiplier : elite ? roster.eliteSpeedMultiplier : 1f);
                 ai.alwaysHunt = true; // wave zombies may surface beyond sight range; they must never idle and stall the wave
             }
 
@@ -429,8 +436,25 @@ namespace ZombieRush.Waves
         static Vector3 PlayerPosition(Vector3 fallback) =>
             ZombieRush.Player.PlayerHealth.Instance != null ? ZombieRush.Player.PlayerHealth.Instance.transform.position : fallback;
 
-        GameObject PickZombiePrefab()
+        /// Every zombie type this match can spawn: the roster's, or zombieTypes when the roster is empty.
+        System.Collections.Generic.IEnumerable<GameObject> SpawnPrefabs()
         {
+            var roster = ZombieRosterConfig.Current;
+            if (roster.HasZombies)
+            {
+                foreach (var z in roster.zombies) if (z != null && z.prefab != null) yield return z.prefab;
+                yield break;
+            }
+            if (zombieTypes == null) yield break;
+            foreach (var t in zombieTypes) if (t != null && t.prefab != null) yield return t.prefab;
+        }
+
+        GameObject PickZombiePrefab(out bool elite)
+        {
+            elite = false;
+            // the roster (ZombieRosterConfig): a new type joins every few waves, then their elites
+            var roster = ZombieRosterConfig.Current;
+            if (roster.HasZombies) return roster.Pick(CurrentWave, out elite);
             if (zombieTypes == null) return null;
 
             float total = 0f;

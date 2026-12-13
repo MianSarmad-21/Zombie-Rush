@@ -29,6 +29,21 @@ namespace ZombieRush.Effects
         public Text ordersSub;
         public Text skipHint;
 
+        [Header("Night-vision camera feed (built by Zombie Rush > UI > Build Intro Camera HUD)")]
+        [Tooltip("Everything of the camera feed: frame corners, REC, clock, telemetry, scanlines, static.")]
+        public GameObject camHud;
+        [Tooltip("Thin dark lines over the picture; tiled to the screen height.")]
+        public RawImage scanlines;
+        [Tooltip("Full-screen static, shown in bursts when the feed cuts.")]
+        public RawImage noise;
+        public Text feedLabel;
+        public Text clockText;
+        public Text telemetry;
+        public Text status;
+        public Graphic recDot;
+        [Tooltip("Screen pixels from one scanline to the next (at 1080 high).")]
+        public float scanlinePixels = 3f;
+
         Canvas canvas;
         float fadeSeconds, fadeTime = -1f;
 
@@ -52,6 +67,7 @@ namespace ZombieRush.Effects
                 if (t != null) { t.text = ""; var c = t.color; c.a = 0f; t.color = c; }
             if (skipHint != null) skipHint.text = skipText;
             if (fader != null) fader.color = Color.black;
+            SetFeed(false);
         }
 
         /// Letterbox bars: 0 = gone, 1 = fully in.
@@ -62,9 +78,34 @@ namespace ZombieRush.Effects
             if (barBottom != null) { barBottom.anchorMin = Vector2.zero; barBottom.anchorMax = new Vector2(1f, h); barBottom.offsetMin = barBottom.offsetMax = Vector2.zero; }
         }
 
+        /// Camera feed on or off (the HUD over the picture; static cleared).
+        public void SetFeed(bool on)
+        {
+            if (camHud != null) camHud.SetActive(on);
+            SetStatic(0f);
+            if (on && scanlines != null)
+            {
+                // the texture is one line's period (a dark row, then clear rows): repeat it once per line
+                float periods = Mathf.Max(1f, 1080f / Mathf.Max(1f, scanlinePixels));
+                scanlines.uvRect = new Rect(0f, 0f, 1f, periods);
+            }
+        }
+
+        /// Static over the picture, 0..1; its grain jumps every frame while it shows.
+        public void SetStatic(float amount)
+        {
+            if (noise == null) return;
+            bool show = amount > 0.001f;
+            if (noise.gameObject.activeSelf != show) noise.gameObject.SetActive(show);
+            if (!show) return;
+            var c = noise.color; c.a = Mathf.Clamp01(amount); noise.color = c;
+            noise.uvRect = new Rect(Random.value, Random.value, 1.6f, 0.9f);
+        }
+
         /// The intro is over: hide its screen and fade play in from black over `seconds` (0 = no fade).
         public void End(float seconds)
         {
+            SetFeed(false);
             SetBars(0f);
             foreach (var t in new[] { title, caption, orders, ordersSub, skipHint }) if (t != null) t.text = "";
             if (fader != null) fader.color = Color.clear;

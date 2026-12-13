@@ -13,6 +13,8 @@ namespace ZombieRush.UI
     /// equips it (or unlocks it at the level it asks for). Skins, ownership and the equipped look come from the
     /// cosmetics side (GunSkinCatalog, GunSkins); a skin with a price is bought with the Wallet's coins (or gems) through
     /// GunSkins.TryBuy and worn at once, the button greyed while the wallet is short.
+    /// A skin's look comes in a download pack (SkinPacks): an owned skin whose pack isn't on the device shows
+    /// DOWNLOAD with the pack's size, then the progress; a skin bought before its pack is there downloads it, then is worn.
     public class SkinsMenuUI : MonoBehaviour
     {
         [Serializable]
@@ -84,6 +86,19 @@ namespace ZombieRush.UI
         public string ownedWord = "OWNED";
         public string lockedWord = "LOCKED";
 
+        [Header("Download packs")]
+        [Tooltip("{0} = the pack's size, e.g. 14 MB.")]
+        public string downloadFormat = "DOWNLOAD  {0}";
+        [Tooltip("{0} = percent done.")]
+        public string downloadingFormat = "DOWNLOADING  {0:0}%";
+        public string checkingWord = "CHECKING...";
+        public string retryWord = "TRY AGAIN";
+        public string downloadFailedWord = "DOWNLOAD FAILED. CHECK YOUR CONNECTION";
+        [Tooltip("Note under the name when the pack isn't on the device. {0} = pack name.")]
+        public string packNoteFormat = "IN THE {0} PACK";
+        [Tooltip("Card state when the skin is owned but its pack isn't on the device.")]
+        public string notDownloadedWord = "DOWNLOAD";
+
         Action onClosed;
         int tabIndex;
         string pickedId = "";   // "" = the standard look
@@ -107,12 +122,24 @@ namespace ZombieRush.UI
         {
             GunSkins.Changed += OnSkinsChanged;
             Wallet.Changed += OnWalletChanged;
+            SkinPacks.Changed += OnPackChanged;
         }
 
         void OnDisable()
         {
             GunSkins.Changed -= OnSkinsChanged;
             Wallet.Changed -= OnWalletChanged;
+            SkinPacks.Changed -= OnPackChanged;
+        }
+
+        void OnPackChanged(string packId) { if (IsOpen && tabs.Length > 0) Rebuild(); }
+
+        // the progress on the button while the picked skin's pack downloads
+        void Update()
+        {
+            var s = IsOpen && tabs.Length > 0 ? Picked() : null;
+            if (s == null || SkinPacks.StateOf(s.pack) != SkinPacks.State.Downloading || actionLabel == null) return;
+            actionLabel.text = string.Format(downloadingFormat, SkinPacks.Progress(s.pack) * 100f);
         }
 
         void OnWalletChanged(int coins, int gems) { if (IsOpen && tabs.Length > 0) ShowPicked(); }
@@ -126,6 +153,7 @@ namespace ZombieRush.UI
         {
             onClosed = closed;
             if (root != null) root.SetActive(true);
+            SkinPacks.CheckAll();
             PickTab(Mathf.Clamp(tabIndex, 0, Mathf.Max(0, tabs.Length - 1)));
         }
 
@@ -171,7 +199,9 @@ namespace ZombieRush.UI
             var go = Instantiate(cardTemplate, list);
             go.name = "Card_" + (id == "" ? "standard" : id);
             Set(go.transform, "Name", title);
-            Set(go.transform, "State", equipped ? equippedWord : owned ? ownedWord : lockedWord);
+            var skin = id == "" ? null : GunSkinCatalog.Current.Find(id);
+            bool here = skin == null || SkinPacks.StateOf(skin.pack) == SkinPacks.State.Ready;
+            Set(go.transform, "State", equipped ? equippedWord : owned ? (here ? ownedWord : notDownloadedWord) : lockedWord);
             var ic = Find<Image>(go.transform, "Icon");
             if (ic != null) { ic.sprite = icon; ic.enabled = icon != null; ic.preserveAspect = true; }
             var bar = Find<Image>(go.transform, "Rarity");
@@ -222,8 +252,10 @@ namespace ZombieRush.UI
 
             bool owned = s == null || GunSkins.IsOwned(s.id);
             bool isEquipped = pickedId == equipped;
+            var pack = s != null ? SkinPacks.StateOf(s.pack) : SkinPacks.State.Ready;
             string label; bool can;
-            if (owned) { label = isEquipped ? equippedWord : equipWord; can = !isEquipped; }
+            if (owned && pack != SkinPacks.State.Ready) { DownloadButton(s, pack, out label, out can); }
+            else if (owned) { label = isEquipped ? equippedWord : equipWord; can = !isEquipped; }
             else if (s.unlockLevel > 0)
             {
                 int level = PlayerProfile.Level(out _, out _);
@@ -255,16 +287,56 @@ namespace ZombieRush.UI
             if (actionButton != null) actionButton.interactable = can;
         }
 
+        /// The action button for an owned skin whose pack isn't on the device: its size, the progress, or try again.
+        void DownloadButton(GunSkin s, SkinPacks.State pack, out string label, out bool can)
+        {
+            var info = GunSkinCatalog.Current.Pack(s.pack);
+            if (previewNote != null && info != null) previewNote.text = string.Format(packNoteFormat, info.displayName.ToUpperInvariant());
+            switch (pack)
+            {
+                case SkinPacks.State.NotDownloaded:
+                    label = string.Format(downloadFormat, SizeText(SkinPacks.SizeOf(s.pack))); can = true; return;
+                case SkinPacks.State.Downloading:
+                    label = string.Format(downloadingFormat, SkinPacks.Progress(s.pack) * 100f); can = false; return;
+                case SkinPacks.State.Failed:
+                    label = retryWord; can = true;
+                    if (previewNote != null) { previewNote.text = downloadFailedWord; previewNote.color = shortColor; }
+                    return;
+                default:
+                    label = checkingWord; can = false; return;
+            }
+        }
+
+        static string SizeText(long bytes) =>
+            bytes >= 1 << 20 ? $"{bytes / 1048576f:0} MB" : $"{Mathf.Max(1, bytes / 1024)} KB";
+
+        /// Downloads the skin's pack, then puts the skin on.
+        void DownloadThenEquip(string key, string id, string packId)
+        {
+            SkinPacks.Download(packId, ok =>
+            {
+                if (ok) GunSkins.Equip(key, id);
+                if (IsOpen) Rebuild();
+            });
+            ShowPicked();
+        }
+
         void Act()
         {
             var tab = tabs[tabIndex];
             var s = Picked();
+            if (s != null && GunSkins.IsOwned(s.id) && SkinPacks.StateOf(s.pack) != SkinPacks.State.Ready)
+            {
+                DownloadThenEquip(tab.weaponKey, s.id, s.pack);
+                return;
+            }
             if (s != null && !GunSkins.IsOwned(s.id))
             {
                 if (s.unlockLevel > 0)
                 {
                     if (PlayerProfile.Level(out _, out _) < s.unlockLevel) return;
                     GunSkins.Grant(s.id);
+                    if (SkinPacks.StateOf(s.pack) != SkinPacks.State.Ready) { DownloadThenEquip(tab.weaponKey, s.id, s.pack); return; }
                 }
                 else
                 {
@@ -275,6 +347,7 @@ namespace ZombieRush.UI
                     {
                         if (result == BuyResult.Bought || result == BuyResult.AlreadyOwned)
                         {
+                            if (SkinPacks.StateOf(s.pack) != SkinPacks.State.Ready) { DownloadThenEquip(key, id, s.pack); Rebuild(); return; }
                             GunSkins.Equip(key, id);
                             Rebuild();
                             return;

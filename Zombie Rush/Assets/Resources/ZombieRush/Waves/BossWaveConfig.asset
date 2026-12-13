@@ -17,7 +17,7 @@ MonoBehaviour:
   bossName: THE BRUTE
   announceSubtitle: A GIANT IS LEADING THE HORDE
   scale: 1.55
-  healthMultiplier: 9
+  healthMultiplier: 4
   healthGrowthPerBoss: 0.35
   damageMultiplier: 1.6
   speedMultiplier: 0.9

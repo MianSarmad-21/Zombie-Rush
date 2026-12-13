@@ -22,7 +22,7 @@ namespace ZombieRush.Data
         [Tooltip("Size of the boss compared to its normal zombie.")]
         [Min(1f)] public float scale = 1.55f;
         [Tooltip("Health compared to a normal zombie of its type on the same wave.")]
-        [Min(1f)] public float healthMultiplier = 9f;
+        [Min(1f)] public float healthMultiplier = 4f;
         [Tooltip("Extra health per boss already beaten this match (0.25 = each boss 25% tougher than the last).")]
         [Min(0f)] public float healthGrowthPerBoss = 0.35f;
         [Tooltip("Damage compared to a normal zombie of its type on the same wave.")]

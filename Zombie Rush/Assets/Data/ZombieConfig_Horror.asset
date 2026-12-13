@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   zombieName: Horror
   maxHealth: 400
-  moveSpeed: 1.1
+  moveSpeed: 1.5
   chaseSpeed: 2.6
   runDistance: 10
   attackReach: 0.75

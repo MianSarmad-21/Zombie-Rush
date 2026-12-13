@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: pistol
   icon: {fileID: 21300000, guid: 6a49520712303124d9b6fbdb1bdb6817, type: 3}
   rarity: 3
+  pack: worngold
   coinPrice: 10000
   gemPrice: 450
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
-    to: {fileID: 2100000, guid: a8e127a1a3485974696357d6c5eb6193, type: 2}
   - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
-    to: {fileID: 2100000, guid: 0e6b1ad70fcac7b4b90f45fce38282a3, type: 2}
   fx:
     enabled: 0
     glow: 0

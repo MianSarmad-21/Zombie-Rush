@@ -238,6 +238,7 @@ namespace ZombieRush.Audio
         {
             if (library == null) return null;
             if (!gameplay) return library.menuMusic;
+            if (ZombieRush.Effects.IntroCutscene.Playing) return null;   // the intro has its own sound: radio, rotor, wind
             return combat && library.combatMusic != null ? library.combatMusic : library.gameMusic;
         }
 

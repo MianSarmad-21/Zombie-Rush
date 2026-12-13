@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b29614b103200874990e6d2e712f4fb6, type: 3}
+  m_Name: Look_Pistol_WornGold
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkinLook
+  materials:
+  - {fileID: 2100000, guid: a8e127a1a3485974696357d6c5eb6193, type: 2}
+  - {fileID: 2100000, guid: 0e6b1ad70fcac7b4b90f45fce38282a3, type: 2}

@@ -10,15 +10,17 @@ namespace ZombieRush.EditorTools
     /// of the size) at their own size; HDR images get HdrFormat up to HdrMax.
     ///   seen up close (player body, helicopter, FP arms): colour up to CloseColorMax, other maps up to MapMax
     ///   everything else: up to MapMax; metal/mask/occlusion maps up to SmallMapMax at the coarser SmallMapFormat
+    ///   small parts (bullets, shells: a few pixels on screen, even up close): up to TinyMax
     /// Never makes a texture bigger than its source. Menu: Zombie Rush/Build/Phone Texture Overrides.
     static class MobileTextureTools
     {
-        const int CloseColorMax = 2048, MapMax = 1024, SmallMapMax = 512;
+        const int CloseColorMax = 2048, MapMax = 1024, SmallMapMax = 512, TinyMax = 512;
         const TextureImporterFormat Format = TextureImporterFormat.ASTC_6x6, SmallMapFormat = TextureImporterFormat.ASTC_8x8;
         const TextureImporterFormat UiFormat = TextureImporterFormat.ASTC_4x4, HdrFormat = TextureImporterFormat.ASTC_HDR_6x6;
         const int HdrMax = 2048;
         static readonly string[] CloseUp = { "HavenSurvivor", "Helicopter", "FPArms" };
         static readonly string[] SmallMapWords = { "MetalSmooth", "Metallic", "Mask", "Occlusion", "Roughness" };
+        static readonly string[] TinyWords = { "_Bullet_", "_Shell_", "_Shell2_" };
         static readonly string[] SkipWords = { "/_Archive/", "/Editor/", "_orig.", "_v1." };
         static readonly string[] HdrExtensions = { ".exr", ".hdr" };
         /// Lettering that must stay sharp: keeps its full size (still compressed).
@@ -62,6 +64,7 @@ namespace ZombieRush.EditorTools
                     bool small = SmallMapWords.Any(w => System.IO.Path.GetFileName(path).Contains(w));
                     bool color = ti.textureType == TextureImporterType.Default && ti.sRGBTexture && !small;
                     int max = close ? (color ? CloseColorMax : MapMax) : small ? SmallMapMax : MapMax;
+                    if (TinyWords.Any(w => System.IO.Path.GetFileName(path).Contains(w))) max = TinyMax;
                     if (KeepFull.Any(path.Contains)) max = CloseColorMax;
                     max = Mathf.Min(max, Mathf.Max(32, Mathf.NextPowerOfTwo(src)));
                     ap.overridden = true;

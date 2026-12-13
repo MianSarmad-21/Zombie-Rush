@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: cf1efe5e5c32f8447817103f0289af7a, type: 3}
   rarity: 2
+  pack: toxicglow
   coinPrice: 6000
   gemPrice: 300
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
-    to: {fileID: 2100000, guid: ba975b3a5bae9b94b8bc483f33fdae2d, type: 2}
   - from: {fileID: 2100000, guid: f2d4891900645fc458d586195ce3c8b8, type: 2}
-    to: {fileID: 2100000, guid: 1c6eea90495e5634b9cddaa6b409b876, type: 2}
   fx:
     enabled: 0
     glow: 0

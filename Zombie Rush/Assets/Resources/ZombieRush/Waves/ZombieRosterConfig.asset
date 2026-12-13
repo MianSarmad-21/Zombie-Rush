@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecadbc06acf5b24890a486168fea063, type: 3}
+  m_Name: ZombieRosterConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.ZombieRosterConfig
+  zombies:
+  - prefab: {fileID: 100000001, guid: 98b68410e79d56d4d8b1ceac07996e41, type: 3}
+    displayName: WANDERER
+    description: Slow and tough. It never stops coming.
+    portrait: {fileID: 21300000, guid: 44acabd60801bf740b3aa4dbb5d4fcfc, type: 3}
+    elitePortrait: {fileID: 21300000, guid: f0f8fbf96461abc409913e926f7d4d7e, type: 3}
+    accent: {r: 0.62, g: 0.85, b: 0.45, a: 1}
+    weight: 1
+  - prefab: {fileID: 100000001, guid: e2d0a1b42434ae54d8a647944ceb2016, type: 3}
+    displayName: RUNNER
+    description: Fast but fragile. Keep moving and shoot first.
+    portrait: {fileID: 21300000, guid: b2ad219f2839d8d4fa6e688e9f5359d8, type: 3}
+    elitePortrait: {fileID: 21300000, guid: da163634c78c92849bff2c498fada6f8, type: 3}
+    accent: {r: 1, g: 0.55, b: 0.15, a: 1}
+    weight: 0.6
+  - prefab: {fileID: 100000001, guid: 57f22fe9a1f4ebf44a185d2ae7ed4d72, type: 3}
+    displayName: BLOATER
+    description: Bursts when it gets close. Shoot it from a distance.
+    portrait: {fileID: 21300000, guid: 2f124428b70b3774fa3247b5e58329de, type: 3}
+    elitePortrait: {fileID: 21300000, guid: 57f097cf817a36945ae43663cd921a8d, type: 3}
+    accent: {r: 1, g: 0.78, b: 0.25, a: 1}
+    weight: 0.45
+  - prefab: {fileID: 100000001, guid: 57272c24e542b6b49bd8c495d305ed5a, type: 3}
+    displayName: TOXIC GHOUL
+    description: Spits acid from range. Break its line of sight.
+    portrait: {fileID: 21300000, guid: e2900f2fde1afa349b2471be5811b6c8, type: 3}
+    elitePortrait: {fileID: 21300000, guid: 691643d3d5c603d489806536fc741152, type: 3}
+    accent: {r: 0.55, g: 1, b: 0.2, a: 1}
+    weight: 0.45
+  - prefab: {fileID: 100000001, guid: 48a68082bfa67e74a95b12617275f215, type: 3}
+    displayName: HORROR
+    description: A giant that soaks up bullets. Empty your magazine.
+    portrait: {fileID: 21300000, guid: 6191e82fce557b144a68e62a5f811de1, type: 3}
+    elitePortrait: {fileID: 21300000, guid: 24646dac263a57549a4a09a5a0d7c337, type: 3}
+    accent: {r: 1, g: 0.22, b: 0.16, a: 1}
+    weight: 0.3
+  firstWave: 1
+  firstNewWave: 3
+  everyWaves: 3
+  debutWeightMultiplier: 3
+  elites: 1
+  eliteShare: 0.3
+  eliteDebutShare: 0.6
+  eliteHealthMultiplier: 2.2
+  eliteDamageMultiplier: 1.4
+  eliteSpeedMultiplier: 1.15
+  eliteScale: 1.15
+  eliteCoinMultiplier: 3
+  eliteTint: {r: 1, g: 0.62, b: 0.56, a: 1}
+  eliteCardTitle: ELITE ZOMBIE
+  eliteNameFormat: ELITE {0}
+  eliteDescription: Bigger, faster and twice as tough. Aim for the head.
+  eliteAccent: {r: 1, g: 0.22, b: 0.16, a: 1}
+  cardTitle: NEW ZOMBIE
+  cardWaveFormat: "JOINS THE HORDE  \xB7  WAVE {0}"
+  announceFirst: 0
+  cardHoldSeconds: 4.5
+  cardFadeSeconds: 0.35
+  portraitSize: 512
+  portraitBust: 0.34
+  portraitHeadroom: 0.17
+  portraitIdleState: Idle
+  portraitYaw: 18
+  portraitFov: 22
+  portraitPoseTime: 0.3
+  portraitKeyColor: {r: 1, g: 0.93, b: 0.85, a: 1}
+  portraitKeyIntensity: 1.25
+  portraitRimColor: {r: 1, g: 0.25, b: 0.15, a: 1}
+  portraitRimIntensity: 1.6
+  portraitAmbient: {r: 0.32, g: 0.33, b: 0.36, a: 1}

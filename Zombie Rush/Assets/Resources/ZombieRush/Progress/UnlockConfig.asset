@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.UnlockConfig
   guns:
   - weapon: {fileID: 11400000, guid: 3518b17ec0eac0347b5677359b03fdc2, type: 2}
-    wave: 3
-  - weapon: {fileID: 11400000, guid: ad880e5062de87d6aa6e7cc649730dd8, type: 2}
     wave: 5
-  grenadeWave: 2
+  - weapon: {fileID: 11400000, guid: ad880e5062de87d6aa6e7cc649730dd8, type: 2}
+    wave: 8
+  grenadeWave: 3
   gunOpenedText: "{0} UNLOCKED  \xB7  TAKE IT FROM THE BASE WALL"
   grenadesOpenedText: "GRENADES UNLOCKED  \xB7  TAKE THEM FROM THE BASE WALL"
   gunLockedText: '{0} UNLOCKS AT WAVE {1}'

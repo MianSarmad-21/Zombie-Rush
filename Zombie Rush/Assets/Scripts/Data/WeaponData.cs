@@ -12,6 +12,8 @@ namespace ZombieRush.Data
         public string weaponName = "Weapon";
         [Tooltip("HUD icon (white on transparent).")]
         public Sprite icon;
+        [Tooltip("Big side-view picture of the gun, muzzle right (the workbench panel). Empty: the HUD icon.")]
+        public Sprite picture;
         public float damage = 25f;
         public float fireRate = 8f; // rounds per second
         public float range = 100f;

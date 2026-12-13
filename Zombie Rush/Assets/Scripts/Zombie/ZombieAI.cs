@@ -509,7 +509,7 @@ namespace ZombieRush.Zombie
                     RouteNote = "target off walk map";
                 else if (toBreach && FlatDistance(transform.position, to) <= BaseGates.Instance.config.breachReach)
                     RouteNote = "through the gate";   // at the gate: straight in
-                else if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) || path.status == NavMeshPathStatus.PathInvalid) RouteNote = "no path";
+                else if (!NavMesh.CalculatePath(from, to, ArenaNavMesh.WalkMask, path) || path.status == NavMeshPathStatus.PathInvalid) RouteNote = "no path";
                 else if ((cornerCount = ReadCorners()) <= 1) RouteNote = "path has no corners";
                 else
                 {

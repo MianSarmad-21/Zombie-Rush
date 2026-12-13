@@ -217,10 +217,11 @@ namespace ZombieRush.EditorTools
         }
 
         const string BodyMatPath = "Assets/Models/2026-11-14_ShadowOperative_Final/Mat_ShadowOperative.mat";
+        const string FpArmsMatDir = "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own";
         static readonly string[] DeltaBones = { "Chest", "UpperChest" };
 
-        /// Blender/grenade_anim.py: FP_Grenade.fbx (first-person arm) and Operative_Grenade.fbx (third-person clips),
-        /// both Generic like the guns' body clips; the arm wears the body's material, the grenade its own.
+        /// FP_Grenade.fbx (first-person arms, Blender/fp_grenade2_build.py: the gun arms' gloves and sleeves) and
+        /// Operative_Grenade.fbx (third-person clips, Blender/grenade_anim.py), both Generic like the guns' body clips.
         static string SetupAnims(GrenadeConfig cfg, Material body, Material metal)
         {
             var sb = new StringBuilder();
@@ -235,7 +236,9 @@ namespace ZombieRush.EditorTools
                 imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
                 foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Select(m => m.name).Distinct().ToList())
                 {
-                    var to = m.StartsWith("GrenadeMetal") ? metal : m.StartsWith("Grenade") ? body : bodyMat;
+                    // FP2_*: the first-person gun arms' gloves and sleeves (Blender/fp_grenade2_build.py)
+                    var to = m.StartsWith("FP2_") ? AssetDatabase.LoadAssetAtPath<Material>($"{FpArmsMatDir}/{m}.mat")
+                           : m.StartsWith("GrenadeMetal") ? metal : m.StartsWith("Grenade") ? body : bodyMat;
                     if (to != null) imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m), to);
                 }
                 var takes = imp.defaultClipAnimations;
@@ -244,9 +247,9 @@ namespace ZombieRush.EditorTools
                 imp.SaveAndReimport();
                 return AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToArray();
             }
-            // the clip moments, as Blender/grenade_anim.py keys them (30 fps): pin out at frame 8, arm cocked at 16,
-            // release at 0.36 of the throw
-            cfg.pinPullAt = 8f / 30f; cfg.cookRaise = 16f / 30f; cfg.releaseAt = 0.36f;
+            // the clip moments, as Blender/fp_grenade2_build.py keys them (30 fps): the left index hooks the ring at
+            // frame 11, the pin slides out by 15 (sound mid-yank at 13), arm cocked at 25, release at 0.36 of the throw
+            cfg.pinPullAt = 11f / 30f; cfg.pinSoundAt = 13f / 30f; cfg.pinHandFor = 0.6f; cfg.cookRaise = 25f / 30f; cfg.releaseAt = 0.36f;
             string fpPath = ModelDir + "/FP_Grenade.fbx", tpPath = ModelDir + "/Operative_Grenade.fbx";
             var fp = Import(fpPath);
             if (fp != null)

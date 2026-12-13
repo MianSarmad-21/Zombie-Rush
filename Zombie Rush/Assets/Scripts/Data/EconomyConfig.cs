@@ -38,9 +38,9 @@ namespace ZombieRush.Data
         [Min(0)] public int turretCost = 250;
 
         [Header("Gun upgrades (workbench)")]
-        public UpgradeTrack damage = new UpgradeTrack { label = "DAMAGE", maxLevel = 5, baseCost = 100, costPerLevel = 80, bonusPerLevel = 0.15f };
-        public UpgradeTrack magazine = new UpgradeTrack { label = "MAGAZINE", maxLevel = 4, baseCost = 80, costPerLevel = 60, bonusPerLevel = 0.25f };
-        public UpgradeTrack reload = new UpgradeTrack { label = "RELOAD SPEED", maxLevel = 4, baseCost = 60, costPerLevel = 50, bonusPerLevel = 0.12f };
+        public UpgradeTrack damage = new UpgradeTrack { label = "DAMAGE", maxLevel = 4, baseCost = 95, costPerLevel = 90, bonusPerLevel = 0.25f };
+        public UpgradeTrack magazine = new UpgradeTrack { label = "MAGAZINE", maxLevel = 3, baseCost = 70, costPerLevel = 65, bonusPerLevel = 0.35f };
+        public UpgradeTrack reload = new UpgradeTrack { label = "RELOAD SPEED", maxLevel = 3, baseCost = 65, costPerLevel = 55, bonusPerLevel = 0.18f };
         [Tooltip("Notice on a bought upgrade: {0} gun, {1} upgrade, {2} its total effect, {3} level, {4} top level.")]
         public string boughtText = "{0} {1} {2}  ·  LEVEL {3}/{4}";
         [Tooltip("Short names on the weapon plate's upgrade line, in UpgradeStat order (damage, magazine, reload).")]
@@ -56,9 +56,24 @@ namespace ZombieRush.Data
         [Tooltip("Shortest reload, as a share of the gun's base reload time.")]
         [Range(0.1f, 1f)] public float minReloadScale = 0.4f;
         [Tooltip("The player's max health, +share per level (for the whole match, every gun).")]
-        public UpgradeTrack health = new UpgradeTrack { label = "MAX HEALTH", maxLevel = 3, baseCost = 100, costPerLevel = 90, bonusPerLevel = 0.2f };
+        public UpgradeTrack health = new UpgradeTrack { label = "MAX HEALTH", maxLevel = 3, baseCost = 80, costPerLevel = 70, bonusPerLevel = 0.2f };
         [Tooltip("Scrap from kills, +share per level (for the whole match).")]
-        public UpgradeTrack scavenger = new UpgradeTrack { label = "SCAVENGER", maxLevel = 3, baseCost = 80, costPerLevel = 70, bonusPerLevel = 0.25f };
+        public UpgradeTrack scavenger = new UpgradeTrack { label = "SCAVENGER", maxLevel = 3, baseCost = 65, costPerLevel = 55, bonusPerLevel = 0.25f };
+
+        [Header("Workbench panel: gun stat bars (a full bar is this much)")]
+        [Tooltip("Damage of one shot (all of a shotgun's pellets; the bar follows its square root), reload time at its fastest " +
+                 "and slowest (seconds; a faster reload fills more of its bar), rounds per second, magazine size.")]
+        public float barDamage = 240f;
+        public float barReloadFastest = 0.6f, barReloadSlowest = 5f;
+        public float barFireRate = 10f;
+        public int barMagazine = 45;
+
+        [Header("Upgrade ready (HUD badge and notice)")]
+        [Tooltip("Notice when the player first has the scrap for an upgrade (and again after each one they buy): title, subtitle.")]
+        public string readyTitle = "UPGRADE READY";
+        public string readySubtitle = "SPEND YOUR SCRAP AT THE WORKBENCH IN THE BASE";
+        [Tooltip("Least seconds between two of those notices.")]
+        [Min(0f)] public float readyNoticeGap = 45f;
 
         /// A line for the player, not for one gun.
         public static bool IsPlayerStat(UpgradeStat stat) => stat == UpgradeStat.Health || stat == UpgradeStat.Scavenger;
@@ -72,6 +87,14 @@ namespace ZombieRush.Data
         [Min(0)] public int coinsPerKill = 2;
         [Tooltip("Extra coins for each of those kills that was a headshot.")]
         [Min(0)] public int coinsPerHeadshot = 1;
+
+        [Header("Zombie ammo drops")]
+        [Tooltip("Chance a killed zombie leaves an ammo pack (for a gun the killer carries).")]
+        [Range(0f, 1f)] public float ammoDropChance = 0.17f;   // with the 6-kill guarantee: about 1 kill in 4
+        [Tooltip("A pack is certain after this many kills in a row dropped none (0 = no guarantee).")]
+        [Min(0)] public int ammoDropGuaranteeAfter = 6;
+        [Tooltip("Bosses and elites always drop a pack.")]
+        public bool bigZombiesAlwaysDropAmmo = true;
 
         public UpgradeTrack Track(UpgradeStat stat) =>
             stat == UpgradeStat.Damage ? damage : stat == UpgradeStat.Magazine ? magazine : stat == UpgradeStat.Reload ? reload

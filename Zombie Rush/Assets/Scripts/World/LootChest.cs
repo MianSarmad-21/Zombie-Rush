@@ -44,6 +44,8 @@ namespace ZombieRush.World
         public int armorAmount = 50;
 
         public bool Opened { get; private set; }
+        /// Still locked and waiting to be opened (its beacon shows while it is).
+        public bool Locked => stage == Stage.Locked;
         public float Progress { get; private set; }
 
         enum Stage { Locked, Breaking, Opening, Open, Sinking }
@@ -66,6 +68,7 @@ namespace ZombieRush.World
             if (glow != null) { glowBase = glow.intensity; glowHigh = glow.transform.localPosition; }
             groundY = transform.position.y;
             rng = new System.Random(Mathf.RoundToInt(transform.position.x * 13f + transform.position.z * 7f));
+            ChestBeacon.Attach(this);
         }
 
         void Update()

@@ -213,7 +213,7 @@ namespace ZombieRush.Player
                 if (weapons[i] != null) weapons[i].gameObject.SetActive(i == currentIndex);
         }
 
-        /// A zombie that drops ammo (rarely - ZombieHealth.ammoDropChance) leaves an ammo pack on the ground for one of
+        /// A zombie that drops ammo (EconomyConfig: about 1 kill in 4, certain after a dry run) leaves an ammo pack on the ground for one of
         /// the guns this player carries (the one in hand a little more often); walking over it picks it up.
         void HandleZombieKilled(ZombieKilledInfo info)
         {

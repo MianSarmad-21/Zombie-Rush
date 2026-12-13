@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: FP2_Gloves
+    second: {fileID: 2100000, guid: d9dd207ba6079384a9af3057d8d1e835, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FP2_Sleeve
+    second: {fileID: 2100000, guid: 6b5c78e332c10b64b946ae2da0fa712a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Grenade
     second: {fileID: 2100000, guid: 785de9af9c46bfa49a9448189b185258, type: 2}
   - first:
@@ -48,10 +58,10 @@ ModelImporter:
     clipAnimations:
     - serializedVersion: 16
       name: FPGrenade_Cook
-      takeName: FP_GrenadeRig|FPGrenade_Cook
-      internalID: -7227172321777485954
+      takeName: FP_Rig|FPGrenade_Cook
+      internalID: -275355464992359119
       firstFrame: 0
-      lastFrame: 46
+      lastFrame: 56
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -77,8 +87,8 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: FPGrenade_Throw
-      takeName: FP_GrenadeRig|FPGrenade_Throw
-      internalID: -5822508557203351016
+      takeName: FP_Rig|FPGrenade_Throw
+      internalID: 2853110998166888359
       firstFrame: 0
       lastFrame: 14
       wrapMode: 0

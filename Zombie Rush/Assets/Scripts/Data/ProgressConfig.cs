@@ -74,6 +74,18 @@ namespace ZombieRush.Data
         [Tooltip("Portraits the player can pick in Edit Profile.")]
         public Sprite[] avatars = Array.Empty<Sprite>();
 
+        [Header("Edit Profile beside the profile window")]
+        [Tooltip("Edit Profile window height, as a share of the screen height, when it opens beside the profile window.")]
+        [Range(0.3f, 1f)] public float editorBesideHeight = 0.6f;
+        [Tooltip("Edit Profile takes the profile window's height, so both frames, both headers and the close button line up (editorBesideHeight is then ignored).")]
+        public bool editorBesideMatchHeight = true;
+        [Tooltip("Gap between the profile window and Edit Profile, as a share of the screen width.")]
+        [Range(0f, 0.1f)] public float editorBesideGap = 0.015f;
+        [Tooltip("The two windows together never get wider than this share of the screen width (Edit Profile shrinks to fit).")]
+        [Range(0.5f, 1f)] public float editorBesideMaxWidth = 0.94f;
+        [Tooltip("Darkness of the backdrop behind Edit Profile when it opens beside the profile window (0 = clear, the profile stays bright).")]
+        [Range(0f, 1f)] public float editorBesideDim = 0f;
+
         /// XP needed to go from `level` to level + 1.
         public int XpForLevel(int level) => firstLevelXp + levelXpGrowth * Mathf.Max(0, level - 1);
 

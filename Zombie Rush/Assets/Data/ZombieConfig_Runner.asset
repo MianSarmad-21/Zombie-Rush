@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   zombieName: Runner
   maxHealth: 55
-  moveSpeed: 1
+  moveSpeed: 2.4
   chaseSpeed: 4.2
   runDistance: 30
   attackReach: 0.45

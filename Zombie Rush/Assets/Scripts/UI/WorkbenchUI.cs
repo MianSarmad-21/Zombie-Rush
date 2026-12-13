@@ -10,9 +10,9 @@ using ZombieRush.World;
 namespace ZombieRush.UI
 {
     /// The base workbench, hand-built on WorkbenchCanvas: a prompt while the player stands at the bench
-    /// ("[E] UPGRADE GUNS", a button on touch), and the upgrade panel: the gun (arrows step through the guns the
-    /// player carries), the scrap they have, and one row per upgrade line (UpgradeRowUI). Sits on the always-on
-    /// canvas root and shows or hides `prompt` and `panel`.
+    /// ("[E] UPGRADE GUNS", a button on touch), and the upgrade panel: a big picture of the gun (arrows step through
+    /// the guns the player carries), its stat bars (WeaponStatBarUI), the scrap they have, and one card per upgrade
+    /// line (UpgradeRowUI). Sits on the always-on canvas root and shows or hides `prompt` and `panel`.
     public class WorkbenchUI : MonoBehaviour
     {
         static WorkbenchUI instance;
@@ -31,6 +31,15 @@ namespace ZombieRush.UI
         public GameObject panel;
         public Text gunName;
         public Image gunIcon;
+        [Tooltip("The big gun picture (WeaponData.picture, else its icon), kept to the picture's shape.")]
+        public Image gunPicture;
+        [Tooltip("Upgrades bought on the gun shown; {0} bought, {1} all its levels.")]
+        public Text gunLevelText;
+        public string gunLevelFormat = "UPGRADES {0}/{1}";
+        [Tooltip("Which gun of how many is shown; {0} this one, {1} how many. Hidden with one gun.")]
+        public Text gunCountText;
+        public string gunCountFormat = "{0} / {1}";
+        public WeaponStatBarUI[] statBars;
         public Text scrapText;
         [Tooltip("{0} is the scrap the player has.")]
         public string scrapFormat = "{0} SCRAP";
@@ -39,7 +48,7 @@ namespace ZombieRush.UI
 
         bool open;
         int gunIndex;
-        readonly List<WeaponData> guns = new List<WeaponData>();
+        readonly List<ZombieRush.Weapons.WeaponBase> guns = new List<ZombieRush.Weapons.WeaponBase>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
@@ -70,8 +79,7 @@ namespace ZombieRush.UI
             ui.CollectGuns();
             if (ui.guns.Count == 0) return;
             var wc = PlayerWeapons;
-            var inHand = wc != null && wc.CurrentWeapon != null ? wc.CurrentWeapon.data : null;
-            ui.gunIndex = Mathf.Max(0, ui.guns.IndexOf(inHand));
+            ui.gunIndex = Mathf.Max(0, wc != null ? ui.guns.IndexOf(wc.CurrentWeapon) : 0);
             ui.open = true;
             ui.panel.SetActive(true);
             GameInput.OpenMenu(ui.Close);
@@ -94,7 +102,7 @@ namespace ZombieRush.UI
             var wc = PlayerWeapons;
             if (wc == null || wc.weapons == null) return;
             foreach (var w in wc.weapons)
-                if (w != null && w.data != null && !w.data.unlimitedUses && wc.IsUnlocked(w.data)) guns.Add(w.data);
+                if (w != null && w.data != null && !w.data.unlimitedUses && wc.IsUnlocked(w.data)) guns.Add(w);
         }
 
         void StepGun(int dir)
@@ -105,7 +113,8 @@ namespace ZombieRush.UI
             Refresh();
         }
 
-        public WeaponData Gun => guns.Count > 0 ? guns[Mathf.Clamp(gunIndex, 0, guns.Count - 1)] : null;
+        ZombieRush.Weapons.WeaponBase GunShown => guns.Count > 0 ? guns[Mathf.Clamp(gunIndex, 0, guns.Count - 1)] : null;
+        public WeaponData Gun => GunShown != null ? GunShown.data : null;
 
         /// A row's buy button: pay for the next level of `stat` on the gun shown.
         public void Buy(UpgradeStat stat)
@@ -132,6 +141,30 @@ namespace ZombieRush.UI
             var gun = Gun;
             if (gunName != null) gunName.text = gun != null ? gun.weaponName.ToUpperInvariant() : "";
             if (gunIcon != null) { gunIcon.sprite = gun != null ? gun.icon : null; gunIcon.enabled = gunIcon.sprite != null; }
+            if (gunPicture != null)
+            {
+                gunPicture.sprite = gun == null ? null : gun.picture != null ? gun.picture : gun.icon;
+                gunPicture.enabled = gunPicture.sprite != null;
+                gunPicture.preserveAspect = true;
+            }
+            if (gunLevelText != null)
+            {
+                int bought = 0, all = 0;
+                var up = WeaponUpgrades.Local;
+                foreach (var s in AllStats)
+                {
+                    if (EconomyConfig.IsPlayerStat(s)) continue;
+                    all += EconomyConfig.Current.Track(s).maxLevel;
+                    if (up != null && gun != null) bought += up.Level(gun, s);
+                }
+                gunLevelText.text = string.Format(gunLevelFormat, bought, all);
+            }
+            if (gunCountText != null)
+            {
+                gunCountText.gameObject.SetActive(guns.Count > 1);
+                gunCountText.text = string.Format(gunCountFormat, Mathf.Clamp(gunIndex, 0, guns.Count - 1) + 1, guns.Count);
+            }
+            if (statBars != null) foreach (var bar in statBars) if (bar != null) bar.Refresh(GunShown);
             int coins = PlayerCurrency.Instance != null ? PlayerCurrency.Instance.Coins : 0;
             if (scrapText != null) scrapText.text = string.Format(scrapFormat, coins);
             bool many = guns.Count > 1;

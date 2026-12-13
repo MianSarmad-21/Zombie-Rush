@@ -62,8 +62,20 @@ namespace ZombieRush.Data
         public float arcSeconds = 2.2f;
         [Tooltip("Radius of the landing ring (m).")]
         public float landingRing = 0.35f;
-        [Tooltip("A faint dashed ring on the ground at the blast radius round the landing spot.")]
+        [Tooltip("The blast area round the landing spot: a see-through disc on the ground with a solid edge at the blast radius.")]
         public bool showBlastRing = true;
+        [Tooltip("Blast disc fill: see-through at the centre and at the edge (alpha 0..1).")]
+        [Range(0f, 1f)] public float blastFillCentre = 0.08f;
+        [Range(0f, 1f)] public float blastFillEdge = 0.22f;
+        [Tooltip("Width of the solid edge band, as a share of the radius.")]
+        [Range(0.01f, 0.3f)] public float blastEdgeWidth = 0.06f;
+        [Range(0f, 1f)] public float blastEdgeAlpha = 0.9f;
+        [Tooltip("A thin ring at this share of the radius (the deadly middle); 0 = none.")]
+        [Range(0f, 0.95f)] public float blastInnerRing = 0.45f;
+        [Tooltip("Rings and spokes of the blast disc mesh (each point is laid on the ground below it).")]
+        public int blastDiscRings = 6, blastDiscSpokes = 64;
+        [Tooltip("Height of the disc over the ground (m), so it never sinks into it.")]
+        public float blastDiscLift = 0.05f;
         [Tooltip("Where the grenade leaves the hand, from the eye in camera axes (right, up, forward), first person.")]
         public Vector3 fpRelease = new Vector3(0.07f, 0.05f, 0.5f);
         [Tooltip("Where the grenade leaves the hand, from the feet in body axes (right, up, forward), third person.")]
@@ -117,6 +129,8 @@ namespace ZombieRush.Data
         [Header("Throw animations (Blender/grenade_anim.py; set by Grenade setup)")]
         [Tooltip("First person: the right arm with the grenade in its fist (FP_Grenade.fbx), origin = the eye.")]
         public GameObject fpArms;
+        [Tooltip("The first-person arms keep their own materials (the gun arms' gloves and sleeves, Blender/fp_grenade2_build.py). Off: they wear the body's material.")]
+        public bool fpArmsOwnMaterials = true;
         public AnimationClip fpCook, fpThrow;
         [Tooltip("Third person: the skeleton the body clips are sampled onto (Operative_Grenade.fbx).")]
         public GameObject tpProxy;
@@ -126,10 +140,14 @@ namespace ZombieRush.Data
         [Tooltip("Bones turned by the clip's change from rest (the chest twist).")]
         public string[] tpDeltaBones;
         [Tooltip("Seconds of the Cook clips that bring the grenade up, pull the pin and cock the arm; the rest loops while cooking.")]
-        public float cookRaise = 16f / 30f;
-        [Tooltip("Cook clip second the left hand pulls the pin out (first person: the pin moves from the grenade to the hand).")]
-        public float pinPullAt = 8f / 30f;
+        public float cookRaise = 25f / 30f;
+        [Tooltip("Cook clip second the left index hooks the ring (first person: the pin moves from the grenade to the hand, then slides out with it).")]
+        public float pinPullAt = 11f / 30f;
         [Tooltip("Seconds the pulled pin stays in the left hand before it drops out of view.")]
-        public float pinHandFor = 0.4f;
+        public float pinHandFor = 0.6f;
+        [Tooltip("Seconds after the press the pin-pull sound plays (the moment the pin slides out of the fuse).")]
+        public float pinSoundAt = 13f / 30f;
+        [Tooltip("First person: the pin and ring wear this (bright plated steel, so the pull reads against the black gloves). Empty = the grenade's metal.")]
+        public Material fpPinMaterial;
     }
 }

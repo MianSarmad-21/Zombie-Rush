@@ -80,6 +80,7 @@ namespace ZombieRush.EditorTools
             var parts = info.parts != null && info.parts.Length > 0 ? info.parts
                 : Parts.Select(p => new PartInfo { name = p, material = $"{ownDir}/FP2_Gun{p}.mat" }).ToArray();
             var swaps = new List<GunSkin.MaterialSwap>();
+            var lookMats = new List<Material>();
             foreach (var pi in parts)
             {
                 string part = pi.name;
@@ -113,7 +114,8 @@ namespace ZombieRush.EditorTools
                     m.DisableKeyword("_EMISSION");
                 }
                 EditorUtility.SetDirty(m);
-                swaps.Add(new GunSkin.MaterialSwap { from = orig, to = m });
+                swaps.Add(new GunSkin.MaterialSwap { from = orig });
+                lookMats.Add(m);
             }
 
             // the shop icon
@@ -149,6 +151,9 @@ namespace ZombieRush.EditorTools
             }
             skin.swaps = swaps.ToArray();
             if (icon != null) skin.icon = icon;
+            // the look (the materials) goes in the theme's download pack, not the install
+            if (string.IsNullOrEmpty(skin.pack)) skin.pack = info.skin.ToLowerInvariant();
+            SkinPackTools.SaveLook(skin, $"{outDir}/Look_{weapon}_{info.skin}.asset", lookMats.ToArray());
             // legendary effects: filled in while the asset's are still off (after that they are tuned on the asset)
             bool fxNew = false;
             if (info.fx != null && !string.IsNullOrEmpty(info.fx.glow + info.fx.particles + info.fx.kill) && (skin.fx == null || !skin.fx.enabled))

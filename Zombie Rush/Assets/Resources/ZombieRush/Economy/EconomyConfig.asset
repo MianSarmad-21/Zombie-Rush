@@ -16,20 +16,20 @@ MonoBehaviour:
   damage:
     label: DAMAGE
     maxLevel: 4
-    baseCost: 120
-    costPerLevel: 110
+    baseCost: 95
+    costPerLevel: 90
     bonusPerLevel: 0.25
   magazine:
     label: MAGAZINE
     maxLevel: 3
-    baseCost: 90
-    costPerLevel: 80
+    baseCost: 70
+    costPerLevel: 65
     bonusPerLevel: 0.35
   reload:
     label: RELOAD SPEED
     maxLevel: 3
-    baseCost: 80
-    costPerLevel: 70
+    baseCost: 65
+    costPerLevel: 55
     bonusPerLevel: 0.18
   boughtText: "{0} {1} {2}  \xB7  LEVEL {3}/{4}"
   shortNames:
@@ -37,7 +37,30 @@ MonoBehaviour:
   - MAG
   - RLD
   minReloadScale: 0.4
+  health:
+    label: MAX HEALTH
+    maxLevel: 3
+    baseCost: 80
+    costPerLevel: 70
+    bonusPerLevel: 0.2
+  scavenger:
+    label: SCAVENGER
+    maxLevel: 3
+    baseCost: 65
+    costPerLevel: 55
+    bonusPerLevel: 0.25
+  barDamage: 240
+  barReloadFastest: 0.6
+  barReloadSlowest: 5
+  barFireRate: 10
+  barMagazine: 45
+  readyTitle: UPGRADE READY
+  readySubtitle: SPEND YOUR SCRAP AT THE WORKBENCH IN THE BASE
+  readyNoticeGap: 45
   coinsPerWave: 20
   coinsPerWaveNumber: 5
   coinsPerKill: 2
   coinsPerHeadshot: 1
+  ammoDropChance: 0.17
+  ammoDropGuaranteeAfter: 6
+  bigZombiesAlwaysDropAmmo: 1

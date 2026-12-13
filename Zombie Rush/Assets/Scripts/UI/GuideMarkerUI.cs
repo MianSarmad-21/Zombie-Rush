@@ -6,10 +6,10 @@ using ZombieRush.World;
 
 namespace ZombieRush.UI
 {
-    /// Start-of-match guide (hand-built on the HUD: GuideMarker with Arrow and Label). Before the fight starts it
+    /// The HUD guide arrow (hand-built on the HUD: GuideMarker with Arrow and Label). Before the fight starts it
     /// points at the nearest gun on a base table the player hasn't taken; once they carry a second gun it points at
-    /// the exit. Off screen, it sits on the screen edge with the arrow turned towards the target. Hidden once the
-    /// battle has started.
+    /// the exit. Whenever the player can afford a gun upgrade and can get to the workbench (in the base, or the gates
+    /// open) it points at the bench. Off screen, it sits on the screen edge with the arrow turned towards the target.
     public class GuideMarkerUI : MonoBehaviour
     {
         public RectTransform content;
@@ -20,6 +20,8 @@ namespace ZombieRush.UI
         public Transform exitPoint;
         public string gunText = "GRAB A GUN";
         public string exitText = "HEAD OUT TO START THE FIGHT";
+        [Tooltip("Label over the workbench while an upgrade is affordable.")]
+        public string benchText = "UPGRADE READY";
         [Tooltip("Marker size, as a share of the screen (width, height): it is placed by anchors only.")]
         public Vector2 size = new Vector2(0.2f, 0.12f);
         [Tooltip("Keep the marker this far inside the screen edges (share of the screen).")]
@@ -32,8 +34,10 @@ namespace ZombieRush.UI
         public float onScreenAngle = -90f;
 
         RectTransform area;
-        float nextSearch;
+        float nextSearch, nextBenchCheck;
         BasePickup gunTarget;
+        Workbench bench;
+        bool benchReady;
 
         // a hint's target (FeatureHints): shown during the fight too, until it times out
         static Transform hintTarget;
@@ -76,6 +80,19 @@ namespace ZombieRush.UI
                 if (Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 0.5f; gunTarget = NearestFreeGun(player); }
                 if (gunTarget != null) { target = gunTarget.transform.position; text = gunText; }
                 else if (exitPoint != null) { target = exitPoint.position; text = exitText; }
+            }
+            if (!target.HasValue && playing && cam != null && player != null && !player.IsDead && !GameInput.MenuOpen)
+            {
+                // an upgrade the player can pay for: the arrow on the workbench, unless they are already at it or
+                // can't get there (outside while the gates are sealed)
+                if (Time.unscaledTime >= nextBenchCheck)
+                {
+                    nextBenchCheck = Time.unscaledTime + 0.5f;
+                    if (bench == null) bench = Object.FindAnyObjectByType<Workbench>();
+                    bool reachable = player.InSafeBase || !BaseGates.Active || BaseGates.Instance.Phase == GatePhase.Open;
+                    benchReady = bench != null && reachable && WorkbenchUI.AnyAffordable();
+                }
+                if (benchReady && Workbench.Near != bench) { target = bench.transform.position; text = benchText; }
             }
             bool show = target.HasValue;
             if (content != null && content.gameObject.activeSelf != show) content.gameObject.SetActive(show);

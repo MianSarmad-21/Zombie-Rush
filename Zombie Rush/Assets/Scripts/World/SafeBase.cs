@@ -66,6 +66,9 @@ namespace ZombieRush.World
         }
         [Tooltip("The base building (set by Level > Fit Half-Circle Zones To Base Building).")]
         public Transform building;
+        [Tooltip("Walk map (zombie paths): the building's ground floor up to this height above the base centre is baked as " +
+                 "the base area zombies use while the fence power is down; everything higher (decks, roof, helipad) is never walkable.")]
+        public float walkMapFloorHeight = 1.2f;
 
         [Header("Half circle")]
         [Tooltip("Half circle opening toward this object's forward, straight edge behind it.")]

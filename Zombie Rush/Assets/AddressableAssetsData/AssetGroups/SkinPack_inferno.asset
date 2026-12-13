@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_inferno
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_inferno
+  m_GUID: 695f3c7ffa571834fbe2190fe30bcf6e
+  m_SerializeEntries:
+  - m_GUID: 696636380bc0e9d4ba48495ec7b33807
+    m_Address: rifle.inferno
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_inferno
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9853d84d7eac18c429bc2567b5c13136
+    m_Address: shotgun.inferno
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_inferno
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dbcbe12bf1a642948bc6789d79283a54
+    m_Address: pistol.inferno
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_inferno
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 7f5b0efd09ff2a746b2583d3f11f3533, type: 2}
+    - {fileID: 11400000, guid: 9030f4d3dca68c141852a64e5c6014d9, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_inferno_BundledAssetGroupSchema
+    - SkinPack_inferno_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

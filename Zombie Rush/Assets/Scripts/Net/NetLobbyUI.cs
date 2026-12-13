@@ -5,7 +5,7 @@ using ZombieRush.Core;
 namespace ZombieRush.Net
 {
     /// The main menu: a profile banner top left (opens the profile window), side tiles SKINS, SETTINGS, CUSTOMIZE HUD (touch
-    /// controls only) and CREDITS, a big START GAME bottom right, QUIT top right and a small ad slot. START GAME asks SOLO or SQUAD;
+    /// controls only) and CREDITS, a big START GAME bottom right and a small ad slot (no quit button: phones leave with the home button). START GAME asks SOLO or SQUAD;
     /// SQUAD offers QUICK MATCH (any open squad), CREATE SQUAD (get a code) and JOIN with a friend's code.
     /// Sits on the LobbyCanvas in the level, built by hand (its parts are on the LobbyView); this only wires
     /// the buttons, switches screens and shows the status. Once a match runs only the squad tag stays.
@@ -250,11 +250,15 @@ namespace ZombieRush.Net
         void OpenProfileEditor()
         {
             if (view.profileEditor == null) return;
-            view.profileEditor.Open(() =>
+            System.Action refresh = () =>
             {
                 if (view.profile != null) view.profile.Refresh();
                 if (view.profileBanner != null) view.profileBanner.Refresh();
-            });
+            };
+            // from the profile window: the editor opens beside it, the profile stays in view
+            if (view.profileWindow != null && view.profileWindow.IsOpen && view.profile != null)
+                view.profileEditor.OpenBeside((RectTransform)view.profile.transform, refresh);
+            else view.profileEditor.Open(refresh);
         }
 
         /// EXIT asks first (a mis-tap on a phone shouldn't close the game).

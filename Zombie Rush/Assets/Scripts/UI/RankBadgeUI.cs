@@ -5,7 +5,7 @@ using ZombieRush.Data;
 
 namespace ZombieRush.UI
 {
-    /// The player's own rank (RankConfig, from the best run score): a shield badge in the tier's colour and its name.
+    /// The player's own rank (RankConfig, from the rank points): a shield badge in the tier's colour and its name.
     /// Hand-built where it shows (lobby profile banner, profile window); refreshes when the profile changes.
     public class RankBadgeUI : MonoBehaviour
     {
@@ -23,7 +23,7 @@ namespace ZombieRush.UI
         public void Refresh()
         {
             var cfg = RankConfig.Current;
-            var tier = cfg.TierFor(PlayerProfile.HighScore);
+            var tier = cfg.TierFor(PlayerProfile.RankPoints);
             cfg.ApplyBadge(badge, tier);
             if (label != null) { label.text = string.Format(format, tier.name); label.color = Color.Lerp(tier.color, Color.white, 0.35f); }
             if (detail != null) detail.text = string.Format(detailFormat, PlayerProfile.HighScore);

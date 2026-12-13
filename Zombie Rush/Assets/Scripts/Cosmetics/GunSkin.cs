@@ -60,10 +60,8 @@ namespace ZombieRush.Cosmetics
         [Serializable]
         public struct MaterialSwap
         {
-            [Tooltip("A material the gun uses in its default look.")]
+            [Tooltip("A material the gun uses in its default look. What replaces it is in the skin's download pack (GunSkinLook).")]
             public Material from;
-            [Tooltip("What the skin shows instead.")]
-            public Material to;
         }
 
         [Tooltip("Saved id, never change it once players own the skin: <weapon>.<name>, e.g. pistol.desertcamo.")]
@@ -73,6 +71,8 @@ namespace ZombieRush.Cosmetics
         public string weaponKey;
         public Sprite icon;
         public SkinRarity rarity = SkinRarity.Common;
+        [Tooltip("Download pack its look comes in (a GunSkinCatalog.packs id), e.g. inferno.")]
+        public string pack;
 
         [Header("How it is unlocked (0 / empty = not this way)")]
         public int coinPrice;
@@ -82,7 +82,7 @@ namespace ZombieRush.Cosmetics
         [Tooltip("Unlocked for free at this player level.")]
         public int unlockLevel;
 
-        [Header("Look")]
+        [Header("Look (the replacement materials are in the pack: GunSkinLook, address = id)")]
         public MaterialSwap[] swaps = Array.Empty<MaterialSwap>();
 
         [Header("Legendary effects")]
@@ -90,12 +90,14 @@ namespace ZombieRush.Cosmetics
 
         public bool HasFx => fx != null && fx.enabled;
 
-        /// The skin's material for `original`, or null when it doesn't replace it.
+        /// The skin's material for `original`, or null when it doesn't replace it or its pack's look isn't loaded yet.
         public Material SwapFor(Material original)
         {
             if (original == null) return null;
-            foreach (var s in swaps)
-                if (s.from == original) return s.to;
+            var look = SkinPacks.Look(id);
+            if (look == null) return null;
+            for (int i = 0; i < swaps.Length && i < look.materials.Length; i++)
+                if (swaps[i].from == original) return look.materials[i];
             return null;
         }
     }

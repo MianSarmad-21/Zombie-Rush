@@ -5,6 +5,8 @@ Run (from the project folder), with the gun's source file:
   blender -b Blender/Gun_Rifle.blend          -P Blender/gun_skin_showcase.py -- --gun Rifle [--icons]
   --icons also renders each skin's shop icon to Blender/Skins/<Gun>/<Skin>/Icon.png: a level side view (muzzle right),
   see-through background, trimmed to the gun with a small margin.
+  --original renders only the unskinned gun the same way, to Blender/Skins/<Gun>/Original/Icon.png (the workbench
+  panel's big gun picture).
 Then open Blender/Skins/<Gun>Skins.blend (it opens in Material Preview, looking at the row of guns).
 The source blend is not changed.
 """
@@ -200,7 +202,8 @@ def trim(path, margin):
 
 # shop icons: each skin alone, a straight side view (muzzle right, slide on top, no tilt), see-through background,
 # trimmed to the gun -> Blender/Skins/<Skin>/Icon.png
-if "--icons" in argv:
+ONLY_ORIGINAL = "--original" in argv
+if "--icons" in argv or ONLY_ORIGINAL:
     ic = bpy.data.cameras.new("IconCam"); ic.type = "ORTHO"; ic.ortho_scale = 0.46 * K
     icam = bpy.data.objects.new("IconCam", ic); show.collection.objects.link(icam)
     show.render.film_transparent = True
@@ -210,7 +213,8 @@ if "--icons" in argv:
     labels = [o for o in show.collection.objects if o.name.endswith("_Label")]
     for o in labels: o.hide_render = True
     for i, skin in enumerate(NAMES):
-        if skin == "Original": continue
+        if (skin == "Original") != ONLY_ORIGINAL: continue
+        os.makedirs(os.path.join(SKINS, skin), exist_ok=True)
         x = (i - (len(NAMES) - 1) / 2) * GAP
         for o in show.collection.objects:
             if o.type == "MESH": o.hide_render = not o.name.startswith(skin + "_")

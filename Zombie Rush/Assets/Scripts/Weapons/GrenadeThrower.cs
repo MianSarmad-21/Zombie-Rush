@@ -29,7 +29,7 @@ namespace ZombieRush.Weapons
         State state;
         float pinAt, throwAt, nextNote, remoteThrowAt = -10f, testHoldUntil = -1f;
         Vector3? testAim;
-        bool released, heldLast, remote;
+        bool released, heldLast, remote, pinSounded;
 
         GrenadeConfig cfg;
         PlayerViewSwitcher view;
@@ -112,6 +112,11 @@ namespace ZombieRush.Weapons
                         break;
                     }
                     Tick();
+                    if (!pinSounded && Time.time - pinAt >= cfg.pinSoundAt)
+                    {
+                        pinSounded = true;   // the clink as the pin slides out of the fuse, in step with the left hand's yank
+                        if (cfg.pinPull != null) Audio.SoundManager.Play(cfg.pinPull, 0.8f);
+                    }
                     if (!held && Time.time - pinAt >= Mathf.Max(cfg.minHold, cfg.cookRaise)) StartThrow();
                     break;
                 case State.Throwing:
@@ -134,7 +139,7 @@ namespace ZombieRush.Weapons
             nextTick = Time.time + Mathf.Max(0.05f, cfg.tickEvery);
             SetCount(Count - 1);
             GameInput.FireBlocked = true;
-            if (cfg.pinPull != null) Audio.SoundManager.Play(cfg.pinPull, 0.8f);
+            pinSounded = false;
             if (LogEvents) Debug.Log($"[Grenade] pin pulled at {Time.time:0.00}, {Count} left");
         }
 
@@ -252,10 +257,8 @@ namespace ZombieRush.Weapons
 
         // ------------------------------------------------------------------ aim arc
 
-        LineRenderer blastRing;
         Material arcMat;
         readonly Vector3[] landPts = new Vector3[33];
-        readonly Vector3[] blastPts = new Vector3[97];
         /// Where the arc says it lands (test pictures and logs), valid while cooking.
         public Vector3 PredictedLanding { get; private set; }
         /// The arc's colour is the danger colour: you stand inside the blast of where it lands.
@@ -263,7 +266,7 @@ namespace ZombieRush.Weapons
 
         /// The path the grenade will fly, shown while cooking: a dashed line that fades in a little way from the hand
         /// and narrows toward it (so it never fills the view), a ring where it first hits something and, on the
-        /// ground, a faint dashed ring at the blast radius. Both turn red when you stand inside that blast.
+        /// ground, the blast area (UpdateZone). They turn red when you stand inside that blast.
         void UpdateArc()
         {
             bool show = cfg.showArc && state == State.Cooking;
@@ -327,14 +330,54 @@ namespace ZombieRush.Weapons
                 ring.SetPositions(landPts);
             }
             bool showBlast = landed && cfg.showBlastRing;
-            blastRing.enabled = showBlast;
-            if (showBlast)
+            zoneRenderer.enabled = showBlast;
+            if (showBlast) UpdateZone(landAt, c);
+        }
+
+        /// The blast area: a disc on the ground round the landing spot, each point laid on what is below it, with a
+        /// see-through fill and a solid edge at the blast radius (the texture's u runs from the centre to the edge).
+        void UpdateZone(Vector3 centre, Color c)
+        {
+            int rings = Mathf.Max(1, cfg.blastDiscRings), spokes = Mathf.Max(8, cfg.blastDiscSpokes);
+            int count = 1 + rings * spokes;
+            if (zoneVerts == null || zoneVerts.Length != count)
             {
-                Color cb = c; cb.a *= 0.45f;
-                blastRing.startColor = blastRing.endColor = cb;
-                Circle(blastPts, landAt, landN, cfg.radius, true);
-                blastRing.SetPositions(blastPts);
+                zoneVerts = new Vector3[count]; var uv = new Vector2[count]; var tris = new int[spokes * 3 + (rings - 1) * spokes * 6];
+                uv[0] = new Vector2(0f, 0.5f);
+                for (int r = 0; r < rings; r++)
+                    for (int s = 0; s < spokes; s++) uv[1 + r * spokes + s] = new Vector2((r + 1f) / rings, 0.5f);
+                int t = 0;
+                for (int s = 0; s < spokes; s++) { tris[t++] = 0; tris[t++] = 1 + (s + 1) % spokes; tris[t++] = 1 + s; }
+                for (int r = 0; r < rings - 1; r++)
+                    for (int s = 0; s < spokes; s++)
+                    {
+                        int a = 1 + r * spokes + s, b = 1 + r * spokes + (s + 1) % spokes, a2 = a + spokes, b2 = b + spokes;
+                        tris[t++] = a; tris[t++] = b; tris[t++] = a2; tris[t++] = b; tris[t++] = b2; tris[t++] = a2;
+                    }
+                zoneMesh.Clear(); zoneMesh.vertices = zoneVerts; zoneMesh.uv = uv; zoneMesh.triangles = tris;
             }
+            zone.position = centre; zone.rotation = Quaternion.identity;
+            float Ground(Vector3 at)
+            {
+                if (Physics.Raycast(at + Vector3.up * 2.5f, Vector3.down, out var h, 6f, ~0, QueryTriggerInteraction.Ignore) && !IsOwn(h.collider))
+                    return h.point.y - centre.y + cfg.blastDiscLift;
+                return cfg.blastDiscLift;
+            }
+            zoneVerts[0] = new Vector3(0f, Ground(centre), 0f);
+            for (int r = 0; r < rings; r++)
+            {
+                float rad = cfg.radius * (r + 1f) / rings;
+                for (int s = 0; s < spokes; s++)
+                {
+                    float a = s * Mathf.PI * 2f / spokes;
+                    var off = new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
+                    off.y = Ground(centre + off);
+                    zoneVerts[1 + r * spokes + s] = off;
+                }
+            }
+            zoneMesh.vertices = zoneVerts;
+            zoneMesh.RecalculateBounds();
+            zoneMat.color = new Color(c.r, c.g, c.b, 1f);
         }
 
         /// A circle round `centre` (the last point repeats the first); on the ground (`hug`) each point drops onto
@@ -355,7 +398,7 @@ namespace ZombieRush.Weapons
         void HideArc()
         {
             if (arc == null) return;
-            arc.enabled = false; ring.enabled = false; blastRing.enabled = false;
+            arc.enabled = false; ring.enabled = false; if (zoneRenderer != null) zoneRenderer.enabled = false;
         }
 
         void MakeArc()
@@ -387,9 +430,38 @@ namespace ZombieRush.Weapons
             arc = Line("GrenadeArc", arcPts.Length, cfg.arcWidth, arcMat, true);
             arc.textureScale = new Vector2(1f / Mathf.Max(0.05f, cfg.arcDash), 1f);
             ring = Line("GrenadeLanding", landPts.Length, cfg.arcWidth * 1.3f, plain, false);
-            blastRing = Line("GrenadeBlastRadius", blastPts.Length, cfg.arcWidth * 1.6f, arcMat, true);
-            blastRing.textureScale = new Vector2(1f / Mathf.Max(0.05f, cfg.arcDash * 2.5f), 1f);
+            MakeZone();
         }
+
+        void MakeZone()
+        {
+            // centre -> edge: a faint fill growing toward the edge, a thin inner ring, a solid soft-edged band at the radius
+            const int W = 256;
+            var tex = new Texture2D(W, 4, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "GrenadeBlastZone" };
+            float edgeIn = 1f - cfg.blastEdgeWidth, soft = 1.5f / W;
+            for (int x = 0; x < W; x++)
+            {
+                float u = x / (W - 1f);
+                float a = Mathf.Lerp(cfg.blastFillCentre, cfg.blastFillEdge, u * u);
+                float band = Mathf.Clamp01((u - edgeIn) / soft + 0.5f) * Mathf.Clamp01((1f - u) / soft + 0.5f);
+                a = Mathf.Max(a, band * cfg.blastEdgeAlpha);
+                if (cfg.blastInnerRing > 0f) a = Mathf.Max(a, Mathf.Clamp01(1f - Mathf.Abs(u - cfg.blastInnerRing) / (soft * 2.5f)) * cfg.blastEdgeAlpha * 0.55f);
+                for (int y = 0; y < 4; y++) tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            zoneMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = tex, name = "GrenadeBlastZone" };
+            var go = new GameObject("GrenadeBlastZone");
+            go.transform.SetParent(transform, false);
+            zone = go.transform;
+            zoneMesh = new Mesh { name = "GrenadeBlastZone" }; zoneMesh.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = zoneMesh;
+            zoneRenderer = go.AddComponent<MeshRenderer>();
+            zoneRenderer.sharedMaterial = zoneMat;
+            zoneRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; zoneRenderer.receiveShadows = false;
+            zoneRenderer.enabled = false;
+        }
+
+        Transform zone; Mesh zoneMesh; MeshRenderer zoneRenderer; Material zoneMat; Vector3[] zoneVerts;
 
         // ------------------------------------------------------------------ first person: the gun dips, the arm throws
 
@@ -437,15 +509,19 @@ namespace ZombieRush.Weapons
                 Material[] mats = null;
                 if (view != null && view.body != null && view.body.firstPersonOnly != null)
                     foreach (var r in view.body.firstPersonOnly) if (r != null) { mats = r.sharedMaterials; break; }
-                if (mats != null && mats.Length > 0)
+                if (mats != null && mats.Length > 0 && !cfg.fpArmsOwnMaterials)
                     foreach (var r in fpArms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     {
                         var use = r.sharedMaterials;
                         for (int i = 0; i < use.Length; i++) use[i] = mats[Mathf.Min(i, mats.Length - 1)];
                         r.sharedMaterials = use;
                     }
+                if (cfg.fpPinMaterial != null)
+                    foreach (var pin in new[] { fpPinIn, fpPinOut })
+                        if (pin != null && pin.TryGetComponent<Renderer>(out var pr)) { var pm = pr.sharedMaterials; for (int i = 0; i < pm.Length; i++) pm[i] = cfg.fpPinMaterial; pr.sharedMaterials = pm; }
                 foreach (var r in fpArms.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
-                foreach (var r in fpArms.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+                // 4 bones per vertex: the phones' 2-bone skinning twists the glove fingers (as on the gun arms)
+                foreach (var r in fpArms.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.updateWhenOffscreen = true; r.quality = SkinQuality.Bone4; }
             }
             if (fpArms.parent != parent) fpArms.SetParent(parent, false);
             fpArms.localPosition = Vector3.zero; fpArms.localRotation = Quaternion.identity;

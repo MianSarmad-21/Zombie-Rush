@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   zombieName: Toxic Ghoul
   maxHealth: 140
-  moveSpeed: 0.8
+  moveSpeed: 1.4
   chaseSpeed: 2.3
-  runDistance: 5
+  runDistance: 12
   attackReach: 0.5
   attackHoldMargin: 0.2
   attackLandTolerance: 0.3

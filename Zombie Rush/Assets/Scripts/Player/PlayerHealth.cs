@@ -117,8 +117,13 @@ namespace ZombieRush.Player
         void HandleWaveAnnounced(int wave)
         {
             if (IsDead && forwardDamage == null && ZombieRush.Net.NetSession.InSquad) Revive();
+            float before = maxHealth;
             maxHealth = MaxHealthFor(wave);
-            FullHeal();
+            if (IsDead) return;
+            // the wave's extra max health is added to current health, plus a share of the max back (WaveBalanceConfig)
+            float heal = Mathf.Max(0f, maxHealth - before) + maxHealth * WaveScaling.Balance.waveStartHeal;
+            CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + heal);
+            RaiseHealth();
         }
 
         /// Max health on `wave`, with the workbench's MAX HEALTH upgrade.

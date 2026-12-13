@@ -30,14 +30,22 @@ MonoBehaviour:
   friction: 0.7
   rollDrag: 1.2
   showArc: 1
-  arcColor: {r: 1, g: 0.82, b: 0.35, a: 0.75}
-  dangerColor: {r: 1, g: 0.25, b: 0.18, a: 0.85}
-  arcWidth: 0.045
+  arcColor: {r: 1, g: 0.85, b: 0.35, a: 0.95}
+  dangerColor: {r: 1, g: 0.25, b: 0.18, a: 0.95}
+  arcWidth: 0.065
   arcDash: 0.45
   arcStartDistance: 1.2
   arcSeconds: 2.2
   landingRing: 0.35
   showBlastRing: 1
+  blastFillCentre: 0.08
+  blastFillEdge: 0.22
+  blastEdgeWidth: 0.06
+  blastEdgeAlpha: 0.9
+  blastInnerRing: 0.45
+  blastDiscRings: 6
+  blastDiscSpokes: 64
+  blastDiscLift: 0.05
   fpRelease: {x: 0.07, y: 0.05, z: 0.5}
   tpRelease: {x: 0.17, y: 1.64, z: 0.46}
   radius: 7
@@ -74,8 +82,9 @@ MonoBehaviour:
   fpHoldEuler: {x: -20, y: 25, z: -10}
   fpGunDip: 32
   fpArms: {fileID: 919132149155446097, guid: 16f02f5c81f24e6459a3502e57710a6f, type: 3}
-  fpCook: {fileID: -7227172321777485954, guid: 16f02f5c81f24e6459a3502e57710a6f, type: 3}
-  fpThrow: {fileID: -5822508557203351016, guid: 16f02f5c81f24e6459a3502e57710a6f, type: 3}
+  fpArmsOwnMaterials: 1
+  fpCook: {fileID: -275355464992359119, guid: 16f02f5c81f24e6459a3502e57710a6f, type: 3}
+  fpThrow: {fileID: 2853110998166888359, guid: 16f02f5c81f24e6459a3502e57710a6f, type: 3}
   tpProxy: {fileID: 919132149155446097, guid: 9e504eb0623a8934e89f703230213c9d, type: 3}
   tpRest: {fileID: 483352080543593837, guid: 9e504eb0623a8934e89f703230213c9d, type: 3}
   tpCook: {fileID: -3213450782255110619, guid: 9e504eb0623a8934e89f703230213c9d, type: 3}
@@ -122,6 +131,8 @@ MonoBehaviour:
   tpDeltaBones:
   - Chest
   - UpperChest
-  cookRaise: 0.53333336
-  pinPullAt: 0.26666668
-  pinHandFor: 0.4
+  cookRaise: 0.8333333
+  pinPullAt: 0.36666667
+  pinHandFor: 0.6
+  pinSoundAt: 0.43333334
+  fpPinMaterial: {fileID: 2100000, guid: 4ef3abea2e941ae469ef904b28daaa17, type: 2}

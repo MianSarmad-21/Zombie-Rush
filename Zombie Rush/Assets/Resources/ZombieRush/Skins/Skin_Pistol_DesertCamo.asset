@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: pistol
   icon: {fileID: 21300000, guid: 7985a01bcda05164a88af17a10b78a1c, type: 3}
   rarity: 1
+  pack: desertcamo
   coinPrice: 2500
   gemPrice: 0
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
-    to: {fileID: 2100000, guid: 5d4346ad28e2cc94e8d04dbd7f59b0c4, type: 2}
   - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
-    to: {fileID: 2100000, guid: 5f5123b2cc683734d8a6f3405c1a3019, type: 2}
   fx:
     enabled: 0
     glow: 0

@@ -38,8 +38,11 @@ def _curl_axes():
 CURL_AXIS = _curl_axes()
 
 
+CLAW_OPEN_MIN = -0.08   # how far past the sculpted shape the talons may open (bending them back looks broken)
+
+
 def claw_n(self, side, curl=1.0, spread=0.0, thumb=0.6):
-    k = (curl - CLAW_REST) / (1 - CLAW_REST) * CLAW_GAIN
+    k = max(CLAW_OPEN_MIN, (curl - CLAW_REST) / (1 - CLAW_REST) * CLAW_GAIN)
     for f, bones in FINGERS[side].items():
         ang = (30, 40, 30) if f != "Thumb" else (15, 20, 15)
         kk = k if f != "Thumb" else thumb * k
@@ -51,6 +54,55 @@ def claw_n(self, side, curl=1.0, spread=0.0, thumb=0.6):
 
 
 Pose.claw = claw_n
+
+
+# Wrist and palm. The IK only places the hand, so the claw used to sit rigidly in line with the forearm:
+# raised, its talons stood straight up like blades; swung back, they trailed like a rake. palm() turns the
+# forearm about its own length so the palm faces a chosen way; wrist() bends the hand toward a chosen
+# finger direction, never more than WRIST_LIMIT from the forearm.
+WRIST_LIMIT = 50
+PALM_REST = Vector((0, 0, -1))      # palms face down at rest
+
+
+def palm(P, side, face):
+    lower, hand = N(side + "LowerArm"), N(side + "Hand")
+    M = P.fk(); p = PAR[lower]
+    base = (M[p] @ (ML[p].inverted() @ ML[lower])).to_3x3()
+    W = M[lower].to_3x3()
+    axis = (W @ Vector((0, 1, 0))).normalized()
+    cur = W @ (ML[lower].to_3x3().inverted() @ PALM_REST)
+    want = Vector(face).normalized()
+    cur = cur - axis * cur.dot(axis); want = want - axis * want.dot(axis)
+    if cur.length < 1e-4 or want.length < 1e-4:
+        return
+    cur.normalize(); want.normalize()
+    ang = math.atan2(axis.dot(cur.cross(want)), cur.dot(want))
+    P.q[lower] = (base.inverted() @ (Quaternion(axis, ang).to_matrix() @ W)).to_quaternion()
+
+
+def wrist(P, side, fingers, limit=WRIST_LIMIT):
+    hand = N(side + "Hand")
+    M = P.fk(); p = PAR[hand]
+    base = (M[p] @ (ML[p].inverted() @ ML[hand])).to_3x3()
+    y0 = (base @ Vector((0, 1, 0))).normalized()
+    d = Vector(fingers).normalized()
+    ang = y0.angle(d) if d.length else 0.0
+    if ang > rad(limit):
+        d = y0.slerp(d, rad(limit) / ang)
+    P.aim(side + "Hand", d)
+
+
+def hand_pose(P, side, face, fingers, limit=WRIST_LIMIT):
+    """Palm faces `face` and the fingers point toward `fingers` (rest-space directions, carried by the chest)."""
+    R = P.fk()[UC].to_3x3() @ ML[UC].to_3x3().inverted()
+    palm(P, side, R @ Vector(face))
+    wrist(P, side, R @ Vector(fingers), limit)
+
+
+def hang_hand(P, sd, fwd=0.35):
+    """A hanging claw: palm toward the thigh and a little back, talons down and a little forward."""
+    s = S_(sd)
+    hand_pose(P, sd, (-s * 0.8, 0.5, 0.0), (0.0, -fwd, -1.0))
 
 
 def cp(P, pt):
@@ -103,6 +155,7 @@ def idle(t, P):
     for sd in ("Left", "Right"):
         s = S_(sd)
         P.arm_ik(sd, cp(P, hang(sd, 0.0, -0.03 * s * sw, 0.02 * br)), roll=s * 14)
+        hang_hand(P, sd, 0.30 + 0.05 * br)
         P.claw(sd, 0.55 + 0.25 * sin(tau(2 * t) + s))
     feet(P, (0.06, -0.02, 0), (-0.06, 0.04, 0))
 
@@ -126,6 +179,9 @@ def gait(P, t, S, H, stance, lean, drop, bob, sway, roll, twist, wide, arms, hea
     arms(P, t)
 
 
+WALK_SWING = 0.18   # metres each fist swings fore and aft (0.26 made the claws rake far behind)
+
+
 def walk_arms(P, t):
     """Knuckles hang low by the knees; each arm swings heavy and late with the opposite leg, the
     shoulder rolling forward with it."""
@@ -133,7 +189,8 @@ def walk_arms(P, t):
     for sd, k in (("Left", 1), ("Right", -1)):
         s = S_(sd)
         P.rot(sd + "Shoulder", 0, 0, -s * 6 * k * c)
-        P.arm_ik(sd, cp(P, hang(sd, 0.08, -0.26 * k * c, -0.20 + 0.06 * abs(c))), roll=s * 16)
+        P.arm_ik(sd, cp(P, hang(sd, 0.08, -WALK_SWING * k * c, -0.20 + 0.06 * abs(c))), roll=s * 16)
+        hang_hand(P, sd, 0.40 + 0.25 * k * c)      # swung forward: talons lead; swung back: they tip forward, never trail
         P.claw(sd, 0.75)
 
 
@@ -148,6 +205,7 @@ def charge_arms(P, t):
         z = lerp(0.55, 1.20, reach) + 0.10 * sin(tau(u))
         P.rot(sd + "Shoulder", 0, 0, -s * 10 * (reach - 0.5))
         P.arm_ik(sd, cp(P, V(s * 0.50, y, z)), roll=s * 20)
+        hand_pose(P, sd, vlerp((-s * 0.5, 1.0, -0.2), (0.0, -0.3, -1.0), reach), vlerp((0.0, -0.45, -1.0), (0.0, -1.0, -0.1), reach))
         P.claw(sd, 0.6 + 0.4 * (1 - reach))
 
 
@@ -185,17 +243,32 @@ def attack(t, P):
     zhead(P, tilt=-4 * wind + 6 * follow, turn=14 * wind - 18 * follow, nod=-10 - 12 * snarl + 10 * follow)
     # right claw: hang -> cocked up and back -> whip across the front -> low by the left hip
     rest = hang("Right")
-    cocked = V(-0.66, 0.22, 1.52)
+    cocked = V(-0.60, 0.10, 1.40)                        # beside the right shoulder, not high over the head
     ctrl = V(-0.32, -1.00, 1.42)                         # Bezier pull: the rip sweeps out in front at chest height
     end = V(0.46, -0.48, 0.98)
     arc = cocked if t < 0.36 else cocked * (1 - rip) ** 2 + ctrl * 2 * (1 - rip) * rip + end * rip * rip
     tgt = vlerp(rest, cocked, cock) if t < 0.36 else vlerp(rest, arc, back)
     P.arm_ik("Right", cp(P, tgt), pole=(-0.8, 0.5, -0.6), roll=-18 - 24 * follow)
-    # talons splayed wide through the cock and the whip, snapping shut just after they connect
-    P.claw("Right", lerp(lerp(CLAW_REST, 0.0, cock), 1.0, ease(seg(t, SLASH_HIT, SLASH_HIT + 0.10))) * back + CLAW_REST * (1 - back))
+    # claw: raised with the palm toward the prey and the talons up and forward; on the whip the palm leads
+    # across the body and the talons rake down; then it hangs again
+    hang_face, hang_fing = (0.8, 0.5, 0.0), (0.0, -0.35, -1.0)
+    cock_face, cock_fing = (0.15, -1.0, -0.35), (0.0, -1.0, 0.55)
+    rip_face, rip_fing = (1.0, -0.3, 0.0), (0.2, -1.0, -0.5)
+    end_face, end_fing = (0.4, 1.0, 0.0), (0.2, -0.4, -1.0)
+    if t < 0.36:
+        face, fing = vlerp(hang_face, cock_face, cock), vlerp(hang_fing, cock_fing, cock)
+    else:
+        u = ease(seg(t, 0.36, 0.52))
+        face = vlerp(vlerp(cock_face, rip_face, min(1.0, 2 * u)), end_face, max(0.0, 2 * u - 1))
+        fing = vlerp(vlerp(cock_fing, rip_fing, min(1.0, 2 * u)), end_fing, max(0.0, 2 * u - 1))
+        face, fing = vlerp(hang_face, face, back), vlerp(hang_fing, fing, back)
+    hand_pose(P, "Right", face, fing)
+    # talons open (as sculpted) through the cock and the whip, snapping shut just after they connect
+    P.claw("Right", lerp(lerp(CLAW_REST, 0.2, cock), 1.0, ease(seg(t, SLASH_HIT, SLASH_HIT + 0.10))) * back + CLAW_REST * (1 - back))
     # left arm: out front-left for balance on the cock, swept back on the rip
     lft = vlerp(vlerp(hang("Left"), V(0.58, -0.52, 1.30), wind), V(0.52, 0.20, 0.92), follow)
     P.arm_ik("Left", cp(P, lft), roll=16)
+    hang_hand(P, "Left", 0.4 + 0.4 * wind)
     P.claw("Left", 0.8)
     # left foot stamps in with the slash, the right heel lifts and pivots
     lf = foot_path(t, [(0.0, (0.06, -0.02, 0)), (0.34, (0.06, -0.02, 0)), (0.48, (0.10, -0.38, 0)), (0.80, (0.10, -0.38, 0)), (0.98, (0.06, -0.02, 0))])
@@ -214,6 +287,7 @@ def hit(t, P):
     for sd in ("Left", "Right"):
         s = S_(sd)
         P.arm_ik(sd, cp(P, vlerp(hang(sd), V(s * 0.56, 0.02, 1.10), k)), roll=s * 14)
+        hang_hand(P, sd, 0.35 + 0.3 * k)
         P.claw(sd, 0.7 + 0.2 * k)
     rf = foot_path(t, [(0.0, (-0.06, 0.04, 0)), (0.06, (-0.06, 0.04, 0)), (0.26, (-0.06, 0.18, 0)), (0.58, (-0.06, 0.18, 0)), (0.90, (-0.06, 0.04, 0))])
     feet(P, (0.06, -0.02, 0), tuple(rf))

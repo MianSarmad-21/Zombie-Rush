@@ -44,6 +44,8 @@ namespace ZombieRush.Core
                 PlayerPrefs.SetInt(P + "scoreVersion", 3);
             }
             turrets = PlayerPrefs.GetInt(P + "turrets", 0);
+            // rank points arrived after best scores: a profile starts from its best score, so it keeps its rank
+            rankPoints = PlayerPrefs.GetInt(P + "rp", highScore);
             weaponKills.Clear();
             foreach (var w in PlayerPrefs.GetString(P + "weapons", "").Split('|'))
                 if (w.Length > 0) weaponKills[w] = PlayerPrefs.GetInt(P + "wk." + w, 0);
@@ -99,6 +101,20 @@ namespace ZombieRush.Core
         public static int WavesCompleted { get { Load(); return waves; } }
         public static int ZombiesKilled { get { Load(); return kills; } }
         public static int HighScore { get { Load(); return highScore; } }
+        /// Rank points: the rank comes from these (RankConfig), they go up and down match by match.
+        public static int RankPoints { get { Load(); return rankPoints; } }
+        static int rankPoints;
+
+        /// Moves the rank points by one finished match (RankConfig.ApplyMatch). Returns the RP before.
+        public static int ApplyMatchRank(int score)
+        {
+            Load();
+            int before = rankPoints;
+            rankPoints = RankConfig.Current.ApplyMatch(rankPoints, score);
+            PlayerPrefs.SetInt(P + "rp", rankPoints);
+            Changed?.Invoke();
+            return before;
+        }
         public static int TurretsDeployed { get { Load(); return turrets; } }
 
         /// The weapon with the most kills, or "" before the first kill.

@@ -17,6 +17,16 @@ MonoBehaviour:
   spawnWindow: {x: 10, y: 75}
   lifeWaves: 2
   maxClosed: 5
+  beacon: 1
+  beaconHeight: 45
+  beaconWidth: 1.3
+  beaconColor: {r: 1, g: 0.84, b: 0.32, a: 0.95}
+  smokeColor: {r: 1, g: 0.68, b: 0.22, a: 0.7}
+  smokeRate: 9
+  smokeLife: 4.5
+  smokeRise: 2.2
+  lightRange: 9
+  lightIntensity: 3.5
   baseCost: 60
   costPerWave: 15
   maxCost: 300

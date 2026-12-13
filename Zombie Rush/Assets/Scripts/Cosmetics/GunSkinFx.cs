@@ -24,11 +24,11 @@ namespace ZombieRush.Cosmetics
             return (n.StartsWith("Weapon_") ? n.Substring(7) : n).ToLowerInvariant();
         }
 
-        /// The equipped skin's effects for a weapon, or null (no skin, or a skin without effects).
+        /// The equipped skin's effects for a weapon, or null (no skin, a skin without effects, or its pack not loaded).
         public static SkinFx FxFor(WeaponData d)
         {
             var s = GunSkins.EquippedSkin(KeyOf(d));
-            return s != null && s.HasFx ? s.fx : null;
+            return s != null && s.HasFx && SkinPacks.Look(s.id) != null ? s.fx : null;
         }
 
         /// The tracer colour for a weapon's shots; alpha 0 = the game's default.
@@ -205,7 +205,7 @@ namespace ZombieRush.Cosmetics
         public static void Muzzle(WeaponData d, Transform at, Vector3 direction, int layer)
         {
             var skin = GunSkins.EquippedSkin(KeyOf(d));
-            if (skin == null || !skin.HasFx || at == null || skin.fx.muzzleColor.a <= 0f) return;
+            if (skin == null || !skin.HasFx || SkinPacks.Look(skin.id) == null || at == null || skin.fx.muzzleColor.a <= 0f) return;
             var fx = skin.fx;
             string key = skin.id + "/" + layer;
             if (!bursts.TryGetValue(key, out var ps) || ps == null) bursts[key] = ps = MuzzleSystem(fx, layer);

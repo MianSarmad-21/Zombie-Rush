@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: e8f03a3f7072b724a869da13b59861a2, type: 3}
   rarity: 3
+  pack: voltage
   coinPrice: 15000
   gemPrice: 800
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
-    to: {fileID: 2100000, guid: d03fa4fcf592f6943aa32190e5b6cd8b, type: 2}
   - from: {fileID: 2100000, guid: f2d4891900645fc458d586195ce3c8b8, type: 2}
-    to: {fileID: 2100000, guid: 20cd71c64976ebe4a8e8893e1d663d90, type: 2}
   fx:
     enabled: 1
     glow: 2

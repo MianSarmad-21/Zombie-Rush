@@ -28,6 +28,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5dab7b20f032da146aa284c0e3c5f8d2, type: 2}
   - {fileID: 11400000, guid: 8c166b3b4e6baed4390cf3e03dc64177, type: 2}
   - {fileID: 11400000, guid: a7e0998013f4d624086efd538deb77d9, type: 2}
+  packs:
+  - id: desertcamo
+    displayName: Desert Camo
+  - id: inferno
+    displayName: Inferno
+  - id: toxicglow
+    displayName: Toxic Glow
+  - id: voltage
+    displayName: Voltage
+  - id: worngold
+    displayName: Worn Gold
+  labelPrefix: skinpack_
   rarityColors:
   - {r: 0.72, g: 0.72, b: 0.7, a: 1}
   - {r: 0.3, g: 0.62, b: 1, a: 1}

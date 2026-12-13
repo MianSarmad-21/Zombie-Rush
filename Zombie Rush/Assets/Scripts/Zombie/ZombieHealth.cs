@@ -25,8 +25,45 @@ namespace ZombieRush.Zombie
         /// This zombie is a wave boss (the HUD shows its bar). Reset on spawn.
         public bool IsBoss { get; set; }
 
-        [Header("Ammo drop")]
-        [Range(0f, 1f)] public float ammoDropChance = 0.08f;   // rare: ammo should not come too easily (base tables are the main supply)
+        /// This zombie is its type's elite (ZombieRosterConfig): bigger, tougher, tinted. Reset on spawn.
+        public bool IsElite { get; private set; }
+
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        MaterialPropertyBlock eliteBlock;
+
+        /// Turns the elite look on or off (the tint; size and strength are set by the spawner). Runs on every machine.
+        public void SetElite(bool on, Color tint)
+        {
+            if (on == IsElite) return;
+            IsElite = on;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer || r.sharedMaterial == null || !r.sharedMaterial.HasProperty(BaseColorId)) continue;
+                if (!on) { r.SetPropertyBlock(null); continue; }
+                if (eliteBlock == null) eliteBlock = new MaterialPropertyBlock();
+                eliteBlock.Clear();
+                eliteBlock.SetColor(BaseColorId, r.sharedMaterial.GetColor(BaseColorId) * tint);
+                r.SetPropertyBlock(eliteBlock);
+            }
+        }
+
+        // ammo packs: kills in a row (on this machine, the host) that dropped none
+        static int killsWithoutAmmo;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetDropCount() => killsWithoutAmmo = 0;
+
+        /// EconomyConfig: a set chance per kill, certain after a dry run, always for bosses and elites.
+        bool RollAmmoDrop()
+        {
+            var eco = EconomyConfig.Current;
+            bool drop = (eco.bigZombiesAlwaysDropAmmo && (IsBoss || IsElite))
+                        || Random.value < eco.ammoDropChance
+                        || (eco.ammoDropGuaranteeAfter > 0 && killsWithoutAmmo + 1 >= eco.ammoDropGuaranteeAfter);
+            killsWithoutAmmo = drop ? 0 : killsWithoutAmmo + 1;
+            return drop;
+        }
+
+        [Header("Ammo drop (how often: EconomyConfig ammoDropChance)")]
         public int minAmmo = 4;
         public int maxAmmo = 10;
 
@@ -178,6 +215,7 @@ namespace ZombieRush.Zombie
             IsDead = false;
             CoinMultiplier = 1f;
             IsBoss = false;
+            SetElite(false, Color.white);
 
             // The CharacterController is re-enabled by ZombieSpawnRise once the zombie surfaces.
             foreach (var col in colliders)
@@ -367,7 +405,7 @@ namespace ZombieRush.Zombie
             {
                 Position = transform.position,
                 Coins = reward && Random.value <= coinDropChance ? Mathf.RoundToInt(Random.Range(minCoins, maxCoins + 1) * CoinMultiplier) : 0,
-                Ammo = reward && Random.value <= ammoDropChance ? Random.Range(minAmmo, maxAmmo + 1) : 0,
+                Ammo = reward && RollAmmoDrop() ? Random.Range(minAmmo, maxAmmo + 1) : 0,
                 ZombieName = Config.zombieName,
                 Headshot = LastHitWasHeadshot,
             };

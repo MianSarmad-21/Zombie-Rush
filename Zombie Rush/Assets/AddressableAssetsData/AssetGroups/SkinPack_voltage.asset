@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_voltage
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_voltage
+  m_GUID: 469f3a079edd60b4c90b9f652dbba7d5
+  m_SerializeEntries:
+  - m_GUID: 045cb94786a79864aa607715d042f519
+    m_Address: rifle.voltage
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_voltage
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 20dcfbee4b859364f8cb32f7fe89d5a9
+    m_Address: shotgun.voltage
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_voltage
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ec55ef93e5507084394e993121cd7c47
+    m_Address: pistol.voltage
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_voltage
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 2304840bc0740484cbfae4339706ad09, type: 2}
+    - {fileID: 11400000, guid: 2b21733760d0ecf4884b6bb132b67ad5, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_voltage_BundledAssetGroupSchema
+    - SkinPack_voltage_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

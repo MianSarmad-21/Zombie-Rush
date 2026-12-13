@@ -1316,6 +1316,134 @@ namespace ZombieRush.EditorTools
                 return p;
             }
 
+            if (mode == "grenade")
+            {
+                // A cooked frag throw in first person, filmed from the eyes (Gren_FP_nn) and from above and behind
+                // (Gren_Over_nn, shows the arc, the landing and blast rings and the blast). Waves are stopped.
+                var g = ZombieRush.Weapons.GrenadeThrower.Local;
+                Camera over = null; bool flew = false; int blastShots = 0;
+                p.Add((0.3f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>(); if (wm != null) wm.StopAllCoroutines();
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) zz.gameObject.SetActive(false);
+                    typeof(ZombieRush.Core.WaveUnlocks).GetField("cleared", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, 20);
+                    switcher.SetView(CharacterView.FirstPerson);
+                    MoveToOpenSpot(switcher.transform, true);
+                    var sbase = ZombieRush.World.SafeBase.Instance;
+                    if (sbase != null)
+                    {
+                        Vector3 away = switcher.transform.position - sbase.Center; away.y = 0f;
+                        if (away.sqrMagnitude > 0.01f) switcher.transform.rotation = Quaternion.LookRotation(away.normalized, Vector3.up);
+                    }
+                    SetPitch(player, 0f);
+                    over = new GameObject("GrenadeTestOverCam").AddComponent<Camera>();
+                    over.enabled = false; over.fieldOfView = 55f; over.nearClipPlane = 0.1f; over.farClipPlane = 300f;
+                    g = ZombieRush.Weapons.GrenadeThrower.Local;
+                    log.AppendLine($"grenade thrower {(g != null ? "found" : "MISSING")}, grenades open {ZombieRush.Core.WaveUnlocks.GrenadesOpen}");
+                }));
+                // the whole screen with the HUD (weapon squares with their 1/2/3 and G keycaps)
+                p.Add((0.6f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Gren_Hud.png"); }));
+                Vector3 lookAt = Vector3.zero;
+                void Over()
+                {
+                    Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
+                    if (g != null && g.Cooking) lookAt = g.PredictedLanding;
+                    if (lookAt == Vector3.zero) lookAt = switcher.transform.position + f * 12f;
+                    over.transform.position = switcher.transform.position - f * 4f + Vector3.up * 6f + Vector3.Cross(Vector3.up, f) * 3f;
+                    over.transform.LookAt(Vector3.Lerp(switcher.transform.position, lookAt, 0.75f));
+                }
+                p.Add((0.05f, () =>
+                {
+                    if (g == null) return;
+                    Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
+                    g.TestThrow((f - Vector3.up * 0.12f).normalized, 2.0f);
+                }));
+                // the cook: up, pin, ready, holding (shots every 0.1 s)
+                for (int k = 0; k < 16; k++) { int fi = k; p.Add((fi < 9 ? 0.15f : 0.03f, () => { if (fi == 8) Time.timeScale = 0.15f; Over(); Shot(cam, $"Gren_FP_{fi:00}"); Shot(over, $"Gren_Over_{fi:00}"); var st0 = typeof(ZombieRush.Weapons.GrenadeThrower).GetField("state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(g); log.AppendLine($"  {fi:00}: t {Time.time:0.000} state {st0}, cooking {g?.Cooking}, fuse {g?.FuseLeft:0.00}, lands {(g != null && g.Cooking ? Vector3.Distance(g.PredictedLanding, switcher.transform.position) : 0f):0.0} m"); })); }
+                // the throw and the flight
+                for (int k = 16; k < 30; k++) { int fi = k; p.Add((0.03f, () => { if (fi == 29) Time.timeScale = 1f; Over(); Shot(cam, $"Gren_FP_{fi:00}"); Shot(over, $"Gren_Over_{fi:00}"); if (ZombieRush.Weapons.GrenadeProjectile.All.Count > 0) flew = true;
+                    var st = typeof(ZombieRush.Weapons.GrenadeThrower).GetField("state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(g);
+                    var armT = cam.transform.Find("FirstPersonViewmodelCamera/GrenadeArm_FP") ?? cam.transform.Find("GrenadeArm_FP");
+                    log.AppendLine($"  {fi:00}: t {Time.time:0.000} scale {Time.timeScale:0.00} state {st}, arm {(armT != null ? armT.gameObject.activeSelf.ToString() : "none")}, flying {ZombieRush.Weapons.GrenadeProjectile.All.Count}"); })); }
+                // the blast: wait for it, then a few shots
+                for (int k = 0; k < 60; k++)
+                {
+                    p.Add((0.05f, () =>
+                    {
+                        if (blastShots >= 6) return;
+                        if (ZombieRush.Weapons.GrenadeProjectile.All.Count > 0) { flew = true; return; }
+                        if (!flew) return;
+                        Over(); Shot(cam, $"Gren_Blast_FP_{blastShots}"); Shot(over, $"Gren_Blast_Over_{blastShots}"); blastShots++;
+                    }));
+                }
+                p.Add((0.1f, () => { Time.timeScale = 1f; if (over != null) Object.Destroy(over.gameObject); log.AppendLine($"blast shots {blastShots}"); }));
+                return p;
+            }
+
+            if (mode == "boss")
+            {
+                // The wave-5 boss, spawned through WaveManager's own boss path (pool, network spawn, size, health,
+                // speed, rise from the ground), walks up to the player, who cannot die, and swings. Shots every
+                // 0.25 s from the player's eyes (Boss_FP_nn) and from the side (Boss_Side_nn).
+                var cfg = ZombieRush.Data.BossWaveConfig.Current;
+                PlayerHealth ph = null; GameObject boss = null; Camera side = null; GameObject pad = null;
+                p.Add((0.3f, () =>
+                {
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>();
+                    if (wm != null) { wm.StopAllCoroutines(); wm.spawnNearPlayer = false; }
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) zz.gameObject.SetActive(false);
+                    ph = switcher.GetComponent<PlayerHealth>();
+                    switcher.SetView(CharacterView.FirstPerson);
+                    // out in the street, facing away from the base, so the boss has open ground to come over
+                    MoveToOpenSpot(switcher.transform, true);
+                    var sbase = ZombieRush.World.SafeBase.Instance;
+                    if (sbase != null)
+                    {
+                        Vector3 away = switcher.transform.position - sbase.Center; away.y = 0f;
+                        if (away.sqrMagnitude > 0.01f) switcher.transform.rotation = Quaternion.LookRotation(away.normalized, Vector3.up);
+                    }
+                    log.AppendLine($"  player outside base: {(sbase == null || !sbase.Contains(switcher.transform.position) ? "yes" : "NO")}");
+                }));
+                p.Add((0.5f, () =>
+                {
+                    if (ph != null) ph.FullHeal();
+                    var wm = Object.FindAnyObjectByType<ZombieRush.Waves.WaveManager>();
+                    Vector3 f = Vector3.ProjectOnPlane(switcher.transform.forward, Vector3.up).normalized;
+                    pad = new GameObject("BossTestPad");
+                    pad.transform.position = switcher.transform.position + f * 12f;
+                    var spawn = typeof(ZombieRush.Waves.WaveManager).GetMethod("SpawnZombieAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    bool ok = wm != null && spawn != null && (bool)spawn.Invoke(wm, new object[] { pad.transform, cfg.prefab, cfg });
+                    foreach (var zz in Object.FindObjectsByType<ZombieRush.Zombie.ZombieHealth>()) if (zz.IsBoss && zz.gameObject.activeInHierarchy) boss = zz.gameObject;
+                    side = new GameObject("BossTestSideCam").AddComponent<Camera>();
+                    side.enabled = false; side.fieldOfView = 50f; side.nearClipPlane = 0.1f; side.farClipPlane = 300f;
+                    log.AppendLine(boss == null ? $"FAILED: boss not spawned (spawn ok {ok})"
+                        : $"boss {cfg.bossName}: {cfg.prefab.name} at scale {boss.transform.localScale.x:0.00}, {Vector3.Distance(boss.transform.position, switcher.transform.position):0.0} m away");
+                }));
+                for (int k = 0; k < 40; k++)
+                {
+                    int fi = k;
+                    p.Add((0.25f, () =>
+                    {
+                        if (boss == null) return;
+                        if (ph != null && ph.CurrentHealth < 60f) ph.FullHeal();
+                        Vector3 to = boss.transform.position - switcher.transform.position; to.y = 0f;
+                        if (to.sqrMagnitude > 0.01f) switcher.transform.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
+                        // side camera: off to the player's right, framing both
+                        Vector3 mid = (boss.transform.position + switcher.transform.position) * 0.5f;
+                        Vector3 right = Vector3.Cross(Vector3.up, to.normalized);
+                        side.transform.position = mid + right * 9f + Vector3.up * 2.5f;
+                        side.transform.LookAt(boss.transform.position + Vector3.up * 2.2f);
+                        Shot(cam, $"Boss_FP_{fi:00}");
+                        Shot(side, $"Boss_Side_{fi:00}");
+                        var a = boss.GetComponentInChildren<Animator>();
+                        var ci = a != null ? a.GetCurrentAnimatorClipInfo(0) : null;
+                        log.AppendLine($"  {fi:00}: {to.magnitude:0.0} m, clip {(ci != null && ci.Length > 0 ? ci[0].clip.name : "-")}, player hp {(ph != null ? ph.CurrentHealth : -1f):0}");
+                    }));
+                }
+                p.Add((0.1f, () => { if (side != null) Object.Destroy(side.gameObject); if (pad != null) Object.Destroy(pad); }));
+                return p;
+            }
+
             if (mode == "reach")
             {
                 // Each zombie type walks up to the player (who cannot die): logs the gap between the
@@ -3041,6 +3169,35 @@ namespace ZombieRush.EditorTools
                     log.AppendLine($"  bought on {gun.weaponName}: damage {a}/{b}, magazine {c}; magazine now {weapons.CurrentWeapon.MagazineSize}");
                 }));
                 p.Add((0.5f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Upgrades_Plate.png"); }));
+                return p;
+            }
+
+            if (mode == "bench")
+            {
+                // The workbench: scrap for upgrades and the rifle carried; the HUD "UPGRADE READY" badge and notice
+                // (Bench_Hud), the panel on the pistol (Bench_Panel), after buying two damage levels and a magazine
+                // level (Bench_Bought), then the rifle's page (Bench_Rifle). Docs/Look/Bench_*.png.
+                var rifle = weapons.weapons.Select(w => w != null ? w.data : null).FirstOrDefault(d => d != null && d.weaponName == "Rifle");
+                p.Add((4.0f, () =>
+                {
+                    if (rifle != null) weapons.Unlock(rifle);
+                    var cur = ZombieRush.Player.PlayerCurrency.Instance; if (cur != null) cur.AddCoins(420);
+                }));
+                p.Add((1.2f, () => { Directory.CreateDirectory(Folder); ScreenCapture.CaptureScreenshot($"{Folder}/Bench_Hud.png");
+                                     log.AppendLine($"  affordable {ZombieRush.UI.WorkbenchUI.AnyAffordable()}, scrap {ZombieRush.Player.PlayerCurrency.Instance?.Coins}"); }));
+                p.Add((0.8f, () => ZombieRush.UI.WorkbenchUI.Open()));
+                p.Add((0.8f, () => { ScreenCapture.CaptureScreenshot($"{Folder}/Bench_Panel.png"); log.AppendLine($"  panel open {ZombieRush.UI.WorkbenchUI.IsOpen}"); }));
+                p.Add((0.3f, () =>
+                {
+                    var ui = Object.FindAnyObjectByType<ZombieRush.UI.WorkbenchUI>();
+                    ui.Buy(ZombieRush.Data.UpgradeStat.Damage); ui.Buy(ZombieRush.Data.UpgradeStat.Damage); ui.Buy(ZombieRush.Data.UpgradeStat.Magazine);
+                    var up = ZombieRush.Player.WeaponUpgrades.Local;
+                    log.AppendLine($"  bought on {ui.Gun.weaponName}: damage {up.Level(ui.Gun, ZombieRush.Data.UpgradeStat.Damage)}, magazine {up.Level(ui.Gun, ZombieRush.Data.UpgradeStat.Magazine)}, scrap left {ZombieRush.Player.PlayerCurrency.Instance?.Coins}");
+                }));
+                p.Add((0.8f, () => ScreenCapture.CaptureScreenshot($"{Folder}/Bench_Bought.png")));
+                p.Add((0.3f, () => { var ui = Object.FindAnyObjectByType<ZombieRush.UI.WorkbenchUI>(); ui.nextGun.onClick.Invoke(); log.AppendLine($"  next gun: {ui.Gun.weaponName}"); }));
+                p.Add((0.8f, () => ScreenCapture.CaptureScreenshot($"{Folder}/Bench_Rifle.png")));
+                p.Add((0.3f, () => ZombieRush.Core.GameInput.CloseMenu()));
                 return p;
             }
 

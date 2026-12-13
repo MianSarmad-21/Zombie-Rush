@@ -101,6 +101,9 @@ namespace ZombieRush.Cosmetics
             return true;
         }
 
+        /// A gun's skin look arrived (its download pack loaded): guns wearing it put it on.
+        internal static void RaiseChanged(string weaponKey) => Changed?.Invoke(Key(weaponKey));
+
         /// The equipped skin for a gun, or null for its default look.
         public static GunSkin EquippedSkin(string weaponKey) => GunSkinCatalog.Current.Find(Equipped(weaponKey));
 

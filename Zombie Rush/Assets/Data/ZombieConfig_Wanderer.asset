@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   zombieName: Wanderer
   maxHealth: 110
-  moveSpeed: 0.85
+  moveSpeed: 1.6
   chaseSpeed: 3.2
-  runDistance: 12
+  runDistance: 25
   attackReach: 0.45
   attackHoldMargin: 0.2
   attackLandTolerance: 0.3

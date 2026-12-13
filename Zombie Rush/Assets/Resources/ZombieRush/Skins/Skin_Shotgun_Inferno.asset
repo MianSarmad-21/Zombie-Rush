@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: 5183c78e22a9fce4a85eb386992d3e3d, type: 3}
   rarity: 3
+  pack: inferno
   coinPrice: 15000
   gemPrice: 800
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: a9bf0658b13430846babd7ec3c5e3901, type: 2}
-    to: {fileID: 2100000, guid: e02cb963b947c734e8e883c992ce3c63, type: 2}
   - from: {fileID: 2100000, guid: f2d4891900645fc458d586195ce3c8b8, type: 2}
-    to: {fileID: 2100000, guid: 90de8a9037424304096d57a4e161200b, type: 2}
   fx:
     enabled: 1
     glow: 1

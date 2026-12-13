@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_toxicglow
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_toxicglow
+  m_GUID: 6924bbe42456c23479d73cb746991d6a
+  m_SerializeEntries:
+  - m_GUID: 1dbc5d0d9dbdc7847966116df963da67
+    m_Address: shotgun.toxicglow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_toxicglow
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 221f1929e4a829344b196b8c1f08bb9a
+    m_Address: pistol.toxicglow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_toxicglow
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9078135b3dc666a45b80fa87525ea3fe
+    m_Address: rifle.toxicglow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_toxicglow
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 782e6d861f6a46142b29395981b8aeb3, type: 2}
+    - {fileID: 11400000, guid: 59f2413a152961a419547fb48d7fa588, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_toxicglow_BundledAssetGroupSchema
+    - SkinPack_toxicglow_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

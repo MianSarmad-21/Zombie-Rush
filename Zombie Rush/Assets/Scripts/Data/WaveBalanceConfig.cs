@@ -30,9 +30,9 @@ namespace ZombieRush.Data
         [Tooltip("Waves eased in; from the wave after these, everything plays at full strength.")]
         [Min(0)] public int openingWaves = 2;
         [Tooltip("Zombie speed share on wave 1; it eases up to full over the opening waves.")]
-        [Range(0.3f, 1f)] public float openingSpeedScale = 0.8f;
+        [Range(0.3f, 1f)] public float openingSpeedScale = 0.95f;
         [Tooltip("On wave 1 zombies surface this far from the player (min, max metres), easing to the normal ring over the opening waves.")]
-        public Vector2 openingSpawnDistance = new Vector2(18f, 26f);
+        public Vector2 openingSpawnDistance = new Vector2(14f, 20f);
 
         [Header("Crowd attacks")]
         [Tooltip("Zombies that may swing at one player at the same moment on wave 1; the rest crowd round and wait their turn.")]
@@ -44,15 +44,17 @@ namespace ZombieRush.Data
 
         [Header("Crowd size")]
         [Tooltip("Most zombies alive at once with one player. The wave keeps its full size: the rest wait to spawn until some die. 0 = no limit.")]
-        [Min(0)] public int maxAliveBase = 24;
+        [Min(0)] public int maxAliveBase = 30;
         [Tooltip("Extra zombies allowed alive at once for each player after the first.")]
         [Min(0)] public int maxAlivePerExtraPlayer = 6;
 
         [Header("Player")]
-        [Tooltip("Extra max health per wave (health points). The player is healed to full at each wave start.")]
+        [Tooltip("Extra max health per wave (health points). The new health is added to the player's current health.")]
         public float playerHealthPerWave = 6f;
         [Tooltip("Most max health the player can reach.")]
         public float playerHealthMax = 200f;
+        [Tooltip("Share of max health given back at each wave start (0.35 = 35%; 1 = full heal). Revives are always full.")]
+        [Range(0f, 1f)] public float waveStartHeal = 0.35f;
         [Tooltip("Extra gun damage per wave.")]
         public float playerDamagePerWave = 0.05f;
         [Tooltip("Most gun damage can grow to (times WeaponData.damage).")]

@@ -17,15 +17,14 @@ MonoBehaviour:
   weaponKey: pistol
   icon: {fileID: 21300000, guid: c579a5a262301ac43802556983e40f32, type: 3}
   rarity: 3
+  pack: voltage
   coinPrice: 15000
   gemPrice: 800
   productId: 
   unlockLevel: 0
   swaps:
   - from: {fileID: 2100000, guid: 23386dcb0f4d4174a960e7bcd571776a, type: 2}
-    to: {fileID: 2100000, guid: ad0c30c6c36a1ac42850fc82391848ed, type: 2}
   - from: {fileID: 2100000, guid: 530771a97dbb18848a6f4b78a67c79df, type: 2}
-    to: {fileID: 2100000, guid: da11945efc705d34094f843203b86893, type: 2}
   fx:
     enabled: 1
     glow: 2

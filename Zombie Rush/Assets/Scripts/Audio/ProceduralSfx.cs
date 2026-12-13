@@ -12,6 +12,18 @@ namespace ZombieRush.Audio
         public static AudioClip HitTick => hitTick != null ? hitTick : hitTick = Make("ZR_HitTick", 0.05f, HitTickSample);
         public static AudioClip Headshot => headshot != null ? headshot : headshot = Make("ZR_Headshot", 0.13f, HeadshotSample);
         public static AudioClip KillThud => killThud != null ? killThud : killThud = Make("ZR_KillThud", 0.22f, KillSample);
+
+        static AudioClip feedStatic;
+        /// A soft swish of static (the intro's cut between camera feeds): eased in and out, no click, no tone.
+        public static AudioClip FeedStatic => feedStatic != null ? feedStatic : feedStatic = Make("ZR_FeedStatic", 0.3f, FeedStaticSample);
+
+        static float FeedStaticSample(float t, ref float state, ref uint seed)
+        {
+            float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.3f));          // rises and falls, never a hard edge
+            env *= env;
+            state += (Noise(ref seed) - state) * 0.35f;                            // the lows only: a hush, not a hiss
+            return state * env;
+        }
         static AudioClip rotor;
         /// A seamless 2 s helicopter loop: blade "whop" pulses (21 per loop, about 10.5 a second for four blades),
         /// a low engine hum and a faint turbine whine. The end is cross-faded into the start so it loops cleanly.
@@ -29,10 +41,13 @@ namespace ZombieRush.Audio
                 {
                     float t = i / (float)Rate;
                     float ph = t * pulses % 1f;
-                    float env = Mathf.Exp(-ph * 9f) * (ph < 0.02f ? ph / 0.02f : 1f);      // sharp attack, quick decay
-                    lp += (Noise(ref seed) - lp) * 0.06f;                                    // dark, chopped air
+                    // a rounded thump per blade pass: eased in over the first 12% of the beat, then dying away (a sharp
+                    // attack read as a clicky "tak" instead of the deep whump of a rotor)
+                    float rise = Mathf.Sin(Mathf.Clamp01(ph / 0.12f) * Mathf.PI * 0.5f);
+                    float env = ph < 0.12f ? rise * rise : Mathf.Exp(-(ph - 0.12f) * 7f);
+                    lp += (Noise(ref seed) - lp) * 0.035f;                                   // dark, chopped air
                     lp2 += (lp - lp2) * 0.3f;
-                    float whop = lp2 * env * 3.2f + Mathf.Sin(2f * Mathf.PI * 52f * t) * env * 0.5f;
+                    float whop = lp2 * env * 3.2f + Mathf.Sin(2f * Mathf.PI * 44f * t) * env * 0.7f;
                     float hum = Mathf.Sin(2f * Mathf.PI * 74f * t) * 0.12f + Mathf.Sin(2f * Mathf.PI * 148f * t) * 0.05f;
                     float whine = Mathf.Sin(2f * Mathf.PI * 1180f * t) * 0.025f;
                     data[i] = whop + hum + whine;

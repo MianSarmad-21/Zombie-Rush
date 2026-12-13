@@ -5,7 +5,7 @@ using ZombieRush.Player;
 namespace ZombieRush.World
 {
     /// An ammo box for one gun. Walk into it to take it (only if that gun is yours and not already full):
-    ///   - on a base table: it vanishes and comes back after `respawnTime` seconds;
+    ///   - on a base table: fills the gun's spare ammo (fillToMax), vanishes and comes back after `respawnTime` seconds;
     ///   - dropped by a zombie (SpawnDrop): it sits on the ground, turning slowly, blinks near the end and is gone
     ///     after `lifetime` seconds.
     /// Each player sees their own boxes (a box taken by a teammate stays for you): ammo is never short in the base.
@@ -15,6 +15,8 @@ namespace ZombieRush.World
         public WeaponData weapon;
         [Tooltip("Rounds it gives.")]
         public int amount = 30;
+        [Tooltip("Base table: tops the gun's spare ammo up to its max instead of giving `amount`. Drops always give `amount`.")]
+        public bool fillToMax = true;
         [Tooltip("Base table: seconds until it is back after being taken. 0 = a one-off drop.")]
         public float respawnTime = 30f;
         [Tooltip("Drops only: seconds before it disappears.")]
@@ -82,7 +84,8 @@ namespace ZombieRush.World
             if (player == null || player != PlayerHealth.Instance || player.IsDead) return;   // each player picks up their own
             var owner = player.GetComponentInChildren<PlayerWeaponController>();
             if (owner == null || weapon == null) return;
-            int added = owner.AddAmmo(weapon, amount);
+            int give = !isDrop && fillToMax ? weapon.maxReserveAmmo : amount;
+            int added = owner.AddAmmo(weapon, give);
             if (added <= 0) return;   // not your gun, or already full: it stays
 
             ZombieRush.UI.PickupToast.Show($"+{added} {weapon.AmmoLabel} AMMO");

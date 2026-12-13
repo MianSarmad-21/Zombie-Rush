@@ -13,11 +13,20 @@ namespace ZombieRush.Core
         public static int WavesCleared { get; private set; }
         public static int Score => ProgressConfig.Current.ScoreFor(WavesCleared, Kills, Headshots);
 
+        /// This match's rank change, once applied (results screen): RP before and after. Applied once per match,
+        /// and only if the fight started (stepping out of the base): leaving from the lobby or the base costs nothing.
+        public static bool RankApplied { get; private set; }
+        public static int RankBefore { get; private set; }
+        public static int RankAfter { get; private set; }
+        static bool fightStarted;
+
         string weapon = "";
 
         void Awake()
         {
             Kills = 0; Headshots = 0; WavesCleared = 0;
+            RankApplied = false; fightStarted = false;
+            GameEvents.OnBattleStarted += OnBattle;
             GameEvents.OnZombieKilled += OnKill;
             GameEvents.OnWaveCompleted += OnWave;
             GameEvents.OnAmmoChanged += OnAmmo;
@@ -30,6 +39,7 @@ namespace ZombieRush.Core
 
         void OnDestroy()
         {
+            GameEvents.OnBattleStarted -= OnBattle;
             GameEvents.OnZombieKilled -= OnKill;
             GameEvents.OnWaveCompleted -= OnWave;
             GameEvents.OnAmmoChanged -= OnAmmo;
@@ -38,6 +48,8 @@ namespace ZombieRush.Core
             GameEvents.OnGameStateChanged -= OnState;
             Submit();
         }
+
+        static void OnBattle() => fightStarted = true;
 
         void OnAmmo(AmmoInfo info) { if (!string.IsNullOrEmpty(info.WeaponName)) weapon = info.WeaponName; }
 
@@ -64,8 +76,18 @@ namespace ZombieRush.Core
         {
             bool best = Score > PlayerProfile.HighScore;
             PlayerProfile.SubmitScore(Score);
+            ApplyRank();
             PlayerProfile.Save();
             if (best) _ = OnlineLeaderboard.SubmitAsync(Score);   // the online leaderboard keeps each player's best
+        }
+
+        /// Moves the rank points for this match, once (the results screen may ask before the score is submitted).
+        public static void ApplyRank()
+        {
+            if (RankApplied || !fightStarted) return;
+            RankApplied = true;
+            RankBefore = PlayerProfile.ApplyMatchRank(Score);
+            RankAfter = PlayerProfile.RankPoints;
         }
     }
 }

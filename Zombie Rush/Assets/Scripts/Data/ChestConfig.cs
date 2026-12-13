@@ -20,6 +20,18 @@ namespace ZombieRush.Data
         [Tooltip("Never more unopened chests standing than this (a squad gets more room: + extraPerPlayer per member).")]
         public int maxClosed = 5;
 
+        [Header("Beacon (so a chest is seen from anywhere in the zone)")]
+        [Tooltip("A light beam straight up, flare smoke and a flickering light over every locked chest (gold: the zone wall is red).")]
+        public bool beacon = true;
+        [Tooltip("Beam height and width at the foot, metres; its colour (alpha = how strong at the foot).")]
+        public float beaconHeight = 45f, beaconWidth = 1.3f;
+        public Color beaconColor = new Color(1f, 0.84f, 0.32f, 0.95f);
+        [Tooltip("Flare smoke: colour, puffs a second, seconds each lives, how fast it rises (m/s).")]
+        public Color smokeColor = new Color(1f, 0.68f, 0.22f, 0.7f);
+        public float smokeRate = 9f, smokeLife = 4.5f, smokeRise = 2.2f;
+        [Tooltip("The flare light on the ground: reach (m) and brightness.")]
+        public float lightRange = 9f, lightIntensity = 3.5f;
+
         [Header("Price in scrap")]
         [Tooltip("Scrap to open a chest on wave 1.")]
         public int baseCost = 60;
