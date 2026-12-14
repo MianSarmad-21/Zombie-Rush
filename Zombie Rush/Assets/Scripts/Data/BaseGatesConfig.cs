@@ -12,8 +12,26 @@ namespace ZombieRush.Data
         [Header("Timing")]
         [Tooltip("Off: the old rules (base always open and always safe, WaveManager.breatherDuration between waves).")]
         public bool gatesEnabled = true;
-        [Tooltip("Seconds the gates stay open between waves (replaces the breather).")]
+        [Tooltip("Seconds the gates stay open between waves (replaces the breather). Not used in pit-stop mode.")]
         public float openSeconds = 20f;
+
+        [Header("Pit stop (waves back to back)")]
+        [Tooltip("On: no open window between waves (the next one starts waveGapSeconds after the last kill); the gates let " +
+                 "players in and out any time (no lock-out, the outside switches always work); time spent inside during a " +
+                 "wave drains the base power, and at zero the fence fails and zombies get in. Off: the old open-then-seal rules.")]
+        public bool pitStop = true;
+        [Tooltip("Seconds from the last kill to the next wave's announcement.")]
+        public float waveGapSeconds = 1f;
+        [Tooltip("Seconds of base power: how long players can stay inside during a wave before the fence fails.")]
+        public float powerSeconds = 20f;
+        [Tooltip("Seconds of power won back per second while nobody is inside (and between waves).")]
+        public float rechargePerSecond = 0.5f;
+        [Tooltip("After a failure the power comes back once it has refilled to this share and nobody is inside.")]
+        [Range(0f, 1f)] public float restoreShare = 0.3f;
+        [Tooltip("At or below this share, with someone inside: the fence flickers and the alarm sounds once a second.")]
+        [Range(0f, 1f)] public float lowPowerShare = 0.3f;
+        [Tooltip("Seconds between the 'power draining' reminders when a player walks in during a wave.")]
+        public float pitStopNoticeGap = 25f;
         [Tooltip("Seconds from the first step out of the base to the gates sealing for wave 1. 0: no window, the gates " +
                  "seal and wave 1 starts as soon as someone steps out.")]
         public float firstWaveOpenSeconds = 0f;
@@ -81,6 +99,10 @@ namespace ZombieRush.Data
         public string closingFormat = "GATES CLOSING  {0}";
         public string sealedText = "GATES SEALED";
         public string powerDownText = "POWER DOWN";
+        [Tooltip("Pit stop: {0} = base power left, percent.")]
+        public string powerFormat = "BASE POWER  {0}%";
+        [Tooltip("Pit stop, power low: {0} = percent.")]
+        public string powerLowFormat = "POWER LOW  {0}%";
         [Tooltip("HUD pill pulses this many times a second while the gates are closing or the power is down.")]
         public float hudPulseSpeed = 2.5f;
         [Tooltip("How far the pill fades on each pulse (share of full).")]
@@ -98,5 +120,9 @@ namespace ZombieRush.Data
         public string noticePowerSub = "GENERATORS OVERLOADED  ·  THE BASE IS NOT SAFE";
         public string noticeLockedTitle = "GATES SEALED";
         public string noticeLockedSub = "CLEAR THE WAVE TO GET BACK IN";
+        public string noticePitStopTitle = "BASE POWER DRAINING";
+        public string noticePitStopSub = "GRAB WHAT YOU NEED  ·  GET BACK OUT BEFORE THE FENCE FAILS";
+        public string noticePowerBackTitle = "FENCE POWER RESTORED";
+        public string noticePowerBackSub = "THE BASE IS SAFE AGAIN";
     }
 }

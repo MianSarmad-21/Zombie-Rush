@@ -88,7 +88,7 @@ namespace ZombieRush.World
             if (config == null) return false;
             if (BaseGates.PowerIsDown) { why = config.promptNoPower; return false; }
             if (SwitchedOff) { why = config.promptOff; return false; }
-            if (fromOutside && BaseGates.Active && BaseGates.Instance.Phase == GatePhase.Sealed) { why = config.promptSealed; return false; }
+            if (fromOutside && BaseGates.Active && !BaseGates.Instance.PitStop && BaseGates.Instance.Phase == GatePhase.Sealed) { why = config.promptSealed; return false; }
             return true;
         }
 

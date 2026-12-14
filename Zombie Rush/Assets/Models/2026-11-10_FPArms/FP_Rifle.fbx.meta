@@ -36,7 +36,7 @@ ModelImporter:
       takeName: FP_Rig|FPRifle_Draw
       internalID: 8120635647450975311
       firstFrame: 0
-      lastFrame: 45
+      lastFrame: 30
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -65,7 +65,7 @@ ModelImporter:
       takeName: FP_Rig|FPRifle_Fire
       internalID: -6456542884592877253
       firstFrame: 0
-      lastFrame: 22
+      lastFrame: 15
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -94,7 +94,7 @@ ModelImporter:
       takeName: FP_Rig|FPRifle_Idle
       internalID: -7489943900280435569
       firstFrame: 0
-      lastFrame: 1
+      lastFrame: 640
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: FP_Rig|FPRifle_Reload
       internalID: 8890114345305284204
       firstFrame: 0
-      lastFrame: 98
+      lastFrame: 170
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

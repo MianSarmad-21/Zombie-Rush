@@ -109,6 +109,14 @@ namespace ZombieRush.Net
 
         // ---------------------------------------------------------------- actions
 
+        /// A solo match at the chosen difficulty (the CHOOSE DIFFICULTY cards).
+        void Play(DifficultyLevel level)
+        {
+            if (busy) return;
+            GameMode.Level = level;
+            Solo();
+        }
+
         void Solo()
         {
             if (busy) return;
@@ -191,6 +199,10 @@ namespace ZombieRush.Net
         {
             if (busy) return;
             if (view.profileEditor != null && view.profileEditor.IsOpen) { view.profileEditor.Close(); return; }
+            if (view.store != null && view.store.IsOpen) { view.store.Close(); return; }
+            if (view.battlePass != null && view.battlePass.IsOpen) { view.battlePass.Close(); return; }
+            if (view.locker != null && view.locker.IsOpen) { view.locker.Close(); return; }
+            if (view.loadout != null && view.loadout.IsOpen) { view.loadout.Close(); return; }
             if (view.skins != null && view.skins.IsOpen) { view.skins.Close(); return; }
             if (view.profileWindow != null && view.profileWindow.IsOpen) { view.profileWindow.Close(); return; }
             if (view.credits != null && view.credits.IsOpen) { view.credits.Close(); return; }
@@ -211,6 +223,45 @@ namespace ZombieRush.Net
             if (view.skins == null) return;
             Show(null);
             view.skins.Open(() => Show(view.mainPanel));
+        }
+
+        void OpenStore() => OpenStore(ZombieRush.UI.StoreMenuUI.Page.Gems);
+
+        void OpenStore(ZombieRush.UI.StoreMenuUI.Page page)
+        {
+            if (view.store == null) return;
+            Show(null);
+            view.store.Open(page, () => Show(view.mainPanel));
+        }
+
+        // the STORE's GUN SKINS tab: the SKINS window, back to the store when it closes
+        void StoreToSkins()
+        {
+            if (view.skins == null || view.store == null) return;
+            view.store.Close();
+            Show(null);
+            view.skins.Open(() => OpenStore(ZombieRush.UI.StoreMenuUI.Page.Specials));
+        }
+
+        void OpenBattlePass()
+        {
+            if (view.battlePass == null) return;
+            Show(null);
+            view.battlePass.Open(() => Show(view.mainPanel));
+        }
+
+        void OpenLocker()
+        {
+            if (view.locker == null) return;
+            Show(null);
+            view.locker.Open(() => Show(view.mainPanel));
+        }
+
+        void OpenLoadout()
+        {
+            if (view.loadout == null) return;
+            Show(null);
+            view.loadout.Open(() => Show(view.mainPanel));
         }
 
         void OpenLeaderboard()
@@ -288,7 +339,9 @@ namespace ZombieRush.Net
             On(view.settingsButton, OpenSettings);
             On(view.creditsButton, OpenCredits);
             On(view.quitButton, AskQuit);
-            On(view.soloButton, Solo);
+            On(view.soloButton, () => Play(DifficultyLevel.Medium));
+            On(view.easyButton, () => Play(DifficultyLevel.Easy));
+            On(view.hardButton, () => Play(DifficultyLevel.Hard));
             On(view.squadButton, () => { OnStatus(""); Show(view.squadPanel); });
             On(view.modeBackButton, () => Show(view.mainPanel));
             On(view.quickButton, QuickMatch);
@@ -298,6 +351,14 @@ namespace ZombieRush.Net
             On(view.editProfileButton, OpenProfileEditor);
             On(view.skinsButton, OpenSkins);
             On(view.leaderboardButton, OpenLeaderboard);
+            On(view.storeButton, OpenStore);
+            On(view.storeTileButton, () => OpenStore(ZombieRush.UI.StoreMenuUI.Page.Specials));
+            On(view.rankButton, OpenLeaderboard);
+            if (view.store != null) view.store.OpenSkins = StoreToSkins;
+            ZombieRush.Core.AvatarShop.OpenStoreAt = _ => { if (view.store != null) view.store.Open(ZombieRush.UI.StoreMenuUI.Page.Avatars); };
+            On(view.battlePassButton, OpenBattlePass);
+            On(view.lockerButton, OpenLocker);
+            On(view.loadoutButton, OpenLoadout);
             On(view.profileBannerButton, OpenProfileWindow);
             On(view.customizeHudButton, OpenHudEditor);
             RefreshHudButton();

@@ -403,7 +403,6 @@ MonoBehaviour:
   fpOwnMaterials: 1
   fpParts:
   - Mag
-  - Mag2
   fpOwnGun: 0
   hasSight: 1
   sightRear: {x: -0.004516551, y: 0.015217958, z: 0.17298785}

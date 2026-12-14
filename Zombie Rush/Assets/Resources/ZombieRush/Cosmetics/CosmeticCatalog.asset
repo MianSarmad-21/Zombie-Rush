@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a2f126c44efcaf468ca1391d8adca9b, type: 3}
+  m_Name: CosmeticCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.CosmeticCatalog
+  items:
+  - {fileID: 11400000, guid: 8b2edc164b5925243a1c9850ab895d41, type: 2}
+  - {fileID: 11400000, guid: 139caadbc14cd1944900a57c6dde7bc0, type: 2}
+  - {fileID: 11400000, guid: af4f4b3ce1acf0945a9a77ec11954ea9, type: 2}
+  - {fileID: 11400000, guid: d6f224077acd0f7489fb188a08f43254, type: 2}
+  - {fileID: 11400000, guid: 53b19cb99147d5c4db8d85606757ad69, type: 2}
+  - {fileID: 11400000, guid: ab72a62b84304db4aa39422ab4947f01, type: 2}
+  - {fileID: 11400000, guid: 1082cf1513d052c49a658c372c006fa2, type: 2}
+  - {fileID: 11400000, guid: 42de04b70dba83c45840e2bcc456792e, type: 2}
+  - {fileID: 11400000, guid: 0c3819024d26aec42822d18eed24dd95, type: 2}
+  - {fileID: 11400000, guid: a81303bb24a4c1a4fbd76706e132a3c1, type: 2}
+  - {fileID: 11400000, guid: 8f98d25b2c40d6e4cb9d9078aaac649a, type: 2}
+  - {fileID: 11400000, guid: 2ec71f2761ae53848976e151e63c08b1, type: 2}
+  - {fileID: 11400000, guid: cda67be0f0bfd214c847c4e9de79b242, type: 2}
+  - {fileID: 11400000, guid: 8dbac74dd7e922c40909ed1e0f64bd8f, type: 2}
+  - {fileID: 11400000, guid: fcb11e9b1e632a046be8e3b316d36fc3, type: 2}
+  - {fileID: 11400000, guid: 647c9965fe5540040bf9635beb261636, type: 2}
+  - {fileID: 11400000, guid: ee9d5091e67742f499d195048c7012c2, type: 2}
+  - {fileID: 11400000, guid: 95c52531d6a891b4cb30b97d367e6f33, type: 2}
+  - {fileID: 11400000, guid: e879aa5f15edae74ebc3bf115eff6a90, type: 2}
+  - {fileID: 11400000, guid: 1709980d717d3fb48ab985875c6dc632, type: 2}

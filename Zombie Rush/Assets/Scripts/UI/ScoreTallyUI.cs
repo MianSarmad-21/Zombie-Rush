@@ -43,9 +43,9 @@ namespace ZombieRush.UI
             if (shownAt < 0f) return;
             var cfg = ProgressConfig.Current;
             float t = Time.unscaledTime - shownAt - startDelay;
-            Row(wavesValue, t >= 0f, ScoreKeeper.WavesCleared, cfg.WavePoints(ScoreKeeper.WavesCleared));
-            Row(killsValue, t >= rowGap, ScoreKeeper.Kills, cfg.KillPoints(ScoreKeeper.Kills));
-            Row(headshotsValue, t >= 2f * rowGap, ScoreKeeper.Headshots, cfg.HeadshotPoints(ScoreKeeper.Headshots));
+            Row(wavesValue, t >= 0f, ScoreKeeper.WavesCleared, ScoreKeeper.Scaled(cfg.WavePoints(ScoreKeeper.WavesCleared)));
+            Row(killsValue, t >= rowGap, ScoreKeeper.Kills, ScoreKeeper.Scaled(cfg.KillPoints(ScoreKeeper.Kills)));
+            Row(headshotsValue, t >= 2f * rowGap, ScoreKeeper.Headshots, ScoreKeeper.Scaled(cfg.HeadshotPoints(ScoreKeeper.Headshots)));
             float k = Mathf.Clamp01((t - 3f * rowGap) / Mathf.Max(0.01f, countTime));
             int shown = Mathf.RoundToInt(total * (1f - (1f - k) * (1f - k)));   // eases out
             if (totalValue != null) totalValue.text = shown.ToString("N0");

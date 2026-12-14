@@ -1,0 +1,16 @@
+{
+ "name": "Red Zone",
+ "rarity": "Epic",
+ "coins": 0,
+ "gems": 0,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "rifle",
+ "skin": "Quarantine",
+ "parts": [
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Rifle/Materials/Rifle.mat"
+  }
+ ]
+}

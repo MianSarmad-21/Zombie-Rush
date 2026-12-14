@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b955df5840b9eb4baa4f93db50d02dd, type: 3}
+  m_Name: DifficultyConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.DifficultyConfig
+  levels:
+  - label: EASY
+    description: 'Fewer, weaker zombies.
+
+      More scrap.  Score x0.75'
+    zombieCount: 0.75
+    zombieHealth: 0.75
+    zombieDamage: 0.6
+    spawnInterval: 1.25
+    scrap: 1.25
+    score: 0.75
+    accent: {r: 0.47, g: 0.86, b: 0.47, a: 1}
+  - label: MEDIUM
+    description: 'The fight as it is
+
+      meant to be.  Score x1'
+    zombieCount: 1
+    zombieHealth: 1
+    zombieDamage: 1
+    spawnInterval: 1
+    scrap: 1
+    score: 1
+    accent: {r: 0.94, g: 0.75, b: 0.32, a: 1}
+  - label: HARD
+    description: 'Bigger, tougher hordes.
+
+      Less scrap.  Score x1.5'
+    zombieCount: 1.3
+    zombieHealth: 1.35
+    zombieDamage: 1.4
+    spawnInterval: 0.8
+    scrap: 0.85
+    score: 1.5
+    accent: {r: 0.92, g: 0.31, b: 0.27, a: 1}

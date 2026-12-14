@@ -67,9 +67,12 @@ MonoBehaviour:
   m_GroupAssets:
   - {fileID: 11400000, guid: e9259c58a63ad704b8d129513fdff1f6, type: 2}
   - {fileID: 11400000, guid: cbc5f7b42f59d644aa29593190871d69, type: 2}
+  - {fileID: 11400000, guid: f5d7ef79dc57a494396c2c935b2167af, type: 2}
   - {fileID: 11400000, guid: 957c949c562d7964bbb2c7b0c26c581a, type: 2}
   - {fileID: 11400000, guid: ee6c896b38dc75b45b1e1de63368e071, type: 2}
   - {fileID: 11400000, guid: d071b6058d94dc946a74a1063b0c3e35, type: 2}
+  - {fileID: 11400000, guid: 2b175698571fd1041bb89ddf3054857d, type: 2}
+  - {fileID: 11400000, guid: 647c3588233af1644bc63cf1addd1da1, type: 2}
   - {fileID: 11400000, guid: f53ea246eafa1094eb7c9efb5ba3af48, type: 2}
   m_BuildSettings:
     m_LogResourceManagerExceptions: 1
@@ -115,6 +118,9 @@ MonoBehaviour:
     - skinpack_toxicglow
     - skinpack_voltage
     - skinpack_worngold
+    - skinpack_hazmat
+    - skinpack_patientzero
+    - skinpack_quarantine
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: d05a791c76146c542be19cc4291fbd8e, type: 2}

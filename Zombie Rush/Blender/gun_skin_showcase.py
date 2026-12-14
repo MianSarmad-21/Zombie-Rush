@@ -35,9 +35,12 @@ SPEC = GUNS[GUN]
 SKINS = os.path.join(PROJECT, "Blender", "Skins", GUN)
 OUT = os.path.join(PROJECT, "Blender", "Skins", f"{GUN}Skins.blend")
 PARTS = SPEC["objects"]
-NAMES = ["Original", "DesertCamo", "WornGold", "ToxicGlow", "Inferno", "Voltage"]
+NAMES = ["Original", "DesertCamo", "WornGold", "ToxicGlow", "Inferno", "Voltage", "Hazmat", "Quarantine", "PatientZero"]
 LABELS = {"Original": "Original", "DesertCamo": "Desert Camo", "WornGold": "Worn Gold", "ToxicGlow": "Toxic Glow",
-          "Inferno": "Inferno", "Voltage": "Voltage"}
+          "Inferno": "Inferno", "Voltage": "Voltage", "Hazmat": "Hazmat", "Quarantine": "Quarantine", "PatientZero": "Patient Zero"}
+if "--skins" in argv:                       # --skins A,B,C: only these (plus the original)
+    NAMES = ["Original"] + argv[argv.index("--skins") + 1].split(",")
+NAMES = [n for n in NAMES if n == "Original" or os.path.isdir(os.path.join(SKINS, n))]
 GAP = 0.48            # metres between guns
 EMISSION_STRENGTH = 3.0
 ICON_RENDER = 1024     # icon render size before trimming to the gun
@@ -45,6 +48,10 @@ ICON_MARGIN = 0.04     # space left around the gun, a fraction of its length
 def log(*a): print("[skinshow]", *a, flush=True)
 
 sc = bpy.context.scene
+try:                      # true colours: AgX washes saturated paint (flames, goo) out to pastel
+    sc.view_settings.view_transform = "Standard"
+except TypeError as e:
+    log("view transform:", e)
 arm = bpy.data.objects[SPEC["rig"]]
 if arm.animation_data is None: arm.animation_data_create()
 arm.animation_data.action = bpy.data.actions[SPEC["action"]] if SPEC["action"] else None

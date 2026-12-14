@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skin_Shotgun_Inferno
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
   id: shotgun.inferno
-  displayName: Inferno
+  displayName: "Dragon's Breath"
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: 5183c78e22a9fce4a85eb386992d3e3d, type: 3}
   rarity: 3

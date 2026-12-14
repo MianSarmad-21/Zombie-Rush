@@ -26,11 +26,13 @@ namespace ZombieRush.Player
 
         void Start() => GameEvents.RaiseCoinsChanged(Coins);
 
-        // the workbench's SCAVENGER upgrade raises the scrap from kills
+        // the workbench's SCAVENGER upgrade and EconomyConfig.scrapMultiplier raise the scrap from kills
         void HandleZombieKilled(ZombieKilledInfo info)
         {
             var up = GetComponent<WeaponUpgrades>() ?? WeaponUpgrades.Local;
-            AddCoins(Mathf.RoundToInt(info.Coins * (up != null ? up.ScrapScale : 1f)));
+            var eco = ZombieRush.Data.EconomyConfig.Current;
+            float scale = (up != null ? up.ScrapScale : 1f) * (eco != null ? eco.scrapMultiplier : 1f) * Difficulty.ScrapMultiplier;
+            AddCoins(Mathf.RoundToInt(info.Coins * scale));
         }
 
         public void AddCoins(int amount)

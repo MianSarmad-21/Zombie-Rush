@@ -36,6 +36,8 @@ namespace ZombieRush.Data
         [Header("Turret")]
         [Tooltip("Scrap to unlock the turret for the rest of the match (an owned store purchase skips this).")]
         [Min(0)] public int turretCost = 250;
+        [Tooltip("Scales the scrap every zombie drops (its own min-max range on the zombie prefab). 1 = as set on the prefab.")]
+        [Min(0f)] public float scrapMultiplier = 1f;
 
         [Header("Gun upgrades (workbench)")]
         public UpgradeTrack damage = new UpgradeTrack { label = "DAMAGE", maxLevel = 4, baseCost = 95, costPerLevel = 90, bonusPerLevel = 0.25f };

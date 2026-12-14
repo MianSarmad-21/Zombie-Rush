@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_quarantine
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_quarantine
+  m_GUID: bbe38a9bb3fb6694e870c5cbe6639590
+  m_SerializeEntries:
+  - m_GUID: 3f7656604e315fe429d77ead462c0b33
+    m_Address: shotgun.quarantine
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_quarantine
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7ebe458af25e4764eaf7584c678ebbdd
+    m_Address: pistol.quarantine
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_quarantine
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f6189125c8fe35e4b9dfcd7e5762df84
+    m_Address: rifle.quarantine
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_quarantine
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: f478ae7372fc0244da5167305acfad26, type: 2}
+    - {fileID: 11400000, guid: 6308d302d1daa6c41a7990885c0adbc7, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_quarantine_BundledAssetGroupSchema
+    - SkinPack_quarantine_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

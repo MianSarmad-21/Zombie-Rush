@@ -25,6 +25,7 @@ namespace ZombieRush.Core
         public float RestartCountdown => restartAt < 0f ? -1f : Mathf.Max(0f, restartAt - Time.unscaledTime);
 
         float restartAt = -1f;
+        Coroutine autoRestart;
         int bestWaveAtStart;
 
         void Awake()
@@ -110,7 +111,7 @@ namespace ZombieRush.Core
             IsNewBest = ReachedWave > bestWaveAtStart;
             GameSettings.Save();
             SetState(GameState.GameOver);
-            if (autoRestartDelay > 0f) StartCoroutine(AutoRestartRoutine());
+            if (autoRestartDelay > 0f) autoRestart = StartCoroutine(AutoRestartRoutine());
         }
 
         IEnumerator AutoRestartRoutine()
@@ -129,7 +130,7 @@ namespace ZombieRush.Core
             // Paused really freezes the game: wave timers, spawning and rising zombies all stop.
             bool freeze = newState == GameState.Paused && CanFreezeTime();
             Time.timeScale = freeze ? 0f : 1f;
-            AudioListener.pause = freeze;
+            AudioListener.pause = freeze || newState == GameState.GameOver;   // the results screen: world sound off (menu sounds and music ignore the pause)
 
             GameInput.ClearQueued();
             ApplyCursor();
@@ -141,6 +142,15 @@ namespace ZombieRush.Core
             bool locked = State == GameState.Playing && !GameSettings.UseTouchControls && !GameInput.MenuOpen;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+        }
+
+        /// A solo player brought back by a revive (ReviveService): the match carries on from the game over.
+        public void ContinueAfterRevive()
+        {
+            if (State != GameState.GameOver) return;
+            if (autoRestart != null) { StopCoroutine(autoRestart); autoRestart = null; }
+            restartAt = -1f;
+            SetState(GameState.Playing);   // SetState also clears the game-over sound pause
         }
 
         public void TogglePause()

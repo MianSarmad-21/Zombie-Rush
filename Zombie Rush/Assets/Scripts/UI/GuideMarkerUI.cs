@@ -89,7 +89,7 @@ namespace ZombieRush.UI
                 {
                     nextBenchCheck = Time.unscaledTime + 0.5f;
                     if (bench == null) bench = Object.FindAnyObjectByType<Workbench>();
-                    bool reachable = player.InSafeBase || !BaseGates.Active || BaseGates.Instance.Phase == GatePhase.Open;
+                    bool reachable = player.InSafeBase || !BaseGates.Active || BaseGates.Instance.PitStop || BaseGates.Instance.Phase == GatePhase.Open;
                     benchReady = bench != null && reachable && WorkbenchUI.AnyAffordable();
                 }
                 if (benchReady && Workbench.Near != bench) { target = bench.transform.position; text = benchText; }

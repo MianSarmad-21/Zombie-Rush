@@ -18,9 +18,10 @@ MonoBehaviour:
     body: '"Pistol Animations (BLENDER)" by martinezequielgorno'
     license: sketchfab.com/martinezequielgorno  -  CC BY 4.0 (creativecommons.org/licenses/by/4.0) 
       -  changed for this game
-  - heading: FIRST-PERSON RIFLE HANDS
-    body: '"G36 with hands and animation" (hands and animations) by BillyTheKid'
-    license: changed for this game
+  - heading: FIRST-PERSON RIFLE
+    body: '"AK-74M Animations (BLENDER)" (hands and animations) by martinezequielgorno'
+    license: sketchfab.com/martinezequielgorno  -  CC BY 4.0 (creativecommons.org/licenses/by/4.0)
+      -  changed for this game
   - heading: FIRST-PERSON SHOTGUN
     body: '"FPS Arms remington (shotgun)" by ccransh'
     license: sketchfab.com/ccransh  -  CC BY 4.0 (creativecommons.org/licenses/by/4.0) 

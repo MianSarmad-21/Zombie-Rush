@@ -1,0 +1,66 @@
+{
+ "name": "Outbreak",
+ "rarity": "Legendary",
+ "coins": 0,
+ "gems": 0,
+ "level": 0,
+ "emission": 3.0,
+ "fx": {
+  "glow": "Pulse",
+  "glowMin": 0.45,
+  "glowMax": 1.4,
+  "glowSpeed": 0.55,
+  "particles": "Embers",
+  "particleColor": [
+   0.9,
+   2.2,
+   0.3,
+   1
+  ],
+  "particleRate": 7,
+  "particleSize": 0.006,
+  "particleLife": 1.4,
+  "particleSpeed": 0.08,
+  "muzzleColor": [
+   0.8,
+   2.0,
+   0.3,
+   1
+  ],
+  "muzzleCount": 12,
+  "muzzleSize": 0.05,
+  "tracerColor": [
+   0.7,
+   1.8,
+   0.3,
+   1
+  ],
+  "kill": "Burn",
+  "killColor": [
+   0.7,
+   2.0,
+   0.2,
+   1
+  ],
+  "killTint": [
+   0.14,
+   0.2,
+   0.08,
+   1
+  ],
+  "killTime": 1.8,
+  "killLight": 3.0
+ },
+ "weapon": "shotgun",
+ "skin": "PatientZero",
+ "parts": [
+  {
+   "name": "Remington",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Shotgun_Own/FP3_Remington.mat"
+  },
+  {
+   "name": "Body",
+   "material": "Assets/Models/2026-11-09_Guns/Shotgun/Materials/Shotgun.mat"
+  }
+ ]
+}

@@ -153,6 +153,11 @@ namespace ZombieRush.UI
         {
             if (avatarTemplate == null || avatarList == null || items.Count > 0) return;
             var avatars = ProgressConfig.Current.avatars;
+            AvatarShop.Owned += bought =>                               // bought in the STORE: no longer dimmed
+            {
+                if (bought < 0 || bought >= items.Count || items[bought] == null) return;
+                var p = items[bought].transform.Find("Portrait"); if (p != null) p.GetComponent<Image>().color = Color.white;
+            };
             for (int i = 0; i < avatars.Length; i++)
             {
                 var b = Instantiate(avatarTemplate, avatarList);
@@ -161,7 +166,13 @@ namespace ZombieRush.UI
                 var portrait = b.transform.Find("Portrait");
                 if (portrait != null) portrait.GetComponent<Image>().sprite = avatars[i];
                 int index = i;
-                b.onClick.AddListener(() => { picked = index; Mark(); });
+                bool owned = AvatarShop.IsOwned(i);
+                if (portrait != null && !owned) portrait.GetComponent<Image>().color = new Color(0.4f, 0.4f, 0.4f, 1f);   // locked: dimmed
+                b.onClick.AddListener(() =>
+                {
+                    if (AvatarShop.IsOwned(index)) { picked = index; Mark(); }
+                    else AvatarShop.OpenStoreAt?.Invoke(index);                    // for sale in the STORE
+                });
                 items.Add(b);
             }
         }

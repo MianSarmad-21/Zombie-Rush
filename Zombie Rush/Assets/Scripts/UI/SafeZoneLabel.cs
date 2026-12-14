@@ -5,10 +5,11 @@ using ZombieRush.World;
 
 namespace ZombieRush.UI
 {
-    /// A floating "SAFE ZONE" sign high over the base building: a small world-space canvas that
-    /// turns to face the camera, bobs gently, keeps a readable size from far away and fades out
-    /// at long range. Built by Zombie Rush > UI > Build Safe Zone Label into Resources and
-    /// spawned by SafeBase, so no scene needs editing.
+    /// The floating BASE emblem high over the base building (it replaced the plain "SAFE ZONE" sign): the base's
+    /// emblem in a ring that is the base power meter (BaseGates pit stop), its name and a status line. Cyan while
+    /// safe, orange and glitching with the power low, broken red at power down (the ring then shows the refill). A
+    /// small world-space canvas that turns to face the camera, bobs, keeps a readable size from far away and fades
+    /// out at long range. Built by Zombie Rush > UI > Build Safe Zone Label into Resources and spawned by SafeBase.
     public class SafeZoneLabel : MonoBehaviour
     {
         public const string ResourcePath = "ZombieRush/SafeZoneLabel";
@@ -16,6 +17,16 @@ namespace ZombieRush.UI
         public SafeZoneLabelConfig config;
         public CanvasGroup group;
         public Text title;
+        [Tooltip("Status line under the name (SAFE, POWER 76%, POWER DOWN).")]
+        public Text status;
+        [Tooltip("The power ring (Filled, radial): its fill is the base power.")]
+        public Image powerRing;
+        public Image track;
+        public Image glow;
+        [Tooltip("Turns slowly; faster with the power low or down.")]
+        public RectTransform spinner;
+        public Image spinnerImage;
+        public Image emblem;
         [Tooltip("Height of the canvas in its own units (its RectTransform height).")]
         public float canvasHeight = 260f;
 
@@ -118,7 +129,58 @@ namespace ZombieRush.UI
             transform.localScale = new Vector3(scale, scale, scale);
 
             float fadeStart = config.maxDistance - Mathf.Max(0.01f, config.fadeBand);
-            group.alpha = 1f - Mathf.Clamp01((distance - fadeStart) / Mathf.Max(0.01f, config.fadeBand));
+            float alpha = 1f - Mathf.Clamp01((distance - fadeStart) / Mathf.Max(0.01f, config.fadeBand));
+            group.alpha = alpha * Emblem();
+        }
+
+        Vector2 emblemHome;
+        bool homeSet;
+
+        /// The power state on the emblem; returns the glitch flicker (1 = steady).
+        float Emblem()
+        {
+            var g = BaseGates.Instance;
+            bool gated = BaseGates.Active && g.PitStop && g.Phase == GatePhase.Sealed;
+            bool down = gated && g.PowerDown;
+            float share = gated ? g.PowerShare : 1f;
+            bool low = gated && !down && share <= g.config.lowPowerShare;
+            Color c = down ? config.downColor : low ? config.lowColor : config.safeColor;
+
+            if (powerRing != null)
+            {
+                // at power down the ring shows the refill towards the restore point
+                powerRing.fillAmount = down ? Mathf.Clamp01(share / Mathf.Max(0.01f, g.config.restoreShare)) : share;
+                powerRing.color = c;
+            }
+            if (track != null) track.color = new Color(c.r, c.g, c.b, config.trackAlpha);
+            if (spinnerImage != null) spinnerImage.color = c;
+            if (spinner != null) spinner.Rotate(0f, 0f, -(low || down ? config.spinSpeedAlarm : config.spinSpeed) * Time.deltaTime);
+            if (glow != null)
+            {
+                float k = 0.5f + 0.5f * Mathf.Sin(Time.time * config.glowPulse * Mathf.PI * 2f * (low || down ? 3f : 1f));
+                glow.color = new Color(c.r, c.g, c.b, Mathf.Lerp(config.glowAlpha.x, config.glowAlpha.y, k));
+            }
+            if (status != null)
+            {
+                int pct = Mathf.RoundToInt(share * 100f);
+                string line = !gated ? config.statusSafe : down ? config.statusDown : string.Format(low ? config.statusLow : config.statusPower, pct);
+                bool show = !string.IsNullOrEmpty(line);   // an empty text in the config hides the line (normal power shows none)
+                if (status.gameObject.activeSelf != show) status.gameObject.SetActive(show);
+                status.text = line;
+                status.color = c;
+            }
+
+            // glitch: flicker and jitter, harder at power down
+            float strength = down ? config.glitch * 2f : low ? config.glitch : 0f;
+            if (emblem != null)
+            {
+                emblem.color = c;
+                if (!homeSet) { emblemHome = emblem.rectTransform.anchoredPosition; homeSet = true; }
+                bool jolt = strength > 0f && Mathf.PerlinNoise(Time.time * 9f, 0.3f) < strength * 0.6f;
+                emblem.rectTransform.anchoredPosition = emblemHome + (jolt ? new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * config.glitchJitter : Vector2.zero);
+            }
+            if (strength <= 0f) return 1f;
+            return Mathf.PerlinNoise(Time.time * 14f, 0.71f) < strength * 0.5f ? 0.35f : 1f;
         }
     }
 }

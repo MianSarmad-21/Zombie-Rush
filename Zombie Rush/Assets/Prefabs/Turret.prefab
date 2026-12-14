@@ -227,6 +227,7 @@ GameObject:
   - component: {fileID: 7869271034391459043}
   - component: {fileID: 8379309126043968538}
   - component: {fileID: 953567612003095708}
+  - component: {fileID: 1035116444252248757}
   m_Layer: 0
   m_Name: Turret
   m_TagString: Untagged
@@ -343,6 +344,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Net.TurretNet
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1035116444252248757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5280062581628689994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcfb22565f10e2b4cb6bbfd34d87c677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.CosmeticSkinTarget
+  kind: 2
 --- !u!1 &5574141736330615486
 GameObject:
   m_ObjectHideFlags: 0

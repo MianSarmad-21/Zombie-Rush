@@ -88,7 +88,7 @@ namespace ZombieRush.Core
 
         public static int Avatar
         {
-            get { Load(); int n = ProgressConfig.Current.avatars.Length; return n > 0 ? Mathf.Clamp(avatar, 0, n - 1) : 0; }
+            get { Load(); int n = ProgressConfig.Current.avatars.Length; int a = n > 0 ? Mathf.Clamp(avatar, 0, n - 1) : 0; return AvatarShop.IsOwned(a) ? a : 0; }
             set { Load(); avatar = Mathf.Max(0, value); PlayerPrefs.SetInt(P + "avatar", avatar); Save(); }
         }
 
@@ -114,6 +114,14 @@ namespace ZombieRush.Core
             PlayerPrefs.SetInt(P + "rp", rankPoints);
             Changed?.Invoke();
             return before;
+        }
+        /// Puts the rank points back to `before` (a revived match is ranked again when it really ends).
+        public static void UndoMatchRank(int before)
+        {
+            Load();
+            rankPoints = before;
+            PlayerPrefs.SetInt(P + "rp", rankPoints);
+            Changed?.Invoke();
         }
         public static int TurretsDeployed { get { Load(); return turrets; } }
 

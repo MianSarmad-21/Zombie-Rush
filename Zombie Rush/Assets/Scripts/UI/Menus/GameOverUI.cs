@@ -76,7 +76,8 @@ namespace ZombieRush.UI
         void HandleZombieKilled(ZombieKilledInfo info)
         {
             kills++;
-            coinsEarned += info.Coins;
+            var eco = ZombieRush.Data.EconomyConfig.Current;   // the same scaling as the scrap the player received
+            coinsEarned += Mathf.RoundToInt(info.Coins * (eco != null ? eco.scrapMultiplier : 1f) * Difficulty.ScrapMultiplier);
         }
 
         void ShowResults()

@@ -12,8 +12,17 @@ namespace ZombieRush.UI
         public UIPanel panel;
 
         [Header("Graphics")]
+        [Tooltip("The PRESET row (Low, Medium, High, Ultra on PC; CUSTOM after the player mixes their own).")]
         public OptionCycler quality;
         public OptionCycler frameRate;
+        public OptionCycler resolution;
+        public OptionCycler shadows;
+        public OptionCycler smoothEdges;
+        public OptionCycler glow;
+        public OptionCycler softShading;
+        [Tooltip("The soft shading row: hidden where the option is not offered (phones).")]
+        public GameObject softShadingRow;
+        public OptionCycler viewDistance;
 
         [Header("Controls")]
         public Slider sensitivity;
@@ -33,6 +42,8 @@ namespace ZombieRush.UI
         public Button backButton;
 
         static readonly string[] OffOn = { "OFF", "ON" };
+        static readonly string[] OffLowHigh = { "OFF", "LOW", "HIGH" };
+        static readonly string[] NearFar = { "NEAR", "FAR" };
         static readonly string[] Schemes = { "AUTO", "TOUCH", "KEYBOARD & MOUSE" };
 
         Action onClosed;
@@ -44,7 +55,18 @@ namespace ZombieRush.UI
         {
             if (backButton != null) backButton.onClick.AddListener(Close);
 
-            if (quality != null) quality.Changed += i => GameSettings.Quality = i;
+            if (quality != null) quality.Changed += i =>
+            {
+                // stepping onto CUSTOM keeps the player's mix; any other step picks that preset
+                if (i < GraphicsQuality.PresetNames.Length) GraphicsQuality.SetPreset(i);
+                RefreshGraphics();
+            };
+            HookDetail(resolution, (b, i) => b.c.resolution = i);
+            HookDetail(shadows, (b, i) => b.c.shadows = i);
+            HookDetail(smoothEdges, (b, i) => b.c.smoothEdges = i == 1);
+            HookDetail(glow, (b, i) => b.c.glow = i == 1);
+            HookDetail(softShading, (b, i) => b.c.softShading = i == 1);
+            HookDetail(viewDistance, (b, i) => b.c.viewDistance = i);
             if (frameRate != null) frameRate.Changed += i => GameSettings.TargetFps = fpsValues[i];
             if (invertY != null) invertY.Changed += i => GameSettings.InvertY = i == 1;
             if (controlScheme != null) controlScheme.Changed += i => GameSettings.Controls = (ControlScheme)i;
@@ -86,15 +108,53 @@ namespace ZombieRush.UI
             if (panel != null) panel.Hide();
         }
 
-        void Refresh()
+        void HookDetail(OptionCycler cycler, Action<Box, int> edit)
         {
+            if (cycler == null) return;
+            cycler.Changed += i =>
+            {
+                var box = new Box { c = GraphicsQuality.Current };
+                edit(box, i);
+                GraphicsQuality.SetChoice(box.c);
+                RefreshGraphics();
+            };
+        }
+
+        /// Holds a Choice so a lambda can change it.
+        class Box { public ZombieRush.Data.GraphicsConfig.Choice c; }
+
+        void RefreshGraphics()
+        {
+            var cfg = ZombieRush.Data.GraphicsConfig.Load();
+            if (cfg == null) return;
+            var p = cfg.Current;
+            var c = GraphicsQuality.Current;
             if (quality != null)
             {
-                var names = QualitySettings.names;
-                var labels = new string[names.Length];
-                for (int i = 0; i < names.Length; i++) labels[i] = names[i].ToUpperInvariant();
-                quality.SetOptions(labels, GameSettings.Quality);
+                var names = GraphicsQuality.PresetNames;
+                bool custom = GraphicsQuality.Preset < 0;
+                var labels = new string[names.Length + (custom ? 1 : 0)];
+                names.CopyTo(labels, 0);
+                if (custom) labels[names.Length] = cfg.customName;
+                quality.SetOptions(labels, custom ? names.Length : GraphicsQuality.Preset);
             }
+            if (resolution != null)
+            {
+                var labels = new string[p.resolutionSteps.Length];
+                for (int i = 0; i < labels.Length; i++) labels[i] = Mathf.RoundToInt(p.resolutionSteps[i] * 100f) + "%";
+                resolution.SetOptions(labels, c.resolution);
+            }
+            if (shadows != null) shadows.SetOptions(OffLowHigh, c.shadows);
+            if (smoothEdges != null) smoothEdges.SetOptions(OffOn, c.smoothEdges ? 1 : 0);
+            if (glow != null) glow.SetOptions(OffOn, c.glow ? 1 : 0);
+            if (softShadingRow != null) softShadingRow.SetActive(p.softShadingAllowed);
+            if (softShading != null) softShading.SetOptions(OffOn, c.softShading ? 1 : 0);
+            if (viewDistance != null) viewDistance.SetOptions(NearFar, c.viewDistance);
+        }
+
+        void Refresh()
+        {
+            RefreshGraphics();
 
             if (frameRate != null)
             {

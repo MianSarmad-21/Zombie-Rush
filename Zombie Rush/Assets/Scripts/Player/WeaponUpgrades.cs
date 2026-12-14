@@ -58,20 +58,20 @@ namespace ZombieRush.Player
         }
 
         /// The player's max health multiplier (MAX HEALTH line).
-        public float HealthScale => 1f + playerLevels[(int)UpgradeStat.Health] * Config.health.bonusPerLevel;
+        public float HealthScale => (1f + playerLevels[(int)UpgradeStat.Health] * Config.health.bonusPerLevel) * ZombieRush.Core.Boosters.Health;
 
         /// Scrap-from-kills multiplier (SCAVENGER line).
-        public float ScrapScale => 1f + playerLevels[(int)UpgradeStat.Scavenger] * Config.scavenger.bonusPerLevel;
+        public float ScrapScale => (1f + playerLevels[(int)UpgradeStat.Scavenger] * Config.scavenger.bonusPerLevel) * ZombieRush.Core.Boosters.Scrap;
 
         /// Damage multiplier for this gun.
-        public float DamageScale(WeaponData gun) => 1f + Level(gun, UpgradeStat.Damage) * Config.damage.bonusPerLevel;
+        public float DamageScale(WeaponData gun) => (1f + Level(gun, UpgradeStat.Damage) * Config.damage.bonusPerLevel) * ZombieRush.Core.Boosters.Damage;
 
         /// Magazine size for this gun (rounded up, never below the base size).
         public int MagazineSize(WeaponData gun) =>
-            gun == null ? 0 : Mathf.CeilToInt(gun.magazineSize * (1f + Level(gun, UpgradeStat.Magazine) * Config.magazine.bonusPerLevel));
+            gun == null ? 0 : Mathf.CeilToInt(gun.magazineSize * (1f + Level(gun, UpgradeStat.Magazine) * Config.magazine.bonusPerLevel) * ZombieRush.Core.Boosters.Magazine);
 
         /// Reload time for this gun, seconds.
         public float ReloadTime(WeaponData gun) =>
-            gun == null ? 0f : gun.reloadTime * Mathf.Max(Config.minReloadScale, 1f - Level(gun, UpgradeStat.Reload) * Config.reload.bonusPerLevel);
+            gun == null ? 0f : gun.reloadTime * Mathf.Max(Config.minReloadScale, 1f - Level(gun, UpgradeStat.Reload) * Config.reload.bonusPerLevel) * ZombieRush.Core.Boosters.Reload;
     }
 }

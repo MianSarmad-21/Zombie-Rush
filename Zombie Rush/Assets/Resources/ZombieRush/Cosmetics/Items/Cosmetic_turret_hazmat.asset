@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d70ef1a5009677042bda437a3655e5ab, type: 3}
+  m_Name: Cosmetic_turret_hazmat
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.CosmeticItem
+  id: turret.hazmat
+  displayName: Hazmat Turret
+  kind: 2
+  rarity: 1
+  icon: {fileID: 21300000, guid: 0387b96350d3cc94d8a50672744b6350, type: 3}
+  art: {fileID: 0}
+  from:
+  - {fileID: 2100000, guid: 3d66f73af9fcad64d981a0857b2126c0, type: 2}
+  to:
+  - {fileID: 2100000, guid: c3b51e66f4fd63346ba4b4b14857f382, type: 2}
+  coinPrice: 0
+  gemPrice: 0
+  note: "SEASON 1 \xB7 TOXIC OUTBREAK"

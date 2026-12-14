@@ -12,17 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e34beb2bb9c09e4ca402bad631438ca, type: 3}
   m_Name: SafeZoneLabelConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.SafeZoneLabelConfig
-  text: SAFE ZONE
-  textColor: {r: 0.35, g: 1, b: 0.45, a: 1}
-  outlineColor: {r: 0, g: 0.08, b: 0.02, a: 0.9}
-  panelColor: {r: 0.03, g: 0.05, b: 0.04, a: 0.6}
+  text: BASE
+  textColor: {r: 0.86, g: 0.97, b: 1, a: 1}
+  outlineColor: {r: 0, g: 0.04, b: 0.08, a: 0.9}
+  panelColor: {r: 0.03, g: 0.05, b: 0.07, a: 0.75}
   accentColor: {r: 0.2, g: 1, b: 0.35, a: 0.9}
+  statusSafe: 
+  statusPower: 
+  statusLow: POWER LOW {0}%
+  statusDown: POWER DOWN
+  safeColor: {r: 0.35, g: 0.85, b: 1, a: 1}
+  lowColor: {r: 1, g: 0.55, b: 0.15, a: 1}
+  downColor: {r: 1, g: 0.2, b: 0.18, a: 1}
+  trackAlpha: 0.18
+  spinSpeed: 12
+  spinSpeedAlarm: 60
+  glowPulse: 0.6
+  glowAlpha: {x: 0.25, y: 0.6}
+  glitch: 0.35
+  glitchJitter: 14
   heightAboveRoof: 6
   uprightOnly: 1
   bobHeight: 0.3
   bobSpeed: 1.1
   worldHeight: 6
-  minScreenShare: 0.06
+  minScreenShare: 0.09
   maxScreenShare: 0.2
   maxDistance: 320
   fadeBand: 60

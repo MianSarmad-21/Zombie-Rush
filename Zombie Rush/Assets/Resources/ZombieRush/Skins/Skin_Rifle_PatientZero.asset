@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d8c3cef899a9924c91880fc84bf41cd, type: 3}
+  m_Name: Skin_Rifle_PatientZero
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
+  id: rifle.patientzero
+  displayName: 'Ground Zero'
+  weaponKey: rifle
+  icon: {fileID: 21300000, guid: 9991d99bf144c5b468f5f1512b72a7c9, type: 3}
+  rarity: 3
+  pack: patientzero
+  coinPrice: 0
+  gemPrice: 0
+  productId: 
+  unlockLevel: 0
+  swaps:
+  - from: {fileID: 2100000, guid: fdd98d2e5d6a19a438bbf480b81bff1a, type: 2}
+  fx:
+    enabled: 1
+    glow: 1
+    glowMin: 0.45
+    glowMax: 1.4
+    glowSpeed: 0.55
+    particles: 1
+    particleColor: {r: 0.9, g: 2.2, b: 0.3, a: 1}
+    particleRate: 7
+    particleSize: 0.006
+    particleLife: 1.4
+    particleSpeed: 0.08
+    muzzleColor: {r: 0.8, g: 2, b: 0.3, a: 1}
+    muzzleCount: 12
+    muzzleSize: 0.05
+    tracerColor: {r: 0.7, g: 1.8, b: 0.3, a: 1}
+    kill: 1
+    killColor: {r: 0.7, g: 2, b: 0.2, a: 1}
+    killTint: {r: 0.14, g: 0.2, b: 0.08, a: 1}
+    killTime: 1.8
+    killLight: 3

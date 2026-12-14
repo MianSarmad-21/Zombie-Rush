@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skin_Rifle_ToxicGlow
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
   id: rifle.toxicglow
-  displayName: Toxic Glow
+  displayName: 'Sludge Runner'
   weaponKey: rifle
   icon: {fileID: 21300000, guid: 440063f932468f24385774a44bcc2312, type: 3}
   rarity: 2

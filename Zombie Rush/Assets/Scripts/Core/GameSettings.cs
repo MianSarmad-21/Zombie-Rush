@@ -170,6 +170,7 @@ namespace ZombieRush.Core
         {
             if (quality >= 0 && quality != QualitySettings.GetQualityLevel())
                 QualitySettings.SetQualityLevel(quality, true);
+            GraphicsQuality.Apply();   // the player's graphics options on top of the quality level
 
             if (fps <= 0)
             {

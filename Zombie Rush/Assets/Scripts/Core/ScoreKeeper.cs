@@ -11,7 +11,12 @@ namespace ZombieRush.Core
         public static int Kills { get; private set; }
         public static int Headshots { get; private set; }
         public static int WavesCleared { get; private set; }
-        public static int Score => ProgressConfig.Current.ScoreFor(WavesCleared, Kills, Headshots);
+        public static int Score => Scaled(ProgressConfig.Current.WavePoints(WavesCleared)) + Scaled(ProgressConfig.Current.KillPoints(Kills))
+                                   + Scaled(ProgressConfig.Current.HeadshotPoints(Headshots));
+
+        /// Points times the difficulty's score multiplier (harder pays more); each results row is scaled the same
+        /// way, so the rows always add up to the total.
+        public static int Scaled(int points) => Mathf.RoundToInt(points * Difficulty.ScoreMultiplier);
 
         /// This match's rank change, once applied (results screen): RP before and after. Applied once per match,
         /// and only if the fight started (stepping out of the base): leaving from the lobby or the base costs nothing.
@@ -79,6 +84,14 @@ namespace ZombieRush.Core
             ApplyRank();
             PlayerProfile.Save();
             if (best) _ = OnlineLeaderboard.SubmitAsync(Score);   // the online leaderboard keeps each player's best
+        }
+
+        /// A revive carries the match on: undo its rank move so the real end ranks it with the final score.
+        public static void ReopenAfterRevive()
+        {
+            if (!RankApplied) return;
+            PlayerProfile.UndoMatchRank(RankBefore);
+            RankApplied = false;
         }
 
         /// Moves the rank points for this match, once (the results screen may ask before the score is submitted).

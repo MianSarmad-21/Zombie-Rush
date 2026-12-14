@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skin_Pistol_Voltage
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
   id: pistol.voltage
-  displayName: Voltage
+  displayName: 'Static Shock'
   weaponKey: pistol
   icon: {fileID: 21300000, guid: c579a5a262301ac43802556983e40f32, type: 3}
   rarity: 3

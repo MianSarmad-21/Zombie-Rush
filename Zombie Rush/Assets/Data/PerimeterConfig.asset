@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9c30c7a311e3ce4eaec048f6b4d65b4, type: 3}
+  m_Name: PerimeterConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.PerimeterConfig
+  halfSize: 146
+  zoneMaxRadius: 145
+  clearBand: 2.5
+  pruneBeyond: 25
+  towerShares:
+  - 0.25
+  - 0.75
+  towerInset: 3.6
+  lightHeight: 11.6
+  lightTilt: 32
+  sweepArc: 55
+  sweepSpeed: 0.05
+  beamLength: 70
+  beamWidth: 40
+  beamIntensity: 0.42
+  beamColor: {r: 0.82, g: 0.88, b: 1, a: 1}
+  baseLightTilt: -24
+  baseBeamLength: 30
+  checkpointInset: 10
+  clutterSpacing: 22
+  clutterFromCentre: 4.2
+  clutterChance: 0.7
+  keepClearOfBase: 60
+  seed: 7

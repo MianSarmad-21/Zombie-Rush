@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: SkinPack_patientzero
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: SkinPack_patientzero
+  m_GUID: 622c0f97b6b90c1468d49e7d7b770162
+  m_SerializeEntries:
+  - m_GUID: 1037c716494d9874ca8de52ad24794f9
+    m_Address: pistol.patientzero
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_patientzero
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7976e509c89b45b4bb5b9eee95207b4a
+    m_Address: rifle.patientzero
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_patientzero
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f7104f3a5162fb84188079b9dd8cc9ee
+    m_Address: shotgun.patientzero
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - skinpack_patientzero
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c0680dadbb502be4cbc273269d511688, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 85a37905a994daa47ba8e97a48e04aea, type: 2}
+    - {fileID: 11400000, guid: 3b51d40dac5794c4c81da3c7df9d8e4e, type: 2}
+    m_SchemaDisplayOrder:
+    - SkinPack_patientzero_BundledAssetGroupSchema
+    - SkinPack_patientzero_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

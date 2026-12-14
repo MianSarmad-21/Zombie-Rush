@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f76c78a0fdbef446bc7f79d023fa21c, type: 3}
+  m_Name: WorkbenchMarkerConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.WorkbenchMarkerConfig
+  idleText: UPGRADES
+  readyText: UPGRADE READY
+  idleColor: {r: 0.35, g: 0.85, b: 1, a: 1}
+  readyColor: {r: 0.94, g: 0.78, b: 0.37, a: 1}
+  iconColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+  bobHeight: 0.06
+  bobSpeed: 0.5
+  idlePulseSpeed: 0.6
+  readyPulseSpeed: 1.6
+  idleGlow: {x: 0.25, y: 0.6}
+  readyGlow: {x: 0.5, y: 1}
+  readyPulseScale: 1.08
+  showDistance: 40
+  fullSizeDistance: 6
+  maxDistanceScale: 1.8
+  atBenchAlpha: 0
+  fadeTime: 0.25
+  floorGlow: {x: 0.35, y: 0.85}
+  signBottom: 1.6
+  signForward: 0.6
+  signWorldHeight: 0.85
+  floorRingOffset: 1.3
+  floorRingDiameter: 1.7
+  floorRingLift: 0.03

@@ -35,7 +35,19 @@ namespace ZombieRush.World
         /// Time.time the power failed (lamp stutter starts here).
         public float PowerFailedAt { get; private set; } = float.NegativeInfinity;
         public float SecondsLeft => Phase == GatePhase.Open ? Mathf.Max(0f, closesAt - Time.time) : 0f;
-        public bool Warning => Phase == GatePhase.Open && config != null && SecondsLeft <= config.warnSeconds;
+        /// The closing seconds of an open window, or (pit stop) the base power running low with someone inside.
+        public bool Warning => config != null && (Phase == GatePhase.Open && SecondsLeft <= config.warnSeconds || LowPower);
+
+        /// Pit stop: base power left (1 = full). The host runs the meter; with squads hidden it is not sent to others yet.
+        public float PowerShare => config != null && config.pitStop ? Mathf.Clamp01(power / Mathf.Max(0.01f, config.powerSeconds)) : 1f;
+        /// Pit stop: the power is low and someone is inside the base during a wave.
+        public bool LowPower => config != null && config.pitStop && Phase == GatePhase.Sealed && !PowerDown && someoneInside
+                                && PowerShare <= config.lowPowerShare;
+        public bool PitStop => config != null && config.pitStop;
+
+        float power = float.MaxValue;
+        bool someoneInside, localWasInside;
+        float nextPitStopNotice, nextLowAlarm;
 
         float closesAt;
         int lastAlarmSecond = -1;
@@ -140,7 +152,7 @@ namespace ZombieRush.World
         }
 
         /// Host: seal the gates now, with no open window first (and fail the power if anyone is inside).
-        public void SealNow() => SetState(GatePhase.Sealed, AnyoneInside(), 0f);
+        public void SealNow() => SetState(GatePhase.Sealed, !PitStop && AnyoneInside(), 0f);
 
         bool AnyoneInside()
         {
@@ -174,6 +186,12 @@ namespace ZombieRush.World
                 foreach (var p in PlayerHealth.All) if (p != null) p.LockedOut = false;
                 GameEvents.RaiseNotice(config.noticeOpenTitle, string.Format(config.noticeOpenSub, Mathf.RoundToInt(secondsLeft)));
             }
+            else if (phase == GatePhase.Sealed && prev != GatePhase.Sealed && config.pitStop)
+            {
+                // pit stop: nobody is locked out; the gates stay a door for players, the power meter does the rest
+                foreach (var p in PlayerHealth.All) if (p != null) p.LockedOut = false;
+                if (power == float.MaxValue) power = config.powerSeconds;
+            }
             else if (phase == GatePhase.Sealed && prev != GatePhase.Sealed)
             {
                 // everyone outside the zone right now stays out until the wave is cleared
@@ -183,6 +201,9 @@ namespace ZombieRush.World
                 else GameEvents.RaiseNotice(config.noticeSealedTitle, config.noticeSealedSub);
                 nextLockedNotice = Time.time + config.lockedNoticeCooldown;
             }
+            if (config.pitStop && phase == GatePhase.Sealed && prev == GatePhase.Sealed && wasDown && !PowerDown)
+                GameEvents.RaiseNotice(config.noticePowerBackTitle, config.noticePowerBackSub);
+            if (config.pitStop && PowerDown && !wasDown) GameEvents.RaiseNotice(config.noticePowerTitle, config.noticePowerSub);
 
             if (PowerDown && !wasDown)
             {
@@ -191,10 +212,41 @@ namespace ZombieRush.World
             }
         }
 
+        /// Pit stop, every frame: the power meter (host decides failure and restore), the walk-in reminder and the
+        /// low-power alarm for the local player.
+        void PitStopTick()
+        {
+            if (power == float.MaxValue) power = config.powerSeconds;
+            someoneInside = AnyoneInside();
+            bool wave = Phase == GatePhase.Sealed;
+            if (ZombieRush.Net.NetSession.IsServer || !ZombieRush.Net.NetSession.IsRunning)
+            {
+                if (wave && someoneInside && !PowerDown) power = Mathf.Max(0f, power - Time.deltaTime);
+                else if (!someoneInside || !wave) power = Mathf.Min(config.powerSeconds, power + config.rechargePerSecond * Time.deltaTime);
+                if (wave && !PowerDown && power <= 0f) SetState(GatePhase.Sealed, true, 0f);
+                else if (wave && PowerDown && !someoneInside && PowerShare >= config.restoreShare) SetState(GatePhase.Sealed, false, 0f);
+            }
+
+            var local = PlayerHealth.Instance;
+            bool localInside = local != null && !local.IsDead && safeBase != null && safeBase.Contains(local.transform.position);
+            if (wave && localInside && !localWasInside && !PowerDown && Time.time >= nextPitStopNotice)
+            {
+                nextPitStopNotice = Time.time + config.pitStopNoticeGap;
+                GameEvents.RaiseNotice(config.noticePitStopTitle, config.noticePitStopSub);
+            }
+            localWasInside = localInside;
+            if (LowPower && localInside && config.alarm != null && Time.time >= nextLowAlarm)
+            {
+                nextLowAlarm = Time.time + 1f;
+                SoundManager.PlayUI(config.alarm, config.alarmVolume);
+            }
+        }
+
         void Update()
         {
             if (!Active) return;
             if (PowerDown && ZombieRush.Net.NetSession.IsServer) RoofClimbers();
+            if (config.pitStop) { PitStopTick(); return; }
 
             // closing alarm: one whoop a second through the warning
             if (Warning && config.alarm != null)

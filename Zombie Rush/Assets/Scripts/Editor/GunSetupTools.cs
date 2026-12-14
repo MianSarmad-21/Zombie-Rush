@@ -456,9 +456,11 @@ namespace ZombieRush.EditorTools
             rig.fpArms = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
             rig.fpClips = new[] { Take("Idle"), Take("Fire"), Take("Reload"), Take("Draw") };
             var bones = rig.fpArms.GetComponentsInChildren<Transform>(true);
-            // hand-pack arms (Blender/fp_pack_rifle.py) carry the pack skeleton (j_gun) and their own textures
+            // hand-pack arms (Blender/fp_ak74m_build.py, or the old fp_pack_rifle.py) carry the pack skeleton (j_gun) and
+            // their own textures; the AK-74M pack's arms are the pistol's (camera bone cam_controller, the pistol's UVs)
             rig.fpOwnMaterials = bones.Any(t => t.name == "j_gun");
-            rig.fpMaterials = own != null ? null : rig.fpOwnMaterials ? PackMaterials() : FirstPersonMaterials();
+            bool pistolArms = bones.Any(t => t.name == "cam_controller");
+            rig.fpMaterials = own != null ? null : rig.fpOwnMaterials ? PackMaterials(pistolArms) : FirstPersonMaterials();
             rig.fpOwnGun = rig.fpKeepMaterials = own != null;
             // the arms' shot (a pump's rack) and draw run their own length, not the hidden camera gun's
             if (own != null && own.fireLength > 0f) rig.fireLength = own.fireLength;
@@ -507,20 +509,26 @@ namespace ZombieRush.EditorTools
             return m;
         }
 
-        /// The hand pack's arms (slot 0 sleeve, slot 1 glove), textures from Blender/fp_pack_rifle.py.
-        static Material[] PackMaterials()
+        /// The hand pack's arms (slot 0 sleeve, slot 1 glove). pistolArms: the AK-74M pack's arms (Blender/fp_ak74m_build.py),
+        /// which are the pistol's arms and take the pistol's glove textures; otherwise the old G36 pack (fp_pack_rifle.py).
+        static Material[] PackMaterials(bool pistolArms)
         {
             // the pistol's look on the rifle's pack arms: black leather gloves (Blender/fp_glove_black.py) and the tiled
             // black jacket cloth (Blender/fp_sleeve_cloth.py), both sides drawn (the camera sees into the sleeve end)
             string tex = $"{FirstPersonRoot}/Textures";
+            string pistolTex = $"{FirstPersonRoot}/FP_Pistol_Own";
+            float tiling = pistolArms ? PistolArmsSleeveTiling : PackSleeveTiling;
             var sleeve = Lit($"{FirstPersonRoot}/FP_PackSleeve.mat", Color.white, 0f, 1f, Tex($"{tex}/FP2_Sleeve_Albedo.png", false, true), Tex($"{tex}/FP2_Sleeve_Normal.png", true, false));
-            sleeve.SetTextureScale("_BaseMap", new Vector2(PackSleeveTiling, PackSleeveTiling));
+            sleeve.SetTextureScale("_BaseMap", new Vector2(tiling, tiling));
             sleeve.SetFloat("_SmoothnessTextureChannel", 1f); sleeve.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-            var glove = Lit($"{FirstPersonRoot}/FP_PackGlove.mat", Color.white, 0f, PackGloveSmoothness, Tex($"{tex}/Pack_Glove_Black_Albedo.png", false, true), Tex($"{tex}/Pack_Glove_Black_Normal.png", true, false));
+            var glove = pistolArms
+                ? Lit($"{FirstPersonRoot}/FP_PackGlove.mat", Color.white, 0f, PackGloveSmoothness, Tex($"{pistolTex}/FP2_Gloves_Albedo.png", false, true), Tex($"{pistolTex}/FP2_Gloves_Normal.png", true, false))
+                : Lit($"{FirstPersonRoot}/FP_PackGlove.mat", Color.white, 0f, PackGloveSmoothness, Tex($"{tex}/Pack_Glove_Black_Albedo.png", false, true), Tex($"{tex}/Pack_Glove_Black_Normal.png", true, false));
             foreach (var m in new[] { sleeve, glove }) { m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; EditorUtility.SetDirty(m); }
             return new[] { sleeve, glove };
         }
         const float PackSleeveTiling = 3f;      // cloth repeats across the pack sleeve's UV sheet
+        const float PistolArmsSleeveTiling = 2f; // the pistol arms' sleeve UVs (FP_Pistol_Own/own.json FP2_Sleeve tiling)
         const float PackGloveSmoothness = 0.2f; // matte black leather, as the pistol's gloves
 
         /// The first-person arms' own materials (slots 1..3 of FP_Arms after the survivor slot, Blender/fp_gloves.py):

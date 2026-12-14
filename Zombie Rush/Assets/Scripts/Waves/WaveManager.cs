@@ -130,9 +130,17 @@ namespace ZombieRush.Waves
                 if (BaseGates.Active)
                 {
                     var gates = BaseGates.Instance;
-                    float open = firstWave ? gates.config.firstWaveOpenSeconds : gates.config.openSeconds;
-                    if (open > 0f) yield return StartCoroutine(gates.OpenFor(open));
-                    else gates.SealNow();
+                    if (gates.PitStop)
+                    {
+                        // pit stop: no window; the gates stay a door for players and the base power meter limits camping
+                        if (gates.Phase != GatePhase.Sealed) gates.SealNow();
+                    }
+                    else
+                    {
+                        float open = firstWave ? gates.config.firstWaveOpenSeconds : gates.config.openSeconds;
+                        if (open > 0f) yield return StartCoroutine(gates.OpenFor(open));
+                        else gates.SealNow();
+                    }
                 }
                 firstWave = false;
 
@@ -212,10 +220,12 @@ namespace ZombieRush.Waves
                     yield return null;
                 }
 
-                // with the base gates on, their open window (at the top of the loop) is the breather
-                bool gated = BaseGates.Active;
-                GameEvents.RaiseWaveCompleted(CurrentWave, gated ? BaseGates.Instance.config.openSeconds : breatherDuration);
-                if (!gated) yield return new WaitForSeconds(breatherDuration);
+                // the breather: the gates' open window (at the top of the loop), the short pit-stop gap, or no gates at all
+                var gc = BaseGates.Active ? BaseGates.Instance.config : null;
+                bool windowed = gc != null && !gc.pitStop;
+                float gap = gc == null ? breatherDuration : gc.pitStop ? gc.waveGapSeconds : gc.openSeconds;
+                GameEvents.RaiseWaveCompleted(CurrentWave, gap);
+                if (!windowed) yield return new WaitForSeconds(gap);
             }
         }
 
@@ -311,7 +321,7 @@ namespace ZombieRush.Waves
             var ai = zombie.GetComponent<ZombieAI>();
             if (ai != null)
             {
-                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave) * (boss != null ? boss.damageMultiplier : elite ? roster.eliteDamageMultiplier : 1f);
+                ai.difficultyMultiplier = b.ZombieDamage(CurrentWave) * (boss != null ? boss.damageMultiplier : elite ? roster.eliteDamageMultiplier : 1f) * Difficulty.DamageMultiplier;
                 ai.speedMultiplier = b.ZombieSpeed(CurrentWave) * (boss != null ? boss.speedMultiplier : elite ? roster.eliteSpeedMultiplier : 1f);
                 ai.alwaysHunt = true; // wave zombies may surface beyond sight range; they must never idle and stall the wave
             }

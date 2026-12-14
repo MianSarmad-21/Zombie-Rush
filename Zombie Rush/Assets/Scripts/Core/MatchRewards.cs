@@ -24,7 +24,7 @@ namespace ZombieRush.Core
         /// The reward so far in the running match (what would be paid if it ended now).
         public static Reward Current => Count();
 
-        static int wavesCleared, lastWave, kills, headshots;
+        static int wavesCleared, lastWave, kills, headshots, paidSoFar;
         static bool granted, playing;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -40,7 +40,16 @@ namespace ZombieRush.Core
             SceneManager.sceneLoaded -= OnLoaded; SceneManager.sceneLoaded += OnLoaded;
         }
 
-        static void Clear() { wavesCleared = lastWave = kills = headshots = 0; granted = false; playing = false; }
+        static void Clear() { wavesCleared = lastWave = kills = headshots = paidSoFar = 0; granted = false; playing = false; }
+
+        /// The player was revived after the match was paid: it goes on, and its end pays only what is new since.
+        public static void Reopen()
+        {
+            if (!granted) return;
+            paidSoFar = Last.Total;
+            granted = false;
+            playing = true;
+        }
 
         static void OnLoaded(Scene s, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) Clear(); }
 
@@ -86,7 +95,7 @@ namespace ZombieRush.Core
             granted = true;
             var r = Count();
             Last = r;
-            Wallet.AddCoins(r.Total);
+            Wallet.AddCoins(Mathf.Max(0, r.Total - paidSoFar));
             if (r.Total > 0) Debug.Log($"[Zombie Rush] Match reward: {r.Total} coins ({r.wavesCleared} waves {r.waveCoins}, " +
                                        $"{r.kills} kills {r.killCoins}, {r.headshots} headshots {r.headshotCoins}).");
             Granted?.Invoke(r);

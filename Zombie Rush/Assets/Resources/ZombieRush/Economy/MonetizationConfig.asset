@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ba16cbcea775954ab1e41fe4506a299, type: 3}
+  m_Name: MonetizationConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.MonetizationConfig
+  gemPacks:
+  - productId: zr.gems.100
+    gems: 100
+    badge: 
+    fallbackPrice: $0.99
+    icon: {fileID: 0}
+  - productId: zr.gems.550
+    gems: 550
+    badge: +10%
+    fallbackPrice: $4.99
+    icon: {fileID: 0}
+  - productId: zr.gems.1200
+    gems: 1200
+    badge: +20%
+    fallbackPrice: $9.99
+    icon: {fileID: 0}
+  - productId: zr.gems.2500
+    gems: 2500
+    badge: POPULAR
+    fallbackPrice: $19.99
+    icon: {fileID: 0}
+  - productId: zr.gems.6500
+    gems: 6500
+    badge: BEST VALUE
+    fallbackPrice: $49.99
+    icon: {fileID: 0}
+  removeAdsProductId: zr.removeads
+  removeAdsFallbackPrice: $2.99
+  androidAppKey: 
+  iosAppKey: 
+  androidRewardedAdUnit: 
+  iosRewardedAdUnit: 
+  androidBannerAdUnit: 
+  iosBannerAdUnit: 
+  launchTestSuite: 0
+  menuBanner: 1
+  reviveAd: 1
+  revivesPerMatch: 1
+  revivePlacement: revive
+  testAdSeconds: 1.5

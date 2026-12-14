@@ -48,6 +48,14 @@ namespace ZombieRush.UI
                 sprite = lockIcon; color = s.neonOrange;
             }
             else if (g.PowerDown) { text = cfg.powerDownText; sprite = powerIcon; color = s.neonRed; }
+            else if (g.PitStop)
+            {
+                // pit stop: the base power left (it drains while someone is inside during a wave)
+                int pct = Mathf.RoundToInt(g.PowerShare * 100f);
+                bool low = g.PowerShare <= cfg.lowPowerShare;
+                text = string.Format(low ? cfg.powerLowFormat : cfg.powerFormat, pct);
+                sprite = powerIcon; color = low ? s.neonOrange : s.safe;
+            }
             else { text = cfg.sealedText; sprite = lockIcon; color = s.muted; }
 
             if (label != null) { label.text = text; label.color = color; }

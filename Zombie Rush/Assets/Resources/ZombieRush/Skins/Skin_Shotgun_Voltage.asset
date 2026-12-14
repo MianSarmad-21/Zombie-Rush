@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skin_Shotgun_Voltage
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.GunSkin
   id: shotgun.voltage
-  displayName: Voltage
+  displayName: 'Storm Breaker'
   weaponKey: shotgun
   icon: {fileID: 21300000, guid: e8f03a3f7072b724a869da13b59861a2, type: 3}
   rarity: 3

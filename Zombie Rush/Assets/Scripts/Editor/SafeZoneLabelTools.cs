@@ -7,19 +7,19 @@ using ZombieRush.UI;
 
 namespace ZombieRush.EditorTools
 {
-    /// Builds the floating "SAFE ZONE" sign as a prefab in Resources (SafeBase spawns it over the
-    /// base building) plus its tuning asset, which a rebuild keeps as it is.
+    /// Builds the floating BASE emblem (it replaced the "SAFE ZONE" sign) as a prefab in Resources (SafeBase spawns
+    /// it over the base building) plus its tuning asset, which a rebuild keeps (an old SAFE ZONE asset is converted).
     /// Start from outside with the marker Temp/ZR_RunSafeZoneLabel (report: Temp/ZR_SafeZoneLabel.log).
     [InitializeOnLoad]
     public static class SafeZoneLabelTools
     {
         const string ConfigPath = "Assets/Data/SafeZoneLabelConfig.asset";
         const string PrefabPath = "Assets/Resources/" + SafeZoneLabel.ResourcePath + ".prefab";
-        const string IconPath = "Assets/UI/IconsPro/iconx_safezone.png"; // drawn by Tools/UI/make_icon_safezone.py
+        const string EmblemPath = "Assets/UI/Rush/Icons/ri_haven.png";   // drawn by Tools/UI/make_icon_haven.py
         const string FontPath = "Assets/UI/Fonts/Oswald-Bold.ttf";
         const string Marker = "Temp/ZR_RunSafeZoneLabel";
         const string Report = "Temp/ZR_SafeZoneLabel.log";
-        static readonly Vector2 CanvasSize = new Vector2(900f, 260f);
+        static readonly Vector2 CanvasSize = new Vector2(700f, 900f);
         static double nextCheck;
 
         static SafeZoneLabelTools() => EditorApplication.update += Poll;
@@ -49,9 +49,16 @@ namespace ZombieRush.EditorTools
                 config = ScriptableObject.CreateInstance<SafeZoneLabelConfig>();
                 AssetDatabase.CreateAsset(config, ConfigPath);
             }
-            var icon = ImportIcon();
+            if (config.text == "SAFE ZONE")
+            {
+                // the old green sign's look becomes the BASE emblem's
+                var fresh = ScriptableObject.CreateInstance<SafeZoneLabelConfig>();
+                config.text = fresh.text; config.textColor = fresh.textColor; config.outlineColor = fresh.outlineColor; config.panelColor = fresh.panelColor;
+                Object.DestroyImmediate(fresh);
+                EditorUtility.SetDirty(config);
+            }
+            var emblemSprite = ImportIcon(EmblemPath);
             var font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
-            var plate = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
 
             var go = new GameObject("SafeZoneLabel", typeof(RectTransform));
             try
@@ -65,57 +72,31 @@ namespace ZombieRush.EditorTools
                 group.blocksRaycasts = false;
                 group.interactable = false;
 
-                var panel = Node("Plate", rt);
-                Stretch(panel);
-                var panelImg = panel.gameObject.AddComponent<Image>();
-                panelImg.sprite = plate;
-                panelImg.type = Image.Type.Sliced;
-                panelImg.pixelsPerUnitMultiplier = 0.2f; // big rounded corners on a big plate
-                panelImg.color = config.panelColor;
-                panelImg.raycastTarget = false;
-
-                var accent = Node("Accent", rt);
-                accent.anchorMin = new Vector2(0.06f, 0f);
-                accent.anchorMax = new Vector2(0.94f, 0f);
-                accent.pivot = new Vector2(0.5f, 0f);
-                accent.anchoredPosition = new Vector2(0f, 14f);
-                accent.sizeDelta = new Vector2(0f, 10f);
-                var accentImg = accent.gameObject.AddComponent<Image>();
-                accentImg.color = config.accentColor;
-                accentImg.raycastTarget = false;
-
-                var iconRt = Node("Icon", rt);
-                iconRt.anchorMin = iconRt.anchorMax = new Vector2(0f, 0.5f);
-                iconRt.pivot = new Vector2(0f, 0.5f);
-                iconRt.anchoredPosition = new Vector2(34f, 4f);
-                iconRt.sizeDelta = new Vector2(210f, 210f);
-                var iconImg = iconRt.gameObject.AddComponent<Image>();
-                iconImg.sprite = icon;
-                iconImg.preserveAspect = true;
-                iconImg.raycastTarget = false;
-
-                var textRt = Node("Title", rt);
-                textRt.anchorMin = new Vector2(0f, 0f);
-                textRt.anchorMax = new Vector2(1f, 1f);
-                textRt.offsetMin = new Vector2(262f, 20f);
-                textRt.offsetMax = new Vector2(-30f, -10f);
-                var text = textRt.gameObject.AddComponent<Text>();
-                text.font = font;
-                text.text = config.text;
-                text.fontSize = 132;
-                text.alignment = TextAnchor.MiddleCenter;
-                text.horizontalOverflow = HorizontalWrapMode.Overflow;
-                text.verticalOverflow = VerticalWrapMode.Overflow;
-                text.color = config.textColor;
-                text.raycastTarget = false;
-                var outline = textRt.gameObject.AddComponent<Outline>();
-                outline.effectColor = config.outlineColor;
-                outline.effectDistance = new Vector2(5f, -5f);
+                // anchors only (shares of the canvas): the ring parts are squares in a 7:9 canvas
+                var glow = Img("Glow", rt, Kit("rn_ring_glow"), 0f, 0.27f, 1f, 1.05f, config.safeColor);
+                Img("Disc", rt, Kit("rp_disc"), 0.12f, 0.36f, 0.88f, 0.95f, config.panelColor);
+                var track = Img("Track", rt, Kit("tb_ring"), 0.1f, 0.345f, 0.9f, 0.965f, config.safeColor);
+                var ring = Img("PowerRing", rt, Kit("tb_ring"), 0.1f, 0.345f, 0.9f, 0.965f, config.safeColor);
+                ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360;
+                ring.fillOrigin = (int)Image.Origin360.Top; ring.fillClockwise = true; ring.fillAmount = 1f;
+                var spin = Img("Spinner", rt, Kit("rn_ring"), 0.03f, 0.29f, 0.97f, 1.02f, config.safeColor);
+                var emblem = Img("Emblem", rt, emblemSprite, 0.28f, 0.47f, 0.72f, 0.81f, config.safeColor);
+                var title = Txt("Title", rt, font, config.text, 150, config.textColor, 0f, 0.12f, 1f, 0.3f);
+                var o = title.gameObject.AddComponent<Outline>(); o.effectColor = config.outlineColor; o.effectDistance = new Vector2(5f, -5f);
+                var status = Txt("Status", rt, font, config.statusSafe, 80, config.safeColor, 0f, 0f, 1f, 0.12f);
+                var o2 = status.gameObject.AddComponent<Outline>(); o2.effectColor = config.outlineColor; o2.effectDistance = new Vector2(4f, -4f);
 
                 var label = go.AddComponent<SafeZoneLabel>();
                 label.config = config;
                 label.group = group;
-                label.title = text;
+                label.title = title;
+                label.status = status;
+                label.powerRing = ring;
+                label.track = track;
+                label.glow = glow;
+                label.spinner = spin.rectTransform;
+                label.spinnerImage = spin;
+                label.emblem = emblem;
                 label.canvasHeight = CanvasSize.y;
                 rt.localScale = Vector3.one * (config.worldHeight / CanvasSize.y);
 
@@ -129,14 +110,35 @@ namespace ZombieRush.EditorTools
                 Object.DestroyImmediate(go);
             }
 
-            return $"Safe zone label built: {PrefabPath}. Tuning: {ConfigPath} ({(newConfig ? "new" : "kept as it was")}). " +
-                   $"Icon {(icon != null ? icon.name : "MISSING (" + IconPath + ")")}, font {(font != null ? font.name : "MISSING")}.";
+            return $"BASE emblem built: {PrefabPath}. Tuning: {ConfigPath} ({(newConfig ? "new" : "kept")}). " +
+                   $"Emblem {(emblemSprite != null ? emblemSprite.name : "MISSING (" + EmblemPath + ")")}, font {(font != null ? font.name : "MISSING")}.";
+        }
+
+        static Sprite Kit(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/UI/Rush/Sprites/{name}.png");
+
+        static Image Img(string name, RectTransform parent, Sprite sprite, float x0, float y0, float x1, float y1, Color color)
+        {
+            var r = Node(name, parent);
+            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
+            var img = r.gameObject.AddComponent<Image>();
+            img.sprite = sprite; img.color = color; img.preserveAspect = true; img.raycastTarget = false;
+            return img;
+        }
+
+        static Text Txt(string name, RectTransform parent, Font font, string text, int size, Color color, float x0, float y0, float x1, float y1)
+        {
+            var r = Node(name, parent);
+            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero;
+            var t = r.gameObject.AddComponent<Text>();
+            t.font = font; t.text = text; t.fontSize = size; t.color = color; t.alignment = TextAnchor.MiddleCenter;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+            return t;
         }
 
         /// The icon is seen in the world at many sizes: import it as a sprite with mipmaps.
-        static Sprite ImportIcon()
+        static Sprite ImportIcon(string iconPath)
         {
-            var importer = AssetImporter.GetAtPath(IconPath) as TextureImporter;
+            var importer = AssetImporter.GetAtPath(iconPath) as TextureImporter;
             if (importer == null) return null;
             if (importer.textureType != TextureImporterType.Sprite || !importer.mipmapEnabled || !importer.alphaIsTransparency)
             {
@@ -146,7 +148,7 @@ namespace ZombieRush.EditorTools
                 importer.alphaIsTransparency = true;
                 importer.SaveAndReimport();
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(IconPath);
+            return AssetDatabase.LoadAssetAtPath<Sprite>(iconPath);
         }
 
         static RectTransform Node(string name, Transform parent)

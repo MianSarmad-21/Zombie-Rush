@@ -23,9 +23,13 @@ namespace ZombieRush.Net
         [Tooltip("LEADERBOARD side tile.")]
         public Button leaderboardButton;
 
-        [Header("Start game: solo or squad")]
+        [Header("Start game: choose difficulty (squads hidden until the third-person animations are ready)")]
         public GameObject modePanel;
+        [Tooltip("The MEDIUM card (it was the SOLO card).")]
         public Button soloButton;
+        public Button easyButton;
+        public Button hardButton;
+        [Tooltip("Kept for when multiplayer returns; hidden for now.")]
         public Button squadButton;
         public Button modeBackButton;
 
@@ -67,6 +71,21 @@ namespace ZombieRush.Net
 
         [Header("Leaderboard")]
         public LeaderboardMenuUI leaderboard;
+
+        [Header("Gems, battle pass, locker (Zombie Rush > UI > Build Store, Battle Pass, Locker)")]
+        [Tooltip("The lobby's wallet pill: opens the GEMS store.")]
+        public Button storeButton;
+        [Tooltip("The STORE tile: opens the store on its specials.")]
+        public Button storeTileButton;
+        [Tooltip("The rank badge beside START: opens the leaderboard.")]
+        public Button rankButton;
+        public StoreMenuUI store;
+        public Button battlePassButton;
+        public BattlePassMenuUI battlePass;
+        public Button lockerButton;
+        public LockerMenuUI locker;
+        public Button loadoutButton;
+        public LoadoutMenuUI loadout;
 
         [Header("Leave the game")]
         [Tooltip("The yes / no question before quitting.")]

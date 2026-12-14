@@ -13,6 +13,13 @@ Blender/Skins/Masks/<Gun>/:
   <Part>_MaskB.png   R: sharp outer edges (wear)   G: ambient occlusion (cavities)   B: fine noise (wear breakup)
   <Part>_MaskC.png   R, G, B: position across, along and up the gun, 0..1 over the whole gun (to pick regions)
   <Part>_MaskD.png   R: wood (guns with wooden furniture): whole UV islands whose colour reads as wood
+  <Part>_MaskE.png   R: scratches (thin lines in three directions)   G: top-facing (dust settles)
+                     B: drip streaks (noise stretched up and down: acid runs, rust runs, soot streaks)
+  <Part>_MaskF.png   R: engraving swirls (distorted wave bands)   G: pitting (small round spots, distance to the nearest)
+                     B: slow colour drift (big soft noise: paint that isn't one flat colour)
+  <Part>_MaskH.png   R, G, B: MaskC's fine part (position x 255, after the point): with MaskC, an exact position
+  <Part>_MaskG.png   R, G, B: the surface normal in the gun's own axes, 0.5 + 0.5 n (x across, y along, z up):
+                     gun_skins.py uses it to project flat patterns (stencils, weave, stripes) onto the right faces
 All patterns use one object's coordinates per gun (ref), so every part of a gun shares one pattern scale.
 Blender/gun_skins.py turns the masks into the skin textures. The blend file is not saved.
 """
@@ -42,6 +49,11 @@ GUNS = {
                           wood=os.path.join(GAME, "2026-11-10_FPArms", "FP_Shotgun_Own", "FP3_Remington_Albedo.png")),
         "Body": dict(objects=["Shotgun", "Barrels"], ref="Shotgun", pattern=0.3,
                      wood=os.path.join(GAME, "2026-11-09_Guns", "Shotgun", "Shotgun_Albedo.png"))}),
+    # not guns, skinned the same way: open them with --python-expr importing the FBX (see gun_skins.py)
+    "Turret": dict(parts={
+        "Body": dict(objects=["base", "canon_lvl_3", "gunpoint_L", "gunpoint_R"], ref="base", pattern=40.0, wood=None)}),   # centimetres
+    "Grenade": dict(parts={
+        "Body": dict(objects=["Grenade_Body"], materials=["Grenade"], ref=None, pattern=0.1, wood=None)}),
 }
 WOOD_ISLAND = 0.3       # an island is wood when this share of it reads as wood
 
@@ -122,6 +134,41 @@ def node(nt, t, loc, **kw):
     return n
 
 
+def scratch_channel(nt, tc, k, socket):
+    """Scratches: three sets of long thin lines (cell edges of a Voronoi squashed along one direction), each set turned
+    a different way and thinned out by a sparse noise, the brightest set wins. 1 on a scratch, 0 elsewhere."""
+    best = None
+    for i, (rot, w) in enumerate([((0.45, 0.0, 0.15), 2.0), ((-0.7, 0.1, -0.3), 5.0), ((1.3, 0.4, 0.9), 8.5)]):
+        y = -400 - i * 260
+        mp = node(nt, "ShaderNodeMapping", (-500, y), vector_type="POINT")
+        mp.inputs["Rotation"].default_value = rot
+        mp.inputs["Scale"].default_value = (1.0, 0.035, 1.0)     # cells 30x longer than wide: lines
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        vo = node(nt, "ShaderNodeTexVoronoi", (-300, y), feature="DISTANCE_TO_EDGE")
+        vo.inputs["Scale"].default_value = 70.0 * k
+        vo.inputs["Randomness"].default_value = 1.0
+        nt.links.new(mp.outputs[0], vo.inputs["Vector"])
+        line = node(nt, "ShaderNodeMapRange", (-100, y), clamp=True)
+        line.inputs["From Min"].default_value = 0.012; line.inputs["From Max"].default_value = 0.0
+        nt.links.new(vo.outputs["Distance"], line.inputs["Value"])
+        sp = node(nt, "ShaderNodeTexNoise", (-300, y - 120), noise_dimensions="4D")
+        sp.inputs["Scale"].default_value = 9.0 * k; sp.inputs["W"].default_value = w
+        sp.inputs["Detail"].default_value = 2.0
+        nt.links.new(tc.outputs["Object"], sp.inputs["Vector"])
+        gate = node(nt, "ShaderNodeMapRange", (-100, y - 120), clamp=True)
+        gate.inputs["From Min"].default_value = 0.56; gate.inputs["From Max"].default_value = 0.66
+        nt.links.new(sp.outputs["Fac"], gate.inputs["Value"])
+        mul = node(nt, "ShaderNodeMath", (100, y), operation="MULTIPLY", use_clamp=True)
+        nt.links.new(line.outputs[0], mul.inputs[0]); nt.links.new(gate.outputs[0], mul.inputs[1])
+        if best is None:
+            best = mul
+        else:
+            mx = node(nt, "ShaderNodeMath", (300, y), operation="MAXIMUM")
+            nt.links.new(best.outputs[0], mx.inputs[0]); nt.links.new(mul.outputs[0], mx.inputs[1])
+            best = mx
+    nt.links.new(best.outputs[0], socket)
+
+
 def mask_material(kind, img):
     m = bpy.data.materials.new(f"SkinMask_{kind}")
     m.use_nodes = True
@@ -168,6 +215,60 @@ def mask_material(kind, img):
     elif kind == "D":
         at = node(nt, "ShaderNodeAttribute", (-200, 0), attribute_name="SkinWood")
         nt.links.new(at.outputs["Color"], emit.inputs["Color"])
+    elif kind == "E":
+        scratch_channel(nt, tc, k, comb.inputs[0])
+        geo = node(nt, "ShaderNodeNewGeometry", (-500, -100))
+        vt = node(nt, "ShaderNodeVectorTransform", (-300, -100), vector_type="NORMAL",
+                  convert_from="WORLD", convert_to="OBJECT")
+        nt.links.new(geo.outputs["Normal"], vt.inputs[0])
+        sx = node(nt, "ShaderNodeSeparateXYZ", (-100, -100))
+        nt.links.new(vt.outputs[0], sx.inputs[0])
+        nt.links.new(sx.outputs[2], comb.inputs[1])          # up-facing (negative clamps to 0 in the PNG)
+        mp = node(nt, "ShaderNodeMapping", (-400, -300), vector_type="POINT")
+        mp.inputs["Scale"].default_value = (1.0, 1.0, 0.06)  # stretched up and down: streaks
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        dn = node(nt, "ShaderNodeTexNoise", (-200, -300))
+        dn.inputs["Scale"].default_value = 26.0 * k
+        dn.inputs["Detail"].default_value = 4.0
+        dn.inputs["Roughness"].default_value = 0.6
+        nt.links.new(mp.outputs[0], dn.inputs["Vector"])
+        nt.links.new(dn.outputs["Fac"], comb.inputs[2])
+    elif kind == "F":
+        wv = node(nt, "ShaderNodeTexWave", (-200, 200), wave_type="RINGS", rings_direction="SPHERICAL",
+                  wave_profile="SIN")
+        wv.inputs["Scale"].default_value = 9.0 * k
+        wv.inputs["Distortion"].default_value = 9.0
+        wv.inputs["Detail"].default_value = 3.0
+        wv.inputs["Detail Scale"].default_value = 1.4
+        nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+        nt.links.new(wv.outputs["Fac"], comb.inputs[0])
+        pv = node(nt, "ShaderNodeTexVoronoi", (-200, 0), feature="F1")
+        pv.inputs["Scale"].default_value = 110.0 * k
+        pv.inputs["Randomness"].default_value = 1.0
+        nt.links.new(tc.outputs["Object"], pv.inputs["Vector"])
+        nt.links.new(pv.outputs["Distance"], comb.inputs[1])
+        cn = node(nt, "ShaderNodeTexNoise", (-200, -200))
+        cn.inputs["Scale"].default_value = 2.2 * k
+        cn.inputs["Detail"].default_value = 1.0
+        nt.links.new(tc.outputs["Object"], cn.inputs["Vector"])
+        nt.links.new(cn.outputs["Fac"], comb.inputs[2])
+    elif kind == "H":
+        mp = node(nt, "ShaderNodeMapping", (-500, 0), vector_type="POINT")
+        mp.inputs["Location"].default_value = [-BOX_LO[i] / BOX_SIZE[i] * 255.0 for i in range(3)]
+        mp.inputs["Scale"].default_value = [255.0 / BOX_SIZE[i] for i in range(3)]
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        fr = node(nt, "ShaderNodeVectorMath", (-300, 0), operation="FRACTION")
+        nt.links.new(mp.outputs[0], fr.inputs[0])
+        nt.links.new(fr.outputs[0], emit.inputs["Color"])
+    elif kind == "G":
+        geo = node(nt, "ShaderNodeNewGeometry", (-700, 0))
+        vt = node(nt, "ShaderNodeVectorTransform", (-500, 0), vector_type="NORMAL",
+                  convert_from="WORLD", convert_to="OBJECT")
+        nt.links.new(geo.outputs["Normal"], vt.inputs[0])
+        half = node(nt, "ShaderNodeVectorMath", (-300, 0), operation="MULTIPLY_ADD")
+        half.inputs[1].default_value = (0.5, 0.5, 0.5); half.inputs[2].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(vt.outputs[0], half.inputs[0])
+        nt.links.new(half.outputs[0], emit.inputs["Color"])
     else:
         geo = node(nt, "ShaderNodeNewGeometry", (-500, 200))
         bev = node(nt, "ShaderNodeBevel", (-500, 50), samples=16)
@@ -201,6 +302,9 @@ for part, spec in PARTS.items():
     use_part(spec)
     kinds = arg("--kinds", "ABCD" if WOOD else "ABC")
     log(GUN, part, "box", [round(x, 3) for x in BOX_SIZE], "kinds", kinds)
+    import json                                   # the box MaskC spans, for gun_skins.py's flat patterns
+    with open(os.path.join(OUT, f"{part}_Box.json"), "w") as fh:
+        json.dump(dict(box=BOX_SIZE, lo=BOX_LO, pattern=GUN_LEN), fh)
     if "D" in kinds and WOOD:
         wood_attribute()
     group = objs

@@ -28,6 +28,15 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5dab7b20f032da146aa284c0e3c5f8d2, type: 2}
   - {fileID: 11400000, guid: 8c166b3b4e6baed4390cf3e03dc64177, type: 2}
   - {fileID: 11400000, guid: a7e0998013f4d624086efd538deb77d9, type: 2}
+  - {fileID: 11400000, guid: e749066383a896a4d8c8ea595eb9580f, type: 2}
+  - {fileID: 11400000, guid: b431ab67a625d1b4f82d7843b906f70e, type: 2}
+  - {fileID: 11400000, guid: 7522c9d734c9c4b42a052702f649b118, type: 2}
+  - {fileID: 11400000, guid: b699677b815937a4abb54e006d66aacc, type: 2}
+  - {fileID: 11400000, guid: 306db25ef7aae9c48ab9b938a0ae7390, type: 2}
+  - {fileID: 11400000, guid: 51ff450bfe95728439010a7194940583, type: 2}
+  - {fileID: 11400000, guid: a35391cdb71e5ee47870e3151257e525, type: 2}
+  - {fileID: 11400000, guid: db8036e8c146ddb4d982372879f2c819, type: 2}
+  - {fileID: 11400000, guid: e4541576d6b27044cb6d273731b187cb, type: 2}
   packs:
   - id: desertcamo
     displayName: Desert Camo
@@ -39,7 +48,15 @@ MonoBehaviour:
     displayName: Voltage
   - id: worngold
     displayName: Worn Gold
+  - id: hazmat
+    displayName: Hazmat
+  - id: patientzero
+    displayName: Patient Zero
+  - id: quarantine
+    displayName: Quarantine
   labelPrefix: skinpack_
+  packHostUrl: 'https://github.com/MianSarmad-21/zombie-rush-skins/releases/download/[BuildTarget]'
+  packListVersion: skins
   rarityColors:
   - {r: 0.72, g: 0.72, b: 0.7, a: 1}
   - {r: 0.3, g: 0.62, b: 1, a: 1}

@@ -19,6 +19,8 @@ namespace ZombieRush.UI
         public LeaderboardRowUI rowTemplate;
         [Tooltip("This player's own row, pinned under the list.")]
         public LeaderboardRowUI mine;
+        [Tooltip("Podium cards for places 1, 2, 3 (the list then starts at 4). Empty = every place in the list.")]
+        public LeaderboardRowUI[] podium = new LeaderboardRowUI[0];
         [Tooltip("Loading / error line over the list.")]
         public Text status;
         public Button backButton;
@@ -58,6 +60,7 @@ namespace ZombieRush.UI
         {
             onClosed = closed;
             if (root != null) root.SetActive(true);
+            MenuSounds.Open();
             if (Time.unscaledTime - loadedAt > cacheSeconds) Load();
         }
 
@@ -80,6 +83,7 @@ namespace ZombieRush.UI
             {
                 bool missing = res.error.IndexOf("could not be found", StringComparison.OrdinalIgnoreCase) >= 0;
                 Status(missing ? notSetUpText : offlineText);
+                foreach (var p in podium) if (p != null) p.gameObject.SetActive(false);   // no board: no empty podium
                 FillMine(null);
                 return;
             }
@@ -99,8 +103,17 @@ namespace ZombieRush.UI
             foreach (var go in built) if (go != null) Destroy(go);
             built.Clear();
             Status(res.top.Count == 0 ? emptyText : "");
+            for (int i = 0; i < podium.Length; i++)                      // places 1-3 stand on the podium
+            {
+                if (podium[i] == null) continue;
+                bool has = i < res.top.Count;
+                podium[i].gameObject.SetActive(has);
+                if (has) Fill(podium[i], res.top[i].rank, res.top[i].name, res.top[i].score, res.top[i].me);
+            }
+            int skip = podium.Length;
             foreach (var e in res.top)
             {
+                if (skip-- > 0) continue;
                 var row = Instantiate(rowTemplate, list);
                 row.gameObject.SetActive(true);
                 Fill(row, e.rank, e.name, e.score, e.me);
@@ -123,9 +136,10 @@ namespace ZombieRush.UI
             if (row.place != null) row.place.text = place > 0 ? string.Format(placeFormat, place) : unrankedPlace;
             if (row.playerName != null) { row.playerName.text = (string.IsNullOrEmpty(name) ? "SURVIVOR" : name.ToUpperInvariant()) + (me ? youSuffix : ""); row.playerName.color = me ? meColor : Color.white; }
             cfg.ApplyBadge(row.rankBadge, tier);
+            if (row.rankBadge != null) row.rankBadge.enabled = row.rankBadge.sprite != null;
             if (row.rankName != null) { row.rankName.text = tier.name; row.rankName.color = Color.Lerp(tier.color, Color.white, 0.35f); }
             if (row.score != null) row.score.text = score.ToString("N0");
-            if (row.background != null) row.background.color = me ? Color.Lerp(rowColor, meColor, 0.35f) : rowColor;
+            if (row.background != null && System.Array.IndexOf(podium, row) < 0) row.background.color = me ? Color.Lerp(rowColor, meColor, 0.35f) : rowColor;
         }
     }
 }

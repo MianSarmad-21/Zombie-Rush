@@ -283,6 +283,7 @@ GameObject:
   - component: {fileID: 4773079487545093547}
   - component: {fileID: 6360824054142086715}
   - component: {fileID: 1794257757020726318}
+  - component: {fileID: 5972908233182010500}
   m_Layer: 0
   m_Name: Grenade_Projectile
   m_TagString: Untagged
@@ -370,3 +371,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Weapons.GrenadeProjectile
   spoon: {fileID: 508417945545911129}
   pin: {fileID: 6445771011313857445}
+--- !u!114 &5972908233182010500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7937696736843851610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcfb22565f10e2b4cb6bbfd34d87c677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Cosmetics.CosmeticSkinTarget
+  kind: 3

@@ -111,7 +111,8 @@ namespace ZombieRush.EditorTools
             for (int i = 0; i < 5; i++)
                 rows[i] = Card(buttonTemplate, cards, lines[i], icons[i], eco.Track(lines[i]).label, tops[i] - cardHeight, tops[i]);
 
-            var done = Button(buttonTemplate, "Done", area, 0.41f, 0.02f, 0.59f, 0.105f, "Menu/rp_button_hot", "Icons/ri_check", "DONE", false);
+            var done = Button(buttonTemplate, "Done", area, 0.41f, 0.02f, 0.59f, 0.105f, "Menu/rp_button", "Icons/ri_check", "DONE", false);
+            ButtonStyleTools.Apply(done.transform.Find("Content/Paint").GetComponent<Image>(), ButtonStyleTools.Gold);   // the orange plate is retired
 
             // ---------------------------------------------------------------- hook it up
             ui.gunName = gunName;
@@ -132,15 +133,25 @@ namespace ZombieRush.EditorTools
             ready.SetSiblingIndex(0);   // under the prompt and the panel
             var readyUi = ready.gameObject.AddComponent<UpgradeReadyUI>();
             // next to the scrap counter (top left): clear of the touch buttons on the right and the joystick
-            var badge = Rect("Badge", ready, 0.115f, 0.705f, 0.29f, 0.795f);
-            var badgeGlow = Sliced("Glow", badge, -0.04f, -0.12f, 1.04f, 1.12f, "Menu/rn_button_line_glow", 1f);
+            // a compact dark plate with a thin gold outline (the HUD's metal look, not the loud orange button), the text
+            // kept well inside the frame
+            var badge = Rect("Badge", ready, 0.115f, 0.728f, 0.265f, 0.8f);
+            var badgeGlow = Sliced("Glow", badge, -0.03f, -0.1f, 1.03f, 1.1f, "Menu/rn_button_line_glow", 2f);
             badgeGlow.color = Gold; badgeGlow.raycastTarget = false;
-            Sliced("Bg", badge, 0f, 0f, 1f, 1f, "Menu/rp_button_hot", 1f).raycastTarget = false;
-            Icon("Icon", badge, 0.05f, 0.14f, 0.21f, 0.86f, "Icons/ri_upgrade", Ink);
-            Label("Title", badge, 0.24f, 0.44f, 0.97f, 0.96f, "UPGRADE READY", bold, 38, Ink, TextAnchor.MiddleLeft).raycastTarget = false;
-            readyUi.hintText = Label("Hint", badge, 0.24f, 0.06f, 0.97f, 0.48f, "AT THE BASE WORKBENCH", semi, 24, new Color(1f, 0.95f, 0.85f, 0.9f), TextAnchor.MiddleLeft);
-            readyUi.hintText.raycastTarget = false;
+            Sliced("Bg", badge, 0f, 0f, 1f, 1f, "Menu/rp_button", 2f).raycastTarget = false;
+            var badgeLine = Sliced("Line", badge, 0.012f, 0.07f, 0.988f, 0.93f, "Menu/rn_button_line", 2f);
+            badgeLine.color = new Color(Gold.r, Gold.g, Gold.b, 0.85f); badgeLine.raycastTarget = false;
+            Icon("Icon", badge, 0.06f, 0.22f, 0.17f, 0.78f, "Icons/ri_upgrade", Gold);
+            var readyTitle = Label("Title", badge, 0.21f, 0.5f, 0.93f, 0.84f, "UPGRADE READY", bold, 38, Gold, TextAnchor.MiddleLeft);
+            readyUi.hintText = Label("Hint", badge, 0.21f, 0.18f, 0.93f, 0.47f, "AT THE BASE WORKBENCH", semi, 24, new Color(1f, 0.95f, 0.85f, 0.75f), TextAnchor.MiddleLeft);
+            foreach (var tx in new[] { readyTitle, readyUi.hintText })
+            {
+                // one line each, shrunk to fit the small badge (never wrapped onto the other line)
+                tx.raycastTarget = false; tx.resizeTextMinSize = 6;
+                tx.horizontalOverflow = HorizontalWrapMode.Overflow; tx.verticalOverflow = VerticalWrapMode.Truncate;
+            }
             readyUi.badge = badge; readyUi.glow = badgeGlow;
+            readyUi.glowRange = new Vector2(0f, 0.25f); readyUi.scaleRange = new Vector2(1f, 1.03f);
             badge.gameObject.SetActive(false);
             EditorUtility.SetDirty(readyUi);
 
@@ -176,7 +187,8 @@ namespace ZombieRush.EditorTools
                 row.pips[i] = pip;
             }
             row.effectText = Label("Effect", card, 0.34f, 0.08f, 0.685f, 0.5f, "+0%  >  +25%", semi, 28, Cream, TextAnchor.MiddleRight);
-            var buy = Button(template, "Buy", card, 0.70f, 0.12f, 0.985f, 0.88f, "Menu/rp_button_hot", "Icons/ri_scrap", "100", false);
+            var buy = Button(template, "Buy", card, 0.70f, 0.12f, 0.985f, 0.88f, "Menu/rp_button", "Icons/ri_scrap", "100", false);
+            ButtonStyleTools.Apply(buy.transform.Find("Content/Paint").GetComponent<Image>(), ButtonStyleTools.Gold);
             row.buyButton = buy;
             row.costText = buy.transform.Find("Content/Label").GetComponent<Text>();
             return row;

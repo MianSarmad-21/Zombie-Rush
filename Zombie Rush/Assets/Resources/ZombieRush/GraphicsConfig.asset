@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d9a61285c272b44f925467a5c9da16a, type: 3}
+  m_Name: GraphicsConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieRush.Data.GraphicsConfig
+  mobile:
+    presetNames:
+    - LOW
+    - MEDIUM
+    - HIGH
+    presets:
+    - resolution: 0
+      shadows: 0
+      smoothEdges: 0
+      glow: 0
+      softShading: 0
+      viewDistance: 0
+    - resolution: 1
+      shadows: 1
+      smoothEdges: 0
+      glow: 1
+      softShading: 0
+      viewDistance: 0
+    - resolution: 2
+      shadows: 2
+      smoothEdges: 1
+      glow: 1
+      softShading: 0
+      viewDistance: 1
+    resolutionSteps:
+    - 0.7
+    - 0.8
+    - 0.9
+    - 1
+    shadowDistance: {x: 20, y: 35}
+    shadowCascades: {x: 1, y: 1}
+    shadowResolution: {x: 1024, y: 2048}
+    msaaSamples: 2
+    extraLightsPerShadowStep: 020000000400000008000000
+    softShadingAllowed: 0
+    farClip: {x: 220, y: 400}
+    lodBias: {x: 0.7, y: 1.5}
+    autoMemoryMB: {x: 3000, y: 6000}
+  pc:
+    presetNames:
+    - LOW
+    - MEDIUM
+    - HIGH
+    - ULTRA
+    presets:
+    - resolution: 1
+      shadows: 1
+      smoothEdges: 0
+      glow: 1
+      softShading: 0
+      viewDistance: 0
+    - resolution: 3
+      shadows: 1
+      smoothEdges: 1
+      glow: 1
+      softShading: 0
+      viewDistance: 1
+    - resolution: 3
+      shadows: 2
+      smoothEdges: 1
+      glow: 1
+      softShading: 1
+      viewDistance: 1
+    - resolution: 4
+      shadows: 2
+      smoothEdges: 1
+      glow: 1
+      softShading: 1
+      viewDistance: 1
+    resolutionSteps:
+    - 0.7
+    - 0.8
+    - 0.9
+    - 1
+    - 1.25
+    shadowDistance: {x: 30, y: 60}
+    shadowCascades: {x: 2, y: 4}
+    shadowResolution: {x: 2048, y: 4096}
+    msaaSamples: 4
+    extraLightsPerShadowStep: 040000000800000008000000
+    softShadingAllowed: 1
+    farClip: {x: 250, y: 400}
+    lodBias: {x: 1, y: 2}
+    autoMemoryMB: {x: 0, y: 0}
+  customName: CUSTOM
+  noShadingRendererIndex: 1

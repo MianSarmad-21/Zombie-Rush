@@ -20,7 +20,7 @@ namespace ZombieRush.EditorTools
     static class CityPropsTools
     {
         const string ModelDir = "Assets/Models/2026-11-09_CityProps";
-        static readonly string[] ModelDirs = { ModelDir, "Assets/Models/2026-11-09_SurvivalProps", "Assets/Models/2026-11-09_OvergrowthProps", "Assets/Models/2026-11-24_StreetProps" };
+        static readonly string[] ModelDirs = { ModelDir, "Assets/Models/2026-11-09_SurvivalProps", "Assets/Models/2026-11-09_OvergrowthProps", "Assets/Models/2026-11-24_StreetProps", "Assets/Models/2026-12-13_PerimeterProps" };
         const string TexDir = ModelDir + "/Textures";
         const string MatDir = ModelDir + "/Materials";
         const string PrefabDir = "Assets/Prefabs/CityProps";
@@ -200,7 +200,10 @@ namespace ZombieRush.EditorTools
 
         // ---------------------------------------------------------------- prefabs
 
-        public static string BuildPrefabs()
+        public static string BuildPrefabs() => BuildPrefabs(null);
+
+        /// `onlyDir`: rebuild just the props from that model folder (null = every folder).
+        public static string BuildPrefabs(string onlyDir)
         {
             var sb = new StringBuilder();
             if (!Directory.Exists(ModelDir)) return "FAILED: run Blender/build_city_props.py first (no " + ModelDir + ").";
@@ -209,7 +212,7 @@ namespace ZombieRush.EditorTools
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(PrefabDir);
 
-            foreach (var fbx in ModelDirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.fbx")))
+            foreach (var fbx in ModelDirs.Where(d => Directory.Exists(d) && (onlyDir == null || d == onlyDir)).SelectMany(d => Directory.GetFiles(d, "*.fbx")))
             {
                 string path = fbx.Replace('\\', '/');
                 string name = Path.GetFileNameWithoutExtension(path);
@@ -272,11 +275,11 @@ namespace ZombieRush.EditorTools
         // exact shape: walked on (towers, nests, bridges) or open frames you pass under and between (billboard, shelter, poles)
         static readonly string[] Climbable = { "ScaffoldTower", "SniperNest", "PlankBridge", "PlankRamp", "SearchlightTower",
                                                "Billboard", "BusShelter", "PowerPole", "StreetSign", "StopSign", "HavenSign", "BoomBarrier" };
-        static readonly string[] WalkThrough = { "GrassTuft", "GrassClump", "Ivy", "Bush", "Campfire", "DryWeeds", "DeadShrub", "WildGrass", "CamoNet" };
+        static readonly string[] WalkThrough = { "GrassTuft", "GrassClump", "Ivy", "Bush", "Campfire", "DryWeeds", "DeadShrub", "WildGrass", "CamoNet", "SearchlightBeam" };
         /// Small plants vanish when they get this small on screen (share of screen height): saves phones a lot.
         static readonly (string name, float cull)[] CullSmall = { ("WildGrass", 0.025f), ("DryWeeds", 0.025f), ("LeafyBush", 0.02f), ("DeadShrub", 0.02f), ("IvyCard", 0.015f) };
         /// Cheap flat foliage: no shadows (they cost a lot for very little on cards).
-        static readonly string[] NoShadow = { "GrassClump", "IvyCard", "GrassTuft", "DryWeeds", "WildGrass" };
+        static readonly string[] NoShadow = { "GrassClump", "IvyCard", "GrassTuft", "DryWeeds", "WildGrass", "SearchlightBeam", "RazorCoil" };
 
         static void AddColliders(GameObject go, string name, Bounds b)
         {

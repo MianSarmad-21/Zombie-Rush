@@ -1,0 +1,20 @@
+{
+ "name": "Lockdown",
+ "rarity": "Epic",
+ "coins": 0,
+ "gems": 0,
+ "level": 0,
+ "emission": 0.0,
+ "weapon": "pistol",
+ "skin": "Quarantine",
+ "parts": [
+  {
+   "name": "Frame",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunFrame.mat"
+  },
+  {
+   "name": "Slide",
+   "material": "Assets/Models/2026-11-10_FPArms/FP_Pistol_Own/FP2_GunSlide.mat"
+  }
+ ]
+}
